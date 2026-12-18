@@ -1,0 +1,64 @@
+package com.bitlakelab.iagallery.settings
+
+import com.bitlakelab.iagallery.catalog.CatalogEntry
+import com.bitlakelab.iagallery.platform.Files
+import com.bitlakelab.iagallery.platform.Platform
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.json.Json
+
+/** The app's settings, kept as one JSON file in the data directory. */
+class SettingsRepository(private val platform: Platform) {
+    private val path = Files.join(platform.dataDir, "settings.json")
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false; prettyPrint = true }
+    private val state = MutableStateFlow(load())
+
+    val settings: StateFlow<AppSettings> = state.asStateFlow()
+
+    /** The source URL in effect: the user's, or the platform default. */
+    val sourceUrl: String get() = state.value.sourceUrl.ifBlank { platform.defaultSourceUrl }
+
+    val catalogUrl: String get() = effectiveCatalogUrl(state.value, platform.defaultSourceUrl)
+
+    fun update(change: (AppSettings) -> AppSettings) {
+        state.update(change)
+        save(state.value)
+    }
+
+    fun modelConfig(entry: CatalogEntry): ModelConfig =
+        state.value.modelConfigs[entry.id] ?: defaultConfig(entry)
+
+    fun setModelConfig(id: String, config: ModelConfig) =
+        update { it.copy(modelConfigs = it.modelConfigs + (id to config)) }
+
+    private fun load(): AppSettings =
+        Files.readText(path)?.let { runCatching { json.decodeFromString(AppSettings.serializer(), it) }.getOrNull() }
+            ?: AppSettings()
+
+    private fun save(s: AppSettings) {
+        runCatching { Files.writeText(path, json.encodeToString(AppSettings.serializer(), s)) }
+    }
+
+    companion object {
+        fun defaultConfig(entry: CatalogEntry): ModelConfig {
+            val d = entry.defaults
+            val accel = when (d.devices.firstOrNull()?.lowercase()) {
+                "cpu" -> Accelerator.Cpu
+                "gpu" -> Accelerator.Gpu
+                else -> Accelerator.Auto
+            }
+            return ModelConfig(
+                temperature = d.temperature ?: 1.0f,
+                topK = d.topK ?: 64,
+                topP = d.topP ?: 0.95f,
+                maxTokens = (d.maxTokens ?: 1024).coerceAtMost(4096),
+                accelerator = accel,
+            )
+        }
+
+        fun effectiveCatalogUrl(s: AppSettings, defaultSource: String): String =
+            s.catalogUrl.ifBlank { s.sourceUrl.ifBlank { defaultSource }.trimEnd('/') + "/catalog.json" }
+    }
+}

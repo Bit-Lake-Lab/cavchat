@@ -1,0 +1,168 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.compose.compiler)
+}
+
+val appVersion = "0.1.0"
+
+// Where the cavs-kmp SDK comes from: gradle.properties `iag.sdk` (shim | composite | maven).
+// This is the only place that changes when the SDK does.
+val sdkMode = providers.gradleProperty("iag.sdk").getOrElse("shim")
+val sdkVersion = providers.gradleProperty("iag.sdk.version").getOrElse("0.1.0")
+
+kotlin {
+    androidTarget {
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_21) }
+    }
+    jvm("desktop") {
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_21) }
+    }
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "ComposeApp"
+            isStatic = true
+        }
+    }
+
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+        optIn.add("kotlin.time.ExperimentalTime")
+    }
+
+    sourceSets {
+        val desktopMain by getting
+        val desktopTest by getting
+        commonMain {
+            if (sdkMode == "shim") kotlin.srcDir("src/sdkShim/kotlin")
+            dependencies {
+                implementation(libs.compose.runtime)
+                implementation(libs.compose.foundation)
+                implementation(libs.compose.ui)
+                implementation(libs.compose.material3)
+                implementation(libs.compose.material.icons.extended)
+                implementation(libs.compose.components.resources)
+                implementation(libs.compose.nav3)
+                implementation(libs.androidx.lifecycle.viewmodelCompose)
+                implementation(libs.androidx.lifecycle.runtimeCompose)
+                implementation(libs.androidx.lifecycle.viewmodelNavigation3)
+                implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.kotlinx.serialization.json)
+                implementation(libs.kotlinx.datetime)
+                implementation(libs.kotlinx.io.core)
+                implementation(libs.ktor.client.core)
+                implementation(libs.koin.core)
+                implementation(libs.koin.compose)
+                implementation(libs.koin.compose.viewmodel)
+                implementation(libs.markdown.render.m3)
+                if (sdkMode != "shim") {
+                    implementation("com.bitlakelab.cavs:cavs-mesh:$sdkVersion")
+                    implementation("com.bitlakelab.cavs:cavs-models:$sdkVersion")
+                }
+            }
+        }
+        androidMain.dependencies {
+            implementation(libs.androidx.activityCompose)
+            implementation(libs.androidx.core.ktx)
+            implementation(libs.kotlinx.coroutines.android)
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.koin.android)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
+        }
+        desktopMain.dependencies {
+            implementation(compose.desktop.currentOs)
+            implementation(libs.kotlinx.coroutines.swing)
+            implementation(libs.ktor.client.okhttp)
+        }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
+        }
+        matching { it.name.startsWith("ios") }.configureEach {
+            languageSettings.optIn("kotlinx.cinterop.ExperimentalForeignApi")
+            languageSettings.optIn("kotlinx.cinterop.BetaInteropApi")
+        }
+    }
+}
+
+// The app's resources plus the model catalog it ships: the models track's models/catalog.json when
+// the repository has it, the development catalog otherwise.
+val bundledCatalog = rootProject.layout.projectDirectory.file("models/catalog.json").asFile
+    .takeIf { it.exists() } ?: layout.projectDirectory.file("catalog/dev-catalog.json").asFile
+val mergeAppResources = tasks.register<Sync>("mergeAppResources") {
+    from("src/commonMain/composeResources")
+    from(bundledCatalog) {
+        into("files")
+        rename { "catalog.json" }
+    }
+    into(layout.buildDirectory.dir("generated/appResources/commonMain"))
+}
+
+compose.resources {
+    packageOfResClass = "com.bitlakelab.iagallery.resources"
+    generateResClass = always
+    customDirectory(
+        sourceSetName = "commonMain",
+        directoryProvider = layout.dir(mergeAppResources.map { it.destinationDir }),
+    )
+}
+
+android {
+    namespace = "com.bitlakelab.iagallery"
+    compileSdk {
+        // "37.1": API level and minor level (Compose 1.13 compiles against the 37.1 APIs)
+        val (major, minor) = libs.versions.android.compileSdk.get().split(".").map { it.toInt() } + 0
+        version = release(major) { minorApiLevel = minor }
+    }
+    defaultConfig {
+        applicationId = "com.bitlakelab.iagallery"
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        targetSdk = libs.versions.android.targetSdk.get().toInt()
+        versionCode = 1
+        versionName = appVersion
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+    packaging {
+        resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+        jniLibs { useLegacyPackaging = true }
+    }
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+    buildFeatures { compose = true }
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.bitlakelab.iagallery.MainKt"
+        nativeDistributions {
+            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+            packageName = "IA Gallery"
+            packageVersion = appVersion
+            vendor = "BitLake Lab"
+            macOS { bundleID = "com.bitlakelab.iagallery" }
+        }
+    }
+}
+
+// Renders screens without a window: ./gradlew :composeApp:snapshot --args="OUT_DIR 1100x820 home settings"
+tasks.register<JavaExec>("snapshot") {
+    val desktop = kotlin.targets.getByName("desktop").compilations.getByName("main")
+    dependsOn(desktop.compileTaskProvider)
+    classpath = files(desktop.output.allOutputs, desktop.runtimeDependencyFiles)
+    mainClass.set("com.bitlakelab.iagallery.tools.SnapshotKt")
+}

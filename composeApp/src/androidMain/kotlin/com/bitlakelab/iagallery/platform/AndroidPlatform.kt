@@ -1,0 +1,28 @@
+package com.bitlakelab.iagallery.platform
+
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
+import org.koin.dsl.module
+
+class AndroidPlatform(private val context: Context) : Platform {
+    override val os = Os.Android
+    override val isEmulator: Boolean =
+        Build.FINGERPRINT.contains("generic") || Build.HARDWARE.contains("ranchu") ||
+            Build.HARDWARE.contains("goldfish") || Build.PRODUCT.contains("sdk")
+    override val description: String =
+        "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}" +
+            if (isEmulator) " · emulator" else ""
+    override val totalRamBytes: Long by lazy {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem
+    }
+    override val dataDir: String = context.filesDir.absolutePath
+    // The emulator reaches the host's loopback at 10.0.2.2.
+    override val defaultSourceUrl = "http://10.0.2.2:8787"
+}
+
+fun androidModule(context: Context) = module {
+    single<Context> { context }
+    single<Platform> { AndroidPlatform(context) }
+}
