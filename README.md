@@ -105,9 +105,10 @@ adb -s <device> shell "am start -a android.intent.action.VIEW -d 'iagallery://op
 ### SDK modes
 
 `gradle.properties` `iag.sdk` says where the cavs-kmp SDK comes from (override with `-Piag.sdk=…`).
-The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.6` and `:models:0.1.6` (CAVS Mesh
-2ffd0bd: Gemma 4 with its vision and audio towers, the vision tower on the GPU, Metal weights
-read from the model files rather than copied, Gemma 3n text,
+The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.7` and `:models:0.1.7` (CAVS Mesh
+838b588: Gemma 4 with its vision and audio towers, the vision tower on the GPU, Metal weights
+read from the model files rather than copied, Android GPUs whose faults no longer bring the
+app down (a Pixel 10 Pro's PowerVR runs Gemma 4), Gemma 3n text,
 speech to text (Parakeet), text to speech (Kokoro, Pocket TTS, Phonon), Magic touch, media
 embeddings (EmbeddingGemma 2), and a pulled model kept on the device once), with the CAVS Mesh runtime's binaries inside (Android `.so` in the AAR, desktop library in the jar, iOS static
 library in the klib).
