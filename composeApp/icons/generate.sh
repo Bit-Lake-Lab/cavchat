@@ -56,14 +56,15 @@ magick "$icon" -resize 512x512 -alpha off "PNG24:$here/cavchat-play-store-512.pn
 magick "$icon" -resize 128x128 -alpha off "PNG24:$app/src/commonMain/composeResources/drawable/app_icon.png"
 
 # --- Android -----------------------------------------------------------------------------------
-# Adaptive icon (API 26+): foreground and monochrome are the 108 dp canvas with the symbol at
-# 76 % of it, so the farthest point of the bubble stays inside the 66 dp safe circle; the
-# background is drawable/ic_launcher_background.xml (the icon's night-indigo gradient).
+# Adaptive icon (API 26+): foreground and monochrome are the 108 dp canvas with the mark master
+# at 66 % of it, so the farthest point of the symbol (the outer corners of the blocks, 464 px
+# from the centre of the 1024 px master) stays inside the 66 dp safe circle, at 32.3 dp; the
+# background is drawable/ic_launcher_background.xml (the icon's graphite radial gradient).
 # Legacy and round icons (launchers that ignore adaptive icons): the full icon, masked.
 for d in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   name=${d%%:*}; scale=${d##*:}
   fg=$(awk "BEGIN { printf \"%d\", 108 * $scale }")
-  sym=$(awk "BEGIN { printf \"%d\", 108 * $scale * 0.76 }")
+  sym=$(awk "BEGIN { printf \"%d\", 108 * $scale * 0.66 }")
   legacy=$(awk "BEGIN { printf \"%d\", 48 * $scale }")
   shape=$(awk "BEGIN { printf \"%d\", 44 * $scale }")
   dir="$res/mipmap-$name"
