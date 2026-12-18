@@ -6,7 +6,8 @@ reached through the cavs-kmp SDK.
 
 Status: in development. The plan, the feature map and the comparison method are in
 [docs/PLAN.md](docs/PLAN.md); how the app is put together is in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); how it compares with Google's stack is in
+[docs/COMPARISON.md](docs/COMPARISON.md).
 
 ## Interface
 
