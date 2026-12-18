@@ -34,7 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
@@ -101,6 +100,9 @@ fun PromptLabScreen(vm: PromptLabViewModel, onBack: () -> Unit, onOpenModels: ()
 @Composable
 private fun PromptLabBody(vm: PromptLabViewModel) {
     val s by vm.state.collectAsStateWithLifecycle()
+    com.bitlakelab.iagallery.ui.common.ShortcutHandler { k ->
+        if (k == com.bitlakelab.iagallery.ui.common.Shortcut.Stop && s.running) { vm.stop(); true } else false
+    }
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
         if (maxWidth > 840.dp) {
             // wide: the prompt on the left, the answer on the right
@@ -131,8 +133,9 @@ private fun ColumnScope.PromptPanel(vm: PromptLabViewModel, s: PromptLabViewMode
             opt.values.forEach { v -> FilterChip(selected = s.choice == v, onClick = { vm.choose(v) }, label = { Text(v) }) }
         }
     }
-    OutlinedTextField(
-        value = s.input, onValueChange = vm::setInput, label = { Text(s.template.inputHint) },
+    com.bitlakelab.iagallery.ui.common.EnterSendTextField(
+        value = s.input, onValueChange = vm::setInput, onSend = vm::run, canSend = !s.running && s.input.isNotBlank(),
+        label = { Text(s.template.inputHint) },
         minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("prompt-input"),
     )
     Text("Examples", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))

@@ -44,6 +44,8 @@ import com.bitlakelab.iagallery.models.ModelHost
 import com.bitlakelab.iagallery.ui.common.Banner
 import com.bitlakelab.iagallery.ui.common.BannerKind
 import com.bitlakelab.iagallery.ui.common.GalleryTopBar
+import com.bitlakelab.iagallery.ui.common.Shortcut
+import com.bitlakelab.iagallery.ui.common.ShortcutHandler
 import com.bitlakelab.iagallery.ui.models.ModelGate
 import com.bitlakelab.iagallery.ui.models.ModelSelectorChip
 
@@ -71,6 +73,13 @@ fun ChatScreen(
     val readiness by vm.host.readiness.collectAsStateWithLifecycle()
     var showHistory by remember { mutableStateOf(false) }
     var showConfig by remember { mutableStateOf(false) }
+    ShortcutHandler { k ->
+        when (k) {
+            Shortcut.NewChat -> { vm.newChat(); true }
+            Shortcut.SearchChats -> { showHistory = true; true }
+            Shortcut.Stop -> if (busy) { vm.stop(); true } else false
+        }
+    }
     Scaffold(
         topBar = {
             GalleryTopBar(

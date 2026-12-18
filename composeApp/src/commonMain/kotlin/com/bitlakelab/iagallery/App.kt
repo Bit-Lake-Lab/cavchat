@@ -8,6 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import com.bitlakelab.iagallery.ui.common.Shortcuts
 import androidx.compose.foundation.layout.padding
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -55,6 +57,8 @@ fun App(navigator: Navigator = remember { Navigator(Routes.backStack(org.koin.mp
     val settings by settingsRepo.settings.collectAsStateWithLifecycle()
     IaGalleryTheme(settings.theme) {
         NavDisplay(
+            // shortcuts from a keyboard attached to a phone or tablet (the desktop window takes them first)
+            modifier = Modifier.onPreviewKeyEvent(Shortcuts::dispatch),
             backStack = navigator.backStack,
             onBack = { navigator.back() },
             entryDecorators = listOf(
