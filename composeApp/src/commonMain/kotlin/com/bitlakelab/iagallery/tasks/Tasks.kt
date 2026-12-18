@@ -110,7 +110,7 @@ object Tasks {
             TaskId.BIOSAFETY_DOCS, "Biosafety Docs", "Ask your documents (RAG)",
             "Retrieve passages from your documents with EmbeddingGemma 2 and answer with an on-device LLM",
             Icons.Outlined.Biotech, Color(0xFF00897B), TaskCategory.Embeddings,
-            modelTasks = listOf(TaskId.SMART_ALBUM, TaskId.LLM_CHAT),
+            modelTasks = listOf(TaskId.BIOSAFETY_DOCS, TaskId.SMART_ALBUM, TaskId.LLM_CHAT),
         ),
         GalleryTask(
             TaskId.XR_LANGUAGE_TEACHER, "XR Language Teacher", "Learn languages with your camera",

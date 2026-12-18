@@ -75,6 +75,11 @@ val appModule = module {
     viewModel { p -> PromptLabViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get()) }
     single { com.bitlakelab.iagallery.feature.benchmark.BenchmarkStore(get()) }
     single { com.bitlakelab.iagallery.feature.scrapbook.ScrapbookStore(get<Platform>().dataDir) }
+    single { com.bitlakelab.iagallery.feature.embed.Embedder(get()) }
+    viewModel { p -> com.bitlakelab.iagallery.ui.embed.DocsRagViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get(), { Res.readBytes(it) }, get()) }
+    viewModel { p -> com.bitlakelab.iagallery.ui.embed.VideoMomentsViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { p -> com.bitlakelab.iagallery.ui.embed.MediaSearchViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get()) }
+    viewModel { p -> com.bitlakelab.iagallery.ui.embed.DecisionLabViewModel(p.getOrNull(), get(), get(), get(), get(), get()) }
     viewModel { p -> com.bitlakelab.iagallery.ui.scrapbook.ScrapbookViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get()) }
     viewModel { p ->
         com.bitlakelab.iagallery.ui.benchmark.BenchmarkViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get()) { Res.readBytes(it) }

@@ -39,5 +39,6 @@ fun androidModule(context: Context) = module {
     single<JsEngine> { AndroidJsEngine(context) }
     single<PlatformActions> { AndroidActions(context) }
     single<SystemTts> { AndroidTts(context) }
+    single<VideoFrames> { AndroidVideoFrames() }
     single<com.bitlakelab.iagallery.media.AudioPlayer> { com.bitlakelab.iagallery.media.AndroidPlayer(context.cacheDir) }
 }

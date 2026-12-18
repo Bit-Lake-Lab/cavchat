@@ -200,6 +200,26 @@ the screen; with `bench-run=1` its view model starts the run once the launch cat
 and `bench-exit=1` calls `Platform.exit()` after the last write. The method, the keys and the
 file format are in [BENCHMARK.md](BENCHMARK.md).
 
+### Embeddings: Instant Media Search, Video Moment Finder, Decision Lab, Biosafety Docs
+
+`feature/embed/Embeddings.kt`: `Embedder` calls the runtime's `embed` (texts) and
+`embedParts` (pictures); `EmbeddingIndex` keeps items and their vectors as JSON in
+`<data dir>/<feature>/index.json`, with the files they came from, and ranks them by cosine
+similarity. Vectors of different models do not compare: when the model changes, what is kept
+is embedded again (`ensureModel`). Queries and documents get EmbeddingGemma's prompts
+(`task: search result | query: …`, `title: … | text: …`). Encoders run on the CPU (the
+runtime refuses them on the GPU), whatever the catalog's `devices` say.
+
+| feature | model | what is embedded | the query |
+|---|---|---|---|
+| Instant Media Search | EmbeddingGemma 2 (`smart_album`) | each photo, once, as a picture | text; photos ranked |
+| Video Moment Finder | EmbeddingGemma 2 (`video_moment_finder`) | a still a second (at most 120, spread over longer videos), `detail: low` | text; the closest stills, neighbours of a scene joined into one moment with its time range |
+| Decision Lab | an embedder listed for `decision_lab` | each option's description | the input; options ranked, shares by a softmax of the similarities (temperature 0.02), and for a score schema the expected score |
+| Biosafety Docs | any model with the `embed` capability, plus a chat model | passages of about 700 characters under their headings, from four bundled documents and added text or Markdown files | the question; the top four passages go to the chat model, which answers citing them |
+
+Video stills come from `VideoFrames`: `MediaMetadataRetriever` on Android,
+`AVAssetImageGenerator` on iOS, `ffmpeg` on a desktop that has it.
+
 ### Launch options
 
 `Launch.kt`: `--iag-route`, `--iag-prompt`, `--iag-download`, `--iag-engine`, `--iag-source`

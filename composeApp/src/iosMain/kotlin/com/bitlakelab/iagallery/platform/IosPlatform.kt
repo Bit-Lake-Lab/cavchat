@@ -38,5 +38,6 @@ val iosModule = module {
     single<JsEngine> { IosJsEngine() }
     single<PlatformActions> { IosActions() }
     single<SystemTts> { IosTts() }
+    single<VideoFrames> { IosVideoFrames() }
     single<com.bitlakelab.iagallery.media.AudioPlayer> { com.bitlakelab.iagallery.media.IosPlayer() }
 }
