@@ -48,6 +48,9 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).centeredContent().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            AccountSection()
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             SectionHeader("Model source")
             var source by remember(s.sourceUrl) { mutableStateOf(s.sourceUrl) }
             OutlinedTextField(

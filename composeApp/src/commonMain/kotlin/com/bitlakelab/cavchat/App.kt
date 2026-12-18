@@ -74,6 +74,9 @@ class Navigator(start: List<Route> = listOf(Route.Home)) {
 fun App(navigator: Navigator = remember { Navigator(Routes.backStack(org.koin.mp.KoinPlatform.getKoin().get<LaunchRequests>().options.route)) }) {
     val settingsRepo = koinInject<SettingsRepository>()
     val settings by settingsRepo.settings.collectAsStateWithLifecycle()
+    // signed in only: the session's heartbeat at start and on return, at most every ten minutes
+    val account = koinInject<com.bitlakelab.cavchat.account.AccountManager>()
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { account.onForeground() }
     CavChatTheme(settings.theme) {
         // shortcuts from a keyboard attached to a phone or tablet (the desktop window takes them first)
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).onPreviewKeyEvent(Shortcuts::dispatch)) {

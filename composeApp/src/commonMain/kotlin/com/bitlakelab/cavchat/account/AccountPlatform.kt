@@ -1,0 +1,79 @@
+package com.bitlakelab.cavchat.account
+
+import kotlin.random.Random
+
+/**
+ * Where the signed-in session is kept: one small secret (the account's tokens, as JSON).
+ * Android: a file encrypted with an AES key in the Android Keystore; iOS: the Keychain;
+ * desktop: a file in the app's data folder that only its owner can read.
+ */
+interface SecureStore {
+    fun read(): String?
+    fun write(value: String)
+    fun clear()
+}
+
+/** What each platform gives the account: who it is to the API and to Firebase, and the device. */
+interface AccountPlatform {
+    /** `android`, `ios`, `macos`, `windows` or `linux`: the API's `client` and `platform`. */
+    val client: String
+
+    /** The public Firebase API key of this platform's app in project cavchat-2a2ed. */
+    val firebaseApiKey: String
+
+    /** Sent with every Firebase call: what the API key's app restriction checks. */
+    val firebaseHeaders: Map<String, String> get() = emptyMap()
+
+    /**
+     * Whether launch options may point the account at other servers (a local mock in tests):
+     * debug builds on Android, always where launch options only come from this machine.
+     */
+    val allowsEndpointOverride: Boolean
+
+    val secureStore: SecureStore
+
+    /** The device object for [installationId]; may take a moment (it asks the OS for its name). */
+    fun device(installationId: String, appVersion: String): DeviceInfo
+}
+
+/** The servers the account talks to. */
+data class AccountEndpoints(
+    val api: String = API,
+    val web: String = WEB,
+    val identityToolkit: String = IDENTITY_TOOLKIT,
+    val secureToken: String = SECURE_TOKEN,
+) {
+    /** Where the user sees and manages their devices and sessions. */
+    val manageUrl: String get() = web.trimEnd('/') + "/account"
+
+    companion object {
+        const val API = "https://cavchat-api.bitlakelab.com"
+        const val WEB = "https://cavchat.bitlakelab.com"
+        const val IDENTITY_TOOLKIT = "https://identitytoolkit.googleapis.com"
+        const val SECURE_TOKEN = "https://securetoken.googleapis.com"
+
+        /**
+         * The defaults, or the launch options `account-api`, `account-web` and
+         * `account-firebase` (one base for Identity Toolkit and Secure Token) where allowed.
+         */
+        fun resolve(allowOverride: Boolean, values: Map<String, String>): AccountEndpoints {
+            if (!allowOverride) return AccountEndpoints()
+            val firebase = values["account-firebase"]?.takeIf { it.isNotBlank() }
+            return AccountEndpoints(
+                api = values["account-api"]?.takeIf { it.isNotBlank() } ?: API,
+                web = values["account-web"]?.takeIf { it.isNotBlank() } ?: WEB,
+                identityToolkit = firebase ?: IDENTITY_TOOLKIT,
+                secureToken = firebase ?: SECURE_TOKEN,
+            )
+        }
+    }
+}
+
+/** A random (version 4) UUID: the installation id, made once and kept with the settings. */
+fun newInstallationId(random: Random = Random.Default): String {
+    val b = random.nextBytes(16)
+    b[6] = ((b[6].toInt() and 0x0F) or 0x40).toByte()
+    b[8] = ((b[8].toInt() and 0x3F) or 0x80).toByte()
+    val hex = b.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
+    return "${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}"
+}

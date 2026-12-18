@@ -32,4 +32,5 @@ val desktopModule = module {
     single<SystemTts> { DesktopTts() }
     single<VideoFrames> { DesktopVideoFrames() }
     single<com.bitlakelab.cavchat.media.AudioPlayer> { com.bitlakelab.cavchat.media.DesktopPlayer() }
+    single<com.bitlakelab.cavchat.account.AccountPlatform> { com.bitlakelab.cavchat.account.DesktopAccountPlatform(get<Platform>().dataDir) }
 }

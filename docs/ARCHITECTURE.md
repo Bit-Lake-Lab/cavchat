@@ -32,8 +32,13 @@
   `segment`). A feature shows its full UI and says "not supported by this model yet" until a
   model with the capability is in the catalog.
 - **State on disk.** Settings, conversations and indexes are JSON files in the platform's data
-  directory (Android `filesDir`, iOS `Documents`, desktop `~/Library/Application Support/IA
-  Gallery`). The runtime keeps its CAVS DB store under `<data>/mesh`.
+  directory (Android `filesDir`, iOS `Documents`, desktop `~/Library/Application Support/CavChat`).
+  The runtime keeps its CAVS DB store under `<data>/mesh`.
+- **The account is optional and apart.** `commonMain/account` holds the device link, the
+  Firebase Auth REST calls and the session heartbeat (`AccountManager`, over the app's Ktor
+  client); each platform gives only its client name, API key, secure store and device
+  description (`AccountPlatform`). Signed out it makes no call at all, and nothing else in the
+  app depends on it. See the README's Account section.
 
 ## Features
 
@@ -239,3 +244,4 @@ set the first back stack and hand the prompt, once, to the screen the route open
 | entry | `MainActivity` / `CavChatApplication` | `iosApp` (SwiftUI) → `MainViewController()` | `main.kt` |
 | default source | `http://10.0.2.2:8787` | `http://127.0.0.1:8787` | `http://127.0.0.1:8787` |
 | data dir | `filesDir` | `Documents` | `CAVCHAT_DATA_DIR` (or `IAG_DATA_DIR`) or the OS app-data folder, `CavChat` |
+| account tokens | file in `noBackupFilesDir`, AES-GCM key in the Android Keystore | Keychain, this device only | `<data>/account.json`, mode 600 |
