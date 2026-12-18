@@ -1,0 +1,24 @@
+.claude/
+.gradle/
+build/
+*/build/
+.kotlin/
+local.properties
+.idea/
+*.iml
+.DS_Store
+xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+iosApp/Pods/
+*.keystore
+*.jks
+# model files and CAVS DB repositories never go in git
+*.gguf
+*.litertlm
+*.safetensors
+*.task
+*.tflite
+*.onnx
+/models/work/
+/benchmarks/raw/**/*.bin
