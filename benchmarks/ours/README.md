@@ -46,8 +46,9 @@ python3 benchmarks/ours/bench_ours.py --platform macos --models E2B --backends g
 Options shared with Google's runner: `--models`, `--backends`, `--lengths`, `--runs`,
 `--warmup`, `--max-tokens`, `--threads`, `--no-prompts`, `--no-quality`, `--no-tools`,
 `--no-media`, `--quiet-machine`, `--keep-device-files`, `--out-dir`. Its own:
-`--only-pull` (download and storage only, for example after a new CAVS Mesh) and
-`--hwcap-mask auto|on|off` (Android, below).
+`--only-pull` (download and storage only, for example after a new CAVS Mesh),
+`--hwcap-mask auto|on|off` (Android, below), and `--app` / `--app-only` (IA Gallery's own
+Benchmark screen, below).
 
 ## What a run does
 
@@ -67,7 +68,11 @@ For each model, on a fresh data directory:
      then 3 runs, median;
    - **quality**: the 12 questions, greedy, up to 256 tokens;
    - **tools**: `prompts/tools/gemma4.jsonl`;
-   - **media**: `prompts/media/cases.jsonl` (three images, two sounds).
+   - **media**: `prompts/media/cases.jsonl` (three images, two sounds). First comes the
+     first image case and the first sound case once each, stored as `first:<id>`. The
+     runtime prepares the vision and audio towers on the first image or sound, so these
+     turns include that preparation (`image_ms`, `audio_ms`). Then every case runs with
+     the towers ready.
 3. **data_dir**: the directory's size after the runs, then it is removed.
 
 FunctionGemma 270M Mobile Actions is pulled the same way and runs
@@ -114,17 +119,52 @@ workaround. The runner still checks: with `--hwcap-mask auto` (the default) a SI
 recorded as a `sigill` entry and the run is repeated with Google's hwcap shim
 (`hwcap_shim: true` in the file); `on` always uses it, `off` never does.
 
-## Findings so far
+## Memory
 
-See [../results/ours/PRELIMINARY.md](../results/ours/PRELIMINARY.md) for the first
-numbers. The machine was busy, so they are preliminary.
+Memory comes in two forms. `memory` holds the peak resident size (`VmHWM`, `ru_maxrss`)
+and Apple's `phys_footprint`. `memory_split` (from `common/memsample.h`, the same code in
+both harnesses) splits it in two: pages the process owns (`anon`) and pages of mapped
+files (`file`). This split matters because both runtimes map the weights from files.
+Linux and Android give `RssAnon + RssShmem` and `RssFile`, sampled every 20 ms. Apple
+gives `internal + compressed`, `external` and `phys_footprint`, plus the kernel's own
+peaks (`kernel_peak`). Each comes after the load, at the end, and at the peak.
 
 ## The app's Benchmark screen
 
-Track C is adding a scriptable Benchmark screen to the IA Gallery app (to be described in
-`docs/BENCHMARK.md`). It was not on `main` when this runner was written.
+IA Gallery has a scriptable Benchmark screen (`docs/BENCHMARK.md`). `ours/app/` drives it
+the way `google/android/gallery_bench.py` drives Gallery's, so the two apps can be
+compared, and the app's numbers can be checked against the SDK-level ones above.
 
-TODO, once it lands: add `ours/android/iag_bench.py`, a driver like
-`google/android/gallery_bench.py`. It should install or launch the app on emulator-5554,
-run the same prompts and settings through the screen, read its results, and store them
-as `kind: app` entries, so the SDK numbers above can be checked against the app's.
+- `ours/app/build-app.sh [android] [iossim] [macos]` builds the app from this repository.
+  It installs the debug APK on emulator-5554 (`adb install -r`, the app's data stays) and
+  the debug simulator app on iag-iPhone. It also builds the unsigned release APK, only to
+  measure its size, and the desktop classes.
+- `ours/app/iag_bench.py --platform android|iossim|macos --model E4B|E2B --backend cpu|gpu`
+  runs one launch of the screen with launch keys, no UI automation. It waits for the
+  `iagallery-benchmark/1` file and stores it:
+  - Android: `am start -S` with `--es iag-…` extras, the file read from the app's
+    external files. The app's memory comes from `/proc/<pid>/status` every 100 ms on the
+    device (`common/procmem.py`, shared with Gallery's driver).
+  - iOS simulator: `simctl launch` with `--iag-bench-out` to a host path. RSS (`ps`) and
+    `footprint` every second.
+  - macOS: `./gradlew :composeApp:run` with its own `IAG_DATA_DIR`. `createDistributable`
+    does not package on macOS while the app's version starts at 0: jpackage refuses
+    `0.1.0`. RSS and footprint of the app's JVM every second.
+- `bench_ours.py --app` (or `--app-only`) runs it for every model and device after the SDK
+  runs. The settings are Gallery's: the model loaded again before every run, no warm-up,
+  3 runs, the same prefill lengths, 128 decoded tokens. The entries are `kind: iag_app`.
+  It also writes an `app_size` entry: APK size, the native libraries per ABI, and the
+  installed size on the device.
+- Models: a model the app did not hold is downloaded by the app from the CAVS DB server
+  (`download` and `accept-license`), and it is taken out again afterwards. With the app
+  stopped, the runtime's own remove runs (`mesh_bench --remove` on the app's data
+  directory, through `run-as` on Android and `simctl spawn` on the simulator). Models the
+  app already had are left alone. The desktop app's data folder is a scratch folder,
+  deleted afterwards.
+
+One difference from Gallery's screen: Gallery feeds N synthetic tokens with no chat
+template. IA Gallery sends the real prompt of N tokens through the template, which comes
+to N + 9 tokens.
+
+The preliminary (busy-machine) results of the first version of this runner are in
+[../results/preliminary/](../results/preliminary/).

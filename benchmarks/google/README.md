@@ -72,10 +72,11 @@ For each model × backend:
 | `prompt` | p128, p512, p1024: `--warmup` runs, then `--runs` measured runs; the summary is the median | warm: the same cache directory, already filled |
 | `quality` | the 12 questions of `prompts/quality/questions.jsonl`, up to 256 tokens each, answers stored verbatim | warm |
 | `tools` | `prompts/tools/gemma4.jsonl`: tools set with `litert_lm_conversation_config_set_tools`, the system message (when a case has one) as the conversation's first message, one blocking `send_message`; the whole JSON response is stored | warm |
-| `media` | `prompts/media/cases.jsonl`: the image or WAV by path in the user message, vision encoder on the row's backend, audio encoder on the CPU (as Gallery) | warm |
+| `media` | `prompts/media/cases.jsonl`: the image or WAV by path in the user message, vision encoder on the row's backend, audio encoder on the CPU (as Gallery). The first image case and the first sound case run once first, stored as `first:<id>`: these are the encoders' first use. Then every case runs | warm |
 | `synthetic` | LiteRT-LM's benchmark mode: N synthetic prefill tokens, 128 decode tokens | warm |
 | `cache_dir` | size of the LiteRT-LM cache directory after the runs (XNNPACK weight cache, compiled GPU programs) | |
-| `gallery_app` | Android only: Gallery 1.0.25's Benchmark screen with prefill 128/512/1024, decode 128, `--runs` runs | the app's own |
+| `gallery_app` | Android only: Gallery 1.0.25's Benchmark screen with prefill 128/512/1024, decode 128, `--runs` runs. The app's memory comes from `/proc/<pid>/status` every 100 ms on the device (`memory_peak`, the same sampler as IA Gallery's driver) | the app's own |
+| `app_size` | Android, with `--gallery-app`: the APK's size, its native libraries per ABI, and the installed size on the emulator | |
 
 If the cold load fails, the rest of that model × backend is skipped and the error is
 recorded.
@@ -104,6 +105,14 @@ as defined in [../README.md](../README.md#method). What LiteRT-LM itself reports
 (BenchmarkInfo) is stored next to them under `engine`. Peak memory is `VmHWM` on
 Android and `ru_maxrss` plus `phys_footprint` on Apple platforms; on macOS,
 `/usr/bin/time -l` is wrapped around the process.
+
+Memory comes in two forms. `memory` holds the peak resident size (`VmHWM`, `ru_maxrss`)
+and Apple's `phys_footprint`. `memory_split` (from `common/memsample.h`, the same code in
+both harnesses) splits it in two: pages the process owns (`anon`) and pages of mapped
+files (`file`). This split matters because both runtimes map the weights from files.
+Linux and Android give `RssAnon + RssShmem` and `RssFile`, sampled every 20 ms. Apple
+gives `internal + compressed`, `external` and `phys_footprint`, plus the kernel's own
+peaks (`kernel_peak`). Each comes after the load, at the end, and at the peak.
 
 Note on templating: the Conversation API applies Gemma 4's template correctly (prompt
 p128 gives 137 prefill tokens). The lower-level Session API with

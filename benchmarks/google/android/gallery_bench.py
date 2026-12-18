@@ -33,6 +33,8 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import adbui  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "common"))
+import procmem  # noqa: E402
 import gallery_results  # noqa: E402
 
 PKG = "com.google.ai.edge.gallery"
@@ -200,6 +202,13 @@ def run_one(accelerator: str, prefill: int, decode: int, runs: int, timeout: flo
     pid = app_pid()
     since = adbui.sh("date +'%m-%d %H:%M:%S.000'", check=False).strip()  # device clock, for logcat -T
     t0 = time.time()
+    sampler = procmem.start([adbui.ADB, "-s", adbui.SERIAL], pid) if pid else None
+    res = run_wait(pid, since, before, t0, timeout)
+    res["memory_peak"] = procmem.peaks(sampler) if sampler else None
+    return res
+
+
+def run_wait(pid: str, since: str, before: set, t0: float, timeout: float) -> dict:
     adbui.tap("Benchmark", exact=True)
     adbui.tap("Continue")
     while time.time() - t0 < timeout:
