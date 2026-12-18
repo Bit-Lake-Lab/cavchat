@@ -14,7 +14,7 @@ val appVersion = "0.1.0"
 // Where the cavs-kmp SDK comes from: gradle.properties `iag.sdk` (shim | composite | maven).
 // This is the only place that changes when the SDK does.
 val sdkMode = providers.gradleProperty("iag.sdk").getOrElse("shim")
-val sdkVersion = providers.gradleProperty("iag.sdk.version").getOrElse("0.1.3")
+val sdkVersion = providers.gradleProperty("iag.sdk.version").getOrElse("0.1.6")
 
 kotlin {
     androidTarget {

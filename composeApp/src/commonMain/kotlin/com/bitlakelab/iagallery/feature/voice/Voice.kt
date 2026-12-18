@@ -56,6 +56,9 @@ class VoiceService(
     fun asrModels(): List<CatalogEntry> = catalog.catalog.value.models.filter { it.supports("asr") && !it.isSystem && it.runnable }
     fun ttsModels(): List<CatalogEntry> = catalog.catalog.value.models.filter { it.supports("tts") && !it.isSystem && it.runnable }
 
+    /** Speech models in the catalog that this runtime does not run yet (its `status`), shown as coming. */
+    fun pendingModels(task: String): List<CatalogEntry> = catalog.catalog.value.models.filter { it.supports(task) && !it.isSystem && !it.runnable }
+
     private fun chosen(id: String, list: List<CatalogEntry>) = id.takeIf { it != SYSTEM }?.let { c -> list.firstOrNull { it.id == c } }
 
     // the runtime runs speech models on the CPU only (MESH-E-UNSUPPORTED on the GPU)
@@ -114,8 +117,8 @@ class VoiceService(
                 manager.prepare(e, cpu(e)).collect {}
                 for (chunk in chunks(clean)) {
                     val start = TimeSource.Monotonic.markNow()
-                    val speech = engines.client.speak(e.model, chunk, s.ttsVoice.ifBlank { null }, s.ttsSpeed)
-                    if (speech.voices.isNotEmpty()) _voices.value = speech.voices
+                    val speech = engines.client.speak(e.model, chunk, s.ttsVoice.ifBlank { null }, if (takesSpeed(e)) s.ttsSpeed else 1f)
+                    if (speech.voices.isNotEmpty()) _voices.value = usableVoices(e, speech.voices)
                     val audioMs = com.bitlakelab.iagallery.media.Wav.info(speech.wav)?.durationMs ?: 0
                     _last.value = Report(e.displayName, "spoke ${chunk.length} characters as $audioMs ms of audio", start.elapsedNow().inWholeMilliseconds)
                     println("IAG voice: ${_last.value}")
@@ -142,6 +145,22 @@ class VoiceService(
     }
 
     companion object {
+        /**
+         * Whether a speech model takes a speed: Kokoro does; Pocket TTS and Phonon refuse any
+         * speed but 1. Null is the platform's engine, which does.
+         */
+        fun takesSpeed(e: CatalogEntry?): Boolean = e == null || e.model.startsWith("kokoro")
+
+        /** Whether a speech model reads only English text (Kokoro: its other voices take phonemes). */
+        fun englishOnly(e: CatalogEntry?): Boolean = e != null && e.model.startsWith("kokoro")
+
+        /**
+         * The voices worth offering: for Kokoro the English ones (American `a*_`, British `b*_`);
+         * its other languages' voices read phonemes, not text.
+         */
+        fun usableVoices(e: CatalogEntry?, voices: List<String>): List<String> =
+            if (englishOnly(e)) voices.filter { it.length > 2 && it[0] in "ab" && it[2] == '_' } else voices
+
         const val SYSTEM = "system"
 
         /** Markdown and code fences out, as a person would read it. */

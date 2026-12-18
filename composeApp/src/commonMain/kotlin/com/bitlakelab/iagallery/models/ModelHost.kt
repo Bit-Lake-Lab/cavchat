@@ -28,6 +28,8 @@ class ModelHost(
     private val catalog: CatalogRepository,
     private val settings: SettingsRepository,
     private val scope: CoroutineScope,
+    /** Which catalog entries serve the feature; by default those listed for one of [tasks]. */
+    private val match: (CatalogEntry) -> Boolean = { e -> tasks.any { e.supports(it) } },
 ) {
     sealed interface Readiness {
         data object NoModel : Readiness
@@ -39,13 +41,19 @@ class ModelHost(
     }
 
     val models: StateFlow<List<CatalogEntry>> = catalog.catalog
-        .map { c -> c.models.filter { e -> tasks.any { e.supports(it) } } }
-        .stateIn(scope, SharingStarted.Eagerly, catalog.catalog.value.models.filter { e -> tasks.any { e.supports(it) } })
+        .map { c -> c.models.filter(match) }
+        .stateIn(scope, SharingStarted.Eagerly, catalog.catalog.value.models.filter(match))
 
-    private val selectedId = MutableStateFlow(initialModelId)
+    /** The user's pick; else the model the route named, once the catalog lists it; else [autoId]. */
+    private val selectedId = MutableStateFlow<String?>(null)
+    private val requestedId = initialModelId
+    /** A model picked for the user (the first installed one), kept while it is made ready. */
+    private val autoId = MutableStateFlow<String?>(null)
 
-    val selected: StateFlow<CatalogEntry?> = combine(models, selectedId, manager.status) { list, id, status ->
+    val selected: StateFlow<CatalogEntry?> = combine(models, combine(selectedId, autoId, ::Pair), manager.status) { list, (id, auto), status ->
         list.firstOrNull { it.id == id }
+            ?: list.firstOrNull { it.id == requestedId }
+            ?: list.firstOrNull { it.id == auto }
             ?: list.firstOrNull { status[it.id] is ModelStatus.Installed }
             ?: list.firstOrNull { it.downloadable }
             ?: list.firstOrNull()
@@ -65,6 +73,9 @@ class ModelHost(
     init {
         scope.launch {
             combine(selected, manager.status) { e, s -> e to (e?.let { s[it.id] }) }.collect { (e, s) ->
+                // an installed model picked for the user stays picked: while it is made ready its
+                // status changes, which must not move the pick to another model and back
+                if (e != null && e.id != selectedId.value && e.id != requestedId && autoId.value == null && s is ModelStatus.Installed) autoId.value = e.id
                 if (preparingId != null && preparingId != e?.let(::key)) cancelPrepare()
                 when {
                     e == null -> _readiness.value = Readiness.NoModel

@@ -25,7 +25,9 @@ class AppStartup(
         scope.launch {
             try {
                 catalog.load()
-                if (options.catalog != null) catalog.refresh() else catalog.refreshServed()
+                // the cached catalog shows at once; the configured one replaces it when it can be
+                // fetched, so models the source has just made ready appear (offline, the cache stays)
+                catalog.refresh()
             } finally {
                 launch.catalogLoading(false)
             }

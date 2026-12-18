@@ -4,6 +4,7 @@ import com.bitlakelab.cavs.mesh.CavsMeshException
 import com.bitlakelab.cavs.mesh.Device
 import com.bitlakelab.cavs.mesh.EnsureEvent
 import com.bitlakelab.cavs.mesh.EnsureOptions
+import com.bitlakelab.iagallery.catalog.Capability
 import com.bitlakelab.iagallery.catalog.CatalogEntry
 import com.bitlakelab.iagallery.catalog.CatalogRepository
 import com.bitlakelab.iagallery.catalog.DeviceFit
@@ -95,10 +96,13 @@ class ModelManager(
             // the runtime's own engine: with llama-server on PATH, auto would pick llama.cpp, which
             // does not run Gemma 4 with its towers
             engine = "native",
-            device = when (config.accelerator) {
-                Accelerator.Auto -> Device.Auto
-                Accelerator.Cpu -> Device.Cpu
-                Accelerator.Gpu -> Device.Gpu
+            device = when {
+                // the runtime runs encoders (embeddings), speech and segmentation on the CPU only:
+                // MESH-E-UNSUPPORTED on the GPU, whatever the catalog's devices say
+                !entry.has(Capability.TEXT) && CPU_ONLY.any { entry.has(it) } -> Device.Cpu
+                config.accelerator == Accelerator.Cpu -> Device.Cpu
+                config.accelerator == Accelerator.Gpu -> Device.Gpu
+                else -> Device.Auto
             },
             threads = settings.settings.value.threads.takeIf { it > 0 },
             context = entry.defaults.maxContext?.coerceAtMost(MAX_CONTEXT),
@@ -164,6 +168,8 @@ class ModelManager(
     companion object {
         /** The context the app asks for at most: enough for every feature, kind to phone memory. */
         const val MAX_CONTEXT = 8192
+
+        private val CPU_ONLY = listOf(Capability.EMBED, Capability.TRANSCRIBE, Capability.SPEAK, Capability.SEGMENT)
 
         fun describe(t: Throwable): String = when (t) {
             is CavsMeshException -> "${t.message} (${t.code})"

@@ -19,7 +19,7 @@
   engine (with the reason shown on the home screen) when the runtime is missing or fails.
 - **The SDK switch is one place.** `iag.sdk` in `gradle.properties` selects the shim, a
   composite build of `../cavs/cavs-kmp`, or the published artifacts (`composeApp/build.gradle.kts`);
-  the published cavs-kmp 0.1.3 is the default. Model references are bare names (`gemma-3-1b-it`):
+  the published cavs-kmp 0.1.6 is the default. Model references are bare names (`gemma-3-1b-it`):
   the source has no `latest` tag. Models are always ensured with the `native` engine (with
   `llama-server` on PATH, auto would pick llama.cpp, which does not run Gemma 4 with its towers).
   A catalog that changes an entry's model reference (a new version) makes the open screens load
@@ -179,7 +179,10 @@ chosen in Settings › Speech (`asrEngine`, `ttsEngine`, `ttsVoice`, `ttsSpeed`,
 | read aloud | Android `TextToSpeech`, iOS `AVSpeechSynthesizer`, `say` on macOS, PowerShell's System.Speech on Windows, `spd-say`/`espeak` on Linux | the runtime's `speak`, sentence groups of up to 300 characters played one after another |
 
 Models are the catalog's `asr` and `tts` entries that are neither `system` nor marked
-pending; they are loaded on the CPU, the only device the runtime runs speech models on. The
+pending (those are listed greyed out with their `status`); they are loaded on the CPU, the
+only device the runtime runs speech models on. Only Kokoro takes a speed (Pocket TTS and
+Phonon refuse any but 1, so the slider is hidden for them), and Kokoro reads English text:
+its voices are narrowed to the English ones (`a*_`, `b*_`); its others read phonemes. The
 chat screen puts a dictation button in the composer, a read-aloud action under each answer,
 and reads a finished answer when "Read answers aloud" is on. Markdown is stripped before
 speaking. `--iag-dictate=<wav>` feeds a file to the dictation button for scripts.

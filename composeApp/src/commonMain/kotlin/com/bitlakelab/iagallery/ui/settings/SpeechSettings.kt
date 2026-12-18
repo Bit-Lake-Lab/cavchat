@@ -42,6 +42,7 @@ fun SpeechSettings(vm: SettingsViewModel, s: AppSettings) {
         s.asrEngine,
     ) { id -> vm.update { it.copy(asrEngine = id) } }
     asr.firstOrNull { it.id == s.asrEngine }?.let { ModelState(vm, it, status[it.id]) }
+    Pending(vm.voice.pendingModels("asr"))
 
     Text("Read aloud", style = MaterialTheme.typography.labelLarge)
     EngineChips(
@@ -49,9 +50,13 @@ fun SpeechSettings(vm: SettingsViewModel, s: AppSettings) {
             tts.map { it.id to it.displayName },
         s.ttsEngine,
     ) { id -> vm.update { it.copy(ttsEngine = id, ttsVoice = "") } }
+    Pending(vm.voice.pendingModels("tts"))
     val ttsModel = tts.firstOrNull { it.id == s.ttsEngine }
     if (ttsModel != null) {
         ModelState(vm, ttsModel, status[ttsModel.id])
+        if (VoiceService.englishOnly(ttsModel)) {
+            Text("${ttsModel.displayName} reads English text.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         var voice by remember(s.ttsVoice) { mutableStateOf(s.ttsVoice) }
         OutlinedTextField(
             value = voice, onValueChange = { voice = it; vm.update { st -> st.copy(ttsVoice = it.trim()) } },
@@ -60,13 +65,13 @@ fun SpeechSettings(vm: SettingsViewModel, s: AppSettings) {
         )
         if (voices.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                voices.take(24).forEach { v ->
+                VoiceService.usableVoices(ttsModel, voices).take(24).forEach { v ->
                     FilterChip(selected = v == s.ttsVoice, onClick = { vm.update { it.copy(ttsVoice = v) } }, label = { Text(v) })
                 }
             }
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    if (VoiceService.takesSpeed(ttsModel)) Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Speed ${oneDecimal(s.ttsSpeed.toDouble())}×", modifier = Modifier.weight(0.3f))
         Slider(
             value = s.ttsSpeed, onValueChange = { v -> vm.update { it.copy(ttsSpeed = (v * 10).toInt() / 10f) } },
@@ -77,6 +82,15 @@ fun SpeechSettings(vm: SettingsViewModel, s: AppSettings) {
 }
 
 private const val SAMPLE = "Hello! This is how answers will sound when they are read aloud."
+
+/** Models the catalog lists with a status other than ready: shown, not offered. */
+@Composable
+private fun Pending(models: List<CatalogEntry>) {
+    if (models.isEmpty()) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        models.forEach { e -> FilterChip(selected = false, enabled = false, onClick = {}, label = { Text("${e.displayName} (${e.status ?: "not ready"})") }) }
+    }
+}
 
 @Composable
 private fun EngineChips(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
