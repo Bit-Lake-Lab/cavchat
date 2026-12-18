@@ -131,8 +131,8 @@ class ModelManager(
      * The runtime's `ensure` for [entry], updating the entry's status as it goes: fetches what is
      * missing, then loads. Screens collect it to make a model ready before using it.
      */
-    fun prepare(entry: CatalogEntry): Flow<EnsureEvent> =
-        engines.client.ensure(entry.model, ensureOptions(entry)).onEach { ev ->
+    fun prepare(entry: CatalogEntry, options: EnsureOptions = ensureOptions(entry)): Flow<EnsureEvent> =
+        engines.client.ensure(entry.model, options).onEach { ev ->
             when (ev) {
                 is EnsureEvent.Progress -> if (!isInstalled(entry.id) || ev.phase == "fetch") {
                     set(entry.id, ModelStatus.Downloading(ev.phase, ev.done, ev.total))

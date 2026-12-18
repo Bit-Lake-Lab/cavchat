@@ -54,11 +54,24 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
         private set
     private var promptTaken = false
     private var benchmarkTaken = false
+    private var dictationTaken = false
 
     fun set(o: LaunchOptions) {
         options = o
         promptTaken = false
         benchmarkTaken = false
+        dictationTaken = false
+    }
+
+    /**
+     * `--iag-dictate=<wav>`: a file on this machine fed to the first dictation button instead of
+     * the microphone (scripts, and devices without one); once.
+     */
+    fun takeDictation(): String? {
+        if (dictationTaken) return null
+        val path = options.values["dictate"]?.takeIf { it.isNotBlank() } ?: return null
+        dictationTaken = true
+        return path
     }
 
     /**

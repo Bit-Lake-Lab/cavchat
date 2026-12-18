@@ -15,7 +15,25 @@ class SettingsViewModel(
     private val catalog: CatalogRepository,
     engines: EngineManager,
     val platform: Platform,
+    val voice: com.bitlakelab.iagallery.feature.voice.VoiceService,
+    private val manager: com.bitlakelab.iagallery.models.ModelManager,
 ) : ViewModel() {
+    val modelStatus = manager.status
+
+    /** What the platform's dictation is: Android's recognizer, iOS's Speech framework, none on desktop. */
+    val systemDictationLabel: String get() = when (platform.os) {
+        com.bitlakelab.iagallery.platform.Os.Desktop -> "System (none here: uses a model)"
+        else -> "System"
+    }
+
+    fun needsLicense(e: com.bitlakelab.iagallery.catalog.CatalogEntry) = manager.needsLicense(e)
+
+    /** Downloads [e], accepting its licence: the button says so. */
+    fun download(e: com.bitlakelab.iagallery.catalog.CatalogEntry) {
+        if (manager.needsLicense(e)) manager.acceptLicense(e)
+        manager.download(e)
+    }
+
     val settings: StateFlow<AppSettings> = repo.settings
     val engine: StateFlow<EngineManager.State> = engines.state
     val refresh: StateFlow<CatalogRepository.RefreshState> = catalog.refreshState

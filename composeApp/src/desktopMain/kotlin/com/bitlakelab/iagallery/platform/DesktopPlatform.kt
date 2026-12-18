@@ -40,4 +40,6 @@ val desktopModule = module {
     single<Platform> { DesktopPlatform() }
     single<JsEngine> { NoJsEngine }
     single<PlatformActions> { DesktopActions() }
+    single<SystemTts> { DesktopTts() }
+    single<com.bitlakelab.iagallery.media.AudioPlayer> { com.bitlakelab.iagallery.media.DesktopPlayer() }
 }

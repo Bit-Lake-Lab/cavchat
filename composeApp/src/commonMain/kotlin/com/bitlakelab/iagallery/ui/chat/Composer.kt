@@ -84,7 +84,7 @@ fun Composer(
                     attachments.forEach { a -> AttachmentChip(a) { onRemove(a) } }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val actions: @Composable RowScope.() -> Unit = {
                 if (images) {
                     IconButton(onClick = pickImage, enabled = enabled && !busy) { Icon(Icons.Outlined.Image, "Add an image") }
                     if (camera != null) IconButton(onClick = camera, enabled = enabled && !busy) { Icon(Icons.Outlined.PhotoCamera, "Take a photo") }
@@ -94,6 +94,13 @@ fun Composer(
                     RecordButton(enabled = enabled && !busy) { wav -> onAttach(PendingAttachment(PendingAttachment.Kind.Audio, "Recording", "audio/wav", wav)) }
                 }
                 extraActions()
+            }
+            // on a phone, the attachment buttons get their own row so the text keeps its width
+            val stacked = (images || audio) && androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width <
+                with(androidx.compose.ui.platform.LocalDensity.current) { 600.dp.roundToPx() }
+            if (stacked) Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!stacked) actions()
                 OutlinedTextField(
                     value = text, onValueChange = onText, modifier = Modifier.weight(1f).testTag("chat-input"),
                     placeholder = { Text(placeholder) }, maxLines = 6, shape = RoundedCornerShape(24.dp), enabled = enabled,

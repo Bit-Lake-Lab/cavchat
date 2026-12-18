@@ -72,7 +72,7 @@ private class AndroidRecorder : AudioRecorder {
     }
 }
 
-private class AndroidPlayer(private val cacheDir: File) : AudioPlayer {
+internal class AndroidPlayer(private val cacheDir: File) : AudioPlayer {
     override val playing = MutableStateFlow(false)
     private var player: MediaPlayer? = null
 
