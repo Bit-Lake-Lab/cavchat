@@ -23,6 +23,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,28 +44,52 @@ fun GalleryTopBar(
     actions: @Composable RowScope.() -> Unit = {},
     /** Under the title: the model selector of a feature screen. */
     below: (@Composable () -> Unit)? = null,
+    /** In place of the title text (the chat's model picker). */
+    titleContent: (@Composable () -> Unit)? = null,
 ) {
     TopAppBar(
         title = {
-            Column {
-                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
-                if (subtitle != null) {
-                    Text(
-                        subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            if (titleContent != null) {
+                titleContent()
+            } else {
+                Column {
+                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    if (subtitle != null) {
+                        Text(
+                            subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    below?.invoke()
                 }
-                below?.invoke()
             }
         },
-        navigationIcon = {
-            if (onBack != null) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            }
-        },
+        navigationIcon = { NavigationIcon(onBack) },
         actions = actions,
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            scrolledContainerColor = MaterialTheme.colorScheme.surface,
+        ),
     )
+}
+
+/**
+ * A screen picked in the sidebar (or the home) shows the menu button while the sidebar is hidden;
+ * a screen opened from another one shows Back.
+ */
+@Composable
+fun NavigationIcon(onBack: (() -> Unit)?) {
+    val shell = com.bitlakelab.iagallery.ui.shell.LocalShell.current
+    val depth = com.bitlakelab.iagallery.ui.shell.LocalEntryDepth.current
+    when {
+        onBack != null && (depth >= 2 || shell == null) ->
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+        shell != null && !shell.sidebarVisible ->
+            IconButton(onClick = shell::showSidebar, modifier = Modifier.testTag("open-sidebar")) {
+                Icon(Icons.Outlined.Menu, contentDescription = "Open the sidebar")
+            }
+    }
 }
 
 enum class BannerKind { Info, Warning }
