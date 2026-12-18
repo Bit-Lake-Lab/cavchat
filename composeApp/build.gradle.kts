@@ -11,10 +11,10 @@ plugins {
 
 val appVersion = "0.1.0"
 
-// Where the cavs-kmp SDK comes from: gradle.properties `iag.sdk` (shim | composite | maven).
+// Where the cavs-kmp SDK comes from: gradle.properties `cavchat.sdk` (shim | composite | maven).
 // This is the only place that changes when the SDK does.
-val sdkMode = providers.gradleProperty("iag.sdk").getOrElse("shim")
-val sdkVersion = providers.gradleProperty("iag.sdk.version").getOrElse("0.1.7")
+val sdkMode = providers.gradleProperty("cavchat.sdk").getOrElse("shim")
+val sdkVersion = providers.gradleProperty("cavchat.sdk.version").getOrElse("0.1.7")
 
 kotlin {
     androidTarget {
@@ -111,7 +111,7 @@ val mergeAppResources = tasks.register<Sync>("mergeAppResources") {
 }
 
 compose.resources {
-    packageOfResClass = "com.bitlakelab.iagallery.resources"
+    packageOfResClass = "com.bitlakelab.cavchat.resources"
     generateResClass = always
     customDirectory(
         sourceSetName = "commonMain",
@@ -120,14 +120,14 @@ compose.resources {
 }
 
 android {
-    namespace = "com.bitlakelab.iagallery"
+    namespace = "com.bitlakelab.cavchat"
     compileSdk {
         // "37.1": API level and minor level (Compose 1.13 compiles against the 37.1 APIs)
         val (major, minor) = libs.versions.android.compileSdk.get().split(".").map { it.toInt() } + 0
         version = release(major) { minorApiLevel = minor }
     }
     defaultConfig {
-        applicationId = "com.bitlakelab.iagallery"
+        applicationId = "com.bitlakelab.cavchat"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
@@ -152,24 +152,24 @@ android {
 
 compose.desktop {
     application {
-        mainClass = "com.bitlakelab.iagallery.MainKt"
+        mainClass = "com.bitlakelab.cavchat.MainKt"
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "IA Gallery"
+            packageName = "CavChat"
             packageVersion = appVersion
             vendor = "BitLake Lab"
-            // Icons from icons/iagallery-desktop.svg (see icons/README.md).
+            // Icons made by icons/generate.sh from the masters in icons/ (see icons/README.md).
             macOS {
-                bundleID = "com.bitlakelab.iagallery"
+                bundleID = "com.bitlakelab.cavchat"
                 // jpackage refuses a macOS bundle whose version starts with 0: until the
                 // app reaches 1.0, 0.MINOR.PATCH is packaged as 1.MINOR.PATCH on macOS.
                 packageVersion = appVersion.split('.').let { v ->
                     if (v[0] == "0") (listOf("1") + v.drop(1)).joinToString(".") else appVersion
                 }
-                iconFile.set(project.file("icons/iagallery.icns"))
+                iconFile.set(project.file("icons/cavchat.icns"))
             }
-            windows { iconFile.set(project.file("icons/iagallery.ico")) }
-            linux { iconFile.set(project.file("icons/iagallery-desktop.png")) }
+            windows { iconFile.set(project.file("icons/cavchat.ico")) }
+            linux { iconFile.set(project.file("icons/cavchat-desktop.png")) }
         }
     }
 }
@@ -179,5 +179,5 @@ tasks.register<JavaExec>("snapshot") {
     val desktop = kotlin.targets.getByName("desktop").compilations.getByName("main")
     dependsOn(desktop.compileTaskProvider)
     classpath = files(desktop.output.allOutputs, desktop.runtimeDependencyFiles)
-    mainClass.set("com.bitlakelab.iagallery.tools.SnapshotKt")
+    mainClass.set("com.bitlakelab.cavchat.tools.SnapshotKt")
 }

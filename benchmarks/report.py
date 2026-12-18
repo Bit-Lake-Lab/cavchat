@@ -236,11 +236,11 @@ def app_table(docs) -> None:
     rows = app_rows(docs)
     if not rows:
         return
-    print("## The apps' own Benchmark screens: AI Edge Gallery 1.0.25 | IA Gallery\n")
+    print("## The apps' own Benchmark screens: AI Edge Gallery 1.0.25 | CavChat\n")
     print("Each app's Benchmark screen, driven by a script: Gallery's through its UI")
     print("(`google/android/gallery_bench.py`), ours through launch keys (`ours/app/iag_bench.py`). Both")
     print("load the model again before every run, with no warm-up, and take the median of the runs. Gallery")
-    print("feeds N synthetic tokens with no chat template. IA Gallery sends the real prompt of N tokens")
+    print("feeds N synthetic tokens with no chat template. CavChat sends the real prompt of N tokens")
     print("through the template, which comes to N + 9 tokens. Gallery has no Benchmark screen on the iOS")
     print("simulator or macOS, so those rows have ours only. `first load` is the first engine creation;")
     print("`load` is the median of the reloads before each run.\n")
@@ -277,7 +277,7 @@ def app_table(docs) -> None:
     if fails:
         print("\nFailures (✗):\n")
         for plat, model, dev, side, err in fails:
-            print(f"- {'Gallery' if side == 'google' else 'IA Gallery'}, {plat}, {model} {dev}: {cell(err)}")
+            print(f"- {'Gallery' if side == 'google' else 'CavChat'}, {plat}, {model} {dev}: {cell(err)}")
     print()
 
 

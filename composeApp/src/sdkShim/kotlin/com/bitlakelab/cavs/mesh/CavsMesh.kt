@@ -3,14 +3,14 @@ package com.bitlakelab.cavs.mesh
 import kotlinx.coroutines.flow.Flow
 
 // A stand-in for the cavs-kmp SDK (orelvis15/cavs-kmp docs/API.md §2) used while the SDK is not
-// available to this build (gradle.properties `iag.sdk=shim`). It has the SDK's types and
+// available to this build (gradle.properties `cavchat.sdk=shim`). It has the SDK's types and
 // signatures; opening the runtime fails, so the app falls back to its demo engine.
-// Build with `-Piag.sdk=composite` or `-Piag.sdk=maven` to use the real SDK instead.
+// Build with `-Pcavchat.sdk=composite` or `-Pcavchat.sdk=maven` to use the real SDK instead.
 
 class CavsMesh private constructor() : AutoCloseable {
     companion object {
         fun open(config: MeshConfig): CavsMesh =
-            throw CavsMeshException("MESH-E-UNAVAILABLE", "this build has no CAVS Mesh runtime (iag.sdk=shim)")
+            throw CavsMeshException("MESH-E-UNAVAILABLE", "this build has no CAVS Mesh runtime (cavchat.sdk=shim)")
         val runtimeVersion: String get() = "unavailable"
     }
 

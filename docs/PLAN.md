@@ -1,6 +1,6 @@
-# IA Gallery — plan
+# CavChat — plan
 
-IA Gallery is a Compose Multiplatform app (Android, iOS, desktop) with the features of
+CavChat (formerly IA Gallery) is a Compose Multiplatform app (Android, iOS, desktop) with the features of
 Google AI Edge Gallery (1.0.25, 2026-12-17), running every model on BitLake Lab's own stack:
 
 | layer | ours | Google's |
@@ -12,7 +12,7 @@ Google AI Edge Gallery (1.0.25, 2026-12-17), running every model on BitLake Lab'
 
 The SDK contract is `orelvis15/cavs-kmp` `docs/API.md`.
 
-## Features (Gallery 1.0.25 → IA Gallery)
+## Features (Gallery 1.0.25 → CavChat)
 
 | Gallery feature | task id | models | what our stack needs |
 |---|---|---|---|

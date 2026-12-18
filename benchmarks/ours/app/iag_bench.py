@@ -1,8 +1,8 @@
-"""Drive IA Gallery's own Benchmark screen (docs/BENCHMARK.md) and collect its result.
+"""Drive CavChat's own Benchmark screen (docs/BENCHMARK.md) and collect its result.
 
 This is the app-level counterpart of google/android/gallery_bench.py. The app has launch
 keys for its benchmark, so no UI automation is needed: one launch starts the run, the app
-writes `iagallery-benchmark/1` JSON and exits, and this script waits for the file.
+writes `cavchat-benchmark/1` JSON and exits, and this script waits for the file.
 
     python3 iag_bench.py --platform android --model E4B --backend gpu \
         --prefill 128 512 1024 --decode 128 --runs 3 --out result.json
@@ -14,7 +14,7 @@ Platforms:
   iossim   iag-iPhone, `simctl launch --terminate-running-process`; the result is written
            to a host path (`bench-out`). RSS (`ps`) and footprint (`footprint`) every second.
   macos    the desktop app through Gradle (`:composeApp:run`), with its own data folder
-           (IAG_DATA_DIR) under --workdir; ps rss and `footprint` every second.
+           (CAVCHAT_DATA_DIR) under --workdir; ps rss and `footprint` every second.
 
 Settings default to Gallery's way, so the two apps' screens compare: the model loaded again
 before every run (`reload`), no warm-up, 3 runs. `--download` lets the app pull a missing
@@ -38,7 +38,7 @@ BENCH = os.path.dirname(os.path.dirname(HERE))
 REPO = os.path.dirname(BENCH)
 sys.path.insert(0, os.path.join(BENCH, "common"))
 import procmem  # noqa: E402
-PKG = "com.bitlakelab.iagallery"
+PKG = "com.bitlakelab.cavchat"
 ADB = os.environ.get("ADB", os.path.expanduser("~/Library/Android/sdk/platform-tools/adb"))
 SERIAL = os.environ.get("ANDROID_SERIAL", "emulator-5554")
 SIM = os.environ.get("IAG_SIM_UDID", "A72E8643-60BE-4FA1-B9F0-C88C9B6551A5")
@@ -96,7 +96,7 @@ def run_android(a, bench_id: str, out: dict) -> dict | None:
         raise RuntimeError(f"{PKG} is not installed on {SERIAL}")
     adb_sh("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", check=False)
     device_t0 = adb_sh("date '+%Y-%m-%d %H:%M:%S.000'", check=False).strip()
-    extras = " ".join(f"--es iag-{k} {shlex.quote(v)}" for k, v in keys(a, bench_id))
+    extras = " ".join(f"--es cavchat-{k} {shlex.quote(v)}" for k, v in keys(a, bench_id))
     cmd = f"am start -S -W -n {PKG}/.MainActivity {extras}"
     out["launch"] = cmd
     adb_sh(cmd)
@@ -135,9 +135,9 @@ def run_android(a, bench_id: str, out: dict) -> dict | None:
 
 def run_iossim(a, bench_id: str, workdir: str, out: dict) -> dict | None:
     dest = os.path.join(workdir, f"{bench_id}.json")
-    args = [f"--iag-{k}={v}" for k, v in keys(a, bench_id)] + [f"--iag-bench-out={dest}"]
+    args = [f"--cavchat-{k}={v}" for k, v in keys(a, bench_id)] + [f"--cavchat-bench-out={dest}"]
     cmd = ["xcrun", "simctl", "launch", "--terminate-running-process", SIM, PKG, *args]
-    out["launch"] = " ".join(cmd[:6]) + " " + " ".join(args[:-1]) + " --iag-bench-out=<host path>"
+    out["launch"] = " ".join(cmd[:6]) + " " + " ".join(args[:-1]) + " --cavchat-bench-out=<host path>"
     p = run(cmd)
     pid = p.stdout.strip().rpartition(":")[2].strip()
     t0 = time.time()
@@ -183,10 +183,10 @@ def run_macos(a, bench_id: str, workdir: str, out: dict) -> dict | None:
     """The desktop app through Gradle (`:composeApp:run`, as docs/BENCHMARK.md says:
     `createDistributable` does not package on macOS while the app's version starts at 0)."""
     dest = os.path.join(workdir, f"{bench_id}.json")
-    args = [f"--iag-{k}={v}" for k, v in keys(a, bench_id)] + [f"--iag-bench-out={dest}"]
-    env = dict(os.environ, IAG_DATA_DIR=os.path.join(workdir, "app-data"))
+    args = [f"--cavchat-{k}={v}" for k, v in keys(a, bench_id)] + [f"--cavchat-bench-out={dest}"]
+    env = dict(os.environ, CAVCHAT_DATA_DIR=os.path.join(workdir, "app-data"))
     env.setdefault("ANDROID_HOME", os.path.expanduser("~/Library/Android/sdk"))
-    out["launch"] = "IAG_DATA_DIR=<scratch> ./gradlew :composeApp:run --args=\"" + " ".join(args[:-1]) + " --iag-bench-out=<host path>\""
+    out["launch"] = "CAVCHAT_DATA_DIR=<scratch> ./gradlew :composeApp:run --args=\"" + " ".join(args[:-1]) + " --cavchat-bench-out=<host path>\""
     p = subprocess.Popen([os.path.join(REPO, "gradlew"), "-q", ":composeApp:run", "--args=" + " ".join(args)], cwd=REPO,
                          env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     t0 = time.time()
@@ -194,7 +194,7 @@ def run_macos(a, bench_id: str, workdir: str, out: dict) -> dict | None:
     pid = ""
     while p.poll() is None and time.time() - t0 < a.timeout:
         if not pid:
-            pid = run(["pgrep", "-f", f"iagallery.MainKt.*{bench_id}"], check=False).stdout.strip().split("\n")[0]
+            pid = run(["pgrep", "-f", f"cavchat.MainKt.*{bench_id}"], check=False).stdout.strip().split("\n")[0]
         if pid:
             peak_rss = max(peak_rss, rss(pid) or 0)
             peak_fp = max(peak_fp, footprint(pid) or 0)
@@ -280,7 +280,7 @@ def main() -> None:
 
     bench_id = f"bench-{a.model}-{a.backend}-{int(time.time())}".lower()
     workdir = a.workdir or os.path.dirname(os.path.abspath(a.out))
-    out: dict = {"app": "IA Gallery", "package": PKG, "platform": a.platform, "model": a.model,
+    out: dict = {"app": "CavChat", "package": PKG, "platform": a.platform, "model": a.model,
                  "settings": {k: getattr(a, k) for k in ("backend", "prefill", "decode", "runs", "warmup", "reload", "threads")},
                  "bench_id": bench_id}
     t0 = time.time()

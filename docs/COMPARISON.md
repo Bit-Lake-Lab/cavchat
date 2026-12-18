@@ -1,4 +1,4 @@
-# IA Gallery and Google AI Edge Gallery: what the benchmarks show
+# CavChat and Google AI Edge Gallery: what the benchmarks show
 
 This page reads the final benchmark run of 2026-12-18 and says where our stack wins, where
 it loses and where the two are even. The tables behind every number are in
@@ -12,7 +12,7 @@ first; E2B is given where it differs.
 |---|---|---|
 | runtime | LiteRT-LM v0.21.0, Google's prebuilt C API 1.2.0 | CAVS Mesh native engine, cavs-mesh 2ffd0bd (the natives of cavs-kmp 0.1.6) |
 | model files | the `.litertlm` files Gallery 1.0.25 downloads | Q4_K_M conversions of the same Gemma 4 release, served by CAVS DB from a local server |
-| app | AI Edge Gallery 1.0.25 (Android) | IA Gallery, main at 70b400e (on cavs-kmp 0.1.6) |
+| app | AI Edge Gallery 1.0.25 (Android) | CavChat, main at 70b400e (on cavs-kmp 0.1.6), when it was still called IA Gallery |
 
 Both runtimes were driven the same way: a small C harness on their C API, the same prompts,
 greedy decoding, 128 generated tokens, 1 warm-up run and the median of 3 runs. Each app was
@@ -147,7 +147,7 @@ Peaks during the 1024-token prompt, in GiB, Google | ours:
 The two apps on the Android emulator show the same split. For E4B on the CPU:
 
 - Gallery: 3.44 GiB resident, of which 1.01 GiB anonymous;
-- IA Gallery: 3.23 GiB resident, of which 3.04 GiB anonymous.
+- CavChat: 3.23 GiB resident, of which 3.04 GiB anonymous.
 
 The GPU rows show what each process is charged. They do not show all the memory a model
 uses on the GPU.
@@ -181,10 +181,10 @@ simulator, and its macOS app has no way to script it. The settings matched Galle
 - the model reloaded before every run, no warm-up, 3 runs;
 - prefill of 128, 512 and 1024 tokens, decode of 128 tokens.
 
-Gallery feeds synthetic tokens with no chat template. IA Gallery sends the real prompt
+Gallery feeds synthetic tokens with no chat template. CavChat sends the real prompt
 through the template, which adds 9 tokens.
 
-Figures are Gallery | IA Gallery:
+Figures are Gallery | CavChat:
 
 | E4B, CPU | first load s | load s | TTFT s | prefill tok/s | decode tok/s |
 |---|---|---|---|---|---|
@@ -194,9 +194,9 @@ Figures are Gallery | IA Gallery:
 
 - **E2B, CPU.** Decode: Gallery 27.7–38.4 tok/s, ours 60.2–63.9. Prefill: 322–408
   against 805–919 tok/s.
-- **GPU.** Gallery's GPU run fails. IA Gallery runs E4B at 19.8–32.0 tok/s and E2B at
+- **GPU.** Gallery's GPU run fails. CavChat runs E4B at 19.8–32.0 tok/s and E2B at
   23.7–44.9 tok/s.
-- **iOS simulator and macOS.** IA Gallery's screen gives the same numbers as the
+- **iOS simulator and macOS.** CavChat's screen gives the same numbers as the
   harness. For example, on the macOS GPU, E4B decodes at 66.5–68.4 tok/s and E2B at
   106.6–114.0 tok/s.
 
@@ -207,7 +207,7 @@ crash (see the failures below). Real phones do not need that workaround.
 
 ## App size
 
-| | Gallery 1.0.25 | IA Gallery |
+| | Gallery 1.0.25 | CavChat |
 |---|---|---|
 | Android APK | 101.8 MB | 65.2 MB (debug); 53.2 MB (release, unsigned, not minified) |
 | Android, installed | 217.6 MB | 120.5 MB (debug) |
@@ -302,11 +302,11 @@ All failures are on Google's side and on the Android emulator. Our side had none
 - **Memory counters.** Process counters do not show all GPU memory on either side. With
   mapped weights, resident size includes file pages the OS can drop. Use anon and
   footprint for what a phone would hold against the app.
-- **Build types.** The IA Gallery APK measured is a debug build. The release APK was
+- **Build types.** The CavChat APK measured is a debug build. The release APK was
   only measured unsigned and not minified, and was not installed. The iOS app is a
   simulator Debug build.
 - **A shared machine.**
-  - The host was not idle: an antivirus scanner, browsers, a desktop IA Gallery the user
+  - The host was not idle: an antivirus scanner, browsers, a desktop CavChat the user
     had open, and, at times, another track's Rust and ESP-IDF builds.
   - The first pass of the run (11:45–13:04) was disturbed. Google's E4B on the macOS GPU
     decoded at 36 tok/s there, against 65–69 in the rerun, with no CPU load to explain it.

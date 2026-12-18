@@ -75,7 +75,7 @@ For each model × backend:
 | `media` | `prompts/media/cases.jsonl`: the image or WAV by path in the user message, vision encoder on the row's backend, audio encoder on the CPU (as Gallery). The first image case and the first sound case run once first, stored as `first:<id>`: these are the encoders' first use. Then every case runs | warm |
 | `synthetic` | LiteRT-LM's benchmark mode: N synthetic prefill tokens, 128 decode tokens | warm |
 | `cache_dir` | size of the LiteRT-LM cache directory after the runs (XNNPACK weight cache, compiled GPU programs) | |
-| `gallery_app` | Android only: Gallery 1.0.25's Benchmark screen with prefill 128/512/1024, decode 128, `--runs` runs. The app's memory comes from `/proc/<pid>/status` every 100 ms on the device (`memory_peak`, the same sampler as IA Gallery's driver) | the app's own |
+| `gallery_app` | Android only: Gallery 1.0.25's Benchmark screen with prefill 128/512/1024, decode 128, `--runs` runs. The app's memory comes from `/proc/<pid>/status` every 100 ms on the device (`memory_peak`, the same sampler as CavChat's driver) | the app's own |
 | `app_size` | Android, with `--gallery-app`: the APK's size, its native libraries per ABI, and the installed size on the emulator | |
 
 If the cold load fails, the rest of that model × backend is skipped and the error is

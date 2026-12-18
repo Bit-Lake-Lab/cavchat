@@ -88,12 +88,12 @@ compressed and GPU memory, not clean file pages. Sources: `/proc/self/status` sa
 | macos | E4B | cpu | 3.31 \| 5.67 | 1.01 \| 3.05 | 2.37 \| 2.63 | 1.01 \| 3.05 |
 | macos | E4B | gpu | 0.85 \| 0.31 | 0.53 \| 0.28 | 0.33 \| 0.04 | 1.03 \| 0.59 |
 
-## The apps' own Benchmark screens: AI Edge Gallery 1.0.25 | IA Gallery
+## The apps' own Benchmark screens: AI Edge Gallery 1.0.25 | CavChat
 
 Each app's Benchmark screen, driven by a script: Gallery's through its UI
 (`google/android/gallery_bench.py`), ours through launch keys (`ours/app/iag_bench.py`). Both
 load the model again before every run, with no warm-up, and take the median of the runs. Gallery
-feeds N synthetic tokens with no chat template. IA Gallery sends the real prompt of N tokens
+feeds N synthetic tokens with no chat template. CavChat sends the real prompt of N tokens
 through the template, which comes to N + 9 tokens. Gallery has no Benchmark screen on the iOS
 simulator or macOS, so those rows have ours only. `first load` is the first engine creation;
 `load` is the median of the reloads before each run.

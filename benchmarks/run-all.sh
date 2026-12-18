@@ -2,7 +2,7 @@
 # Both sides, one platform at a time (Google, then ours, on macOS, the iOS simulator and
 # the Android emulator), then the side-by-side report in results/REPORT.md. Each side
 # runs its SDK-level harness and its app's own Benchmark screen: Gallery's on Android (it
-# has none on the simulator or macOS), IA Gallery's on all three (built from this
+# has none on the simulator or macOS), CavChat's on all three (built from this
 # repository and installed by ours/app/build-app.sh; NO_APP=1 skips the apps).
 #
 #   benchmarks/run-all.sh [--quiet-machine] [--runs N] [--warmup N] [--models E4B E2B]
