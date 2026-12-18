@@ -121,7 +121,15 @@ class CatalogRepository(
         entry.bytes.takeIf { it > 0 } ?: (served.value[modelName(entry.model)]?.bytes ?: 0L)
 
     companion object {
-        /** "gemma-4-e4b-it@latest" -> "gemma-4-e4b-it". */
-        fun modelName(ref: String): String = ref.substringBefore('@')
+        /**
+         * The model a reference names, with its representation: "gemma-4-e4b-it@latest" ->
+         * "gemma-4-e4b-it", and "embeddinggemma-2@v1#hf" (as the runtime lists it) or
+         * "embeddinggemma-2#hf" (as a catalog asks for it) -> "embeddinggemma-2#hf".
+         */
+        fun modelName(ref: String): String {
+            val representation = ref.substringAfter('#', "")
+            val name = ref.substringBefore('#').substringBefore('@')
+            return if (representation.isEmpty()) name else "$name#$representation"
+        }
     }
 }
