@@ -99,6 +99,8 @@ private fun TaskScreen(route: Route.Task, nav: Navigator) {
     val key = "${route.taskId}-${route.modelId}"
     when (route.taskId) {
         TaskId.LLM_CHAT -> ChatScreen(koinViewModel(key = key) { parametersOf(ChatFeatures.aiChat, route.modelId) }, nav::back, openModels)
+        TaskId.LLM_MOBILE_ACTIONS -> ChatScreen(koinViewModel<com.bitlakelab.iagallery.ui.actions.MobileActionsViewModel>(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
+        TaskId.LLM_TINY_GARDEN -> com.bitlakelab.iagallery.ui.garden.TinyGardenScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
         TaskId.LLM_AGENT_CHAT -> AgentScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
         TaskId.LLM_PROMPT_LAB -> PromptLabScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
         TaskId.LLM_ASK_IMAGE -> ChatScreen(koinViewModel(key = key) { parametersOf(ChatFeatures.askImage, route.modelId) }, nav::back, openModels)

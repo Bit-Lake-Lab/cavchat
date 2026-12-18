@@ -126,6 +126,37 @@ Not ported: Gallery's featured-skills list (a network catalog) and MCP. Gallery 
 MCP client to match, and the runtime's tool calls are plain OpenAI tool calls, so an MCP
 server could be added as another tool source later.
 
+### Mobile Actions
+
+`feature/actions/MobileActions.kt` declares the seven functions of the `google/mobile-actions`
+dataset the model was tuned on (`turn_on_flashlight`, `create_contact`, `send_email`,
+`create_calendar_event`, `show_map`, `open_wifi_settings`, ...), with Gallery's system prompt
+(the instruction, then the current date and time and the day of the week, which the model uses
+to resolve "tomorrow at 2:30pm"). Each command goes alone (`stream(lastTurnOnly = true)`), as
+Gallery resets the conversation each time, and the calls are done by `platform/PlatformActions`:
+
+| function | Android | iOS | desktop |
+|---|---|---|---|
+| flashlight | `CameraManager.setTorchMode` | `AVCaptureDevice` torch | none (says so) |
+| contact | contacts insert intent | `CNContactViewController` for a new contact | a vCard opened with the contacts app |
+| email | `ACTION_SENDTO` | `mailto:` | `mailto:` |
+| calendar event | calendar insert intent | `EKEventEditViewController` | an `.ics` opened with the calendar app |
+| map | `geo:` intent | Apple Maps URL | Google Maps in the browser |
+| Wi-Fi settings | `ACTION_WIFI_SETTINGS` | the app's Settings page (iOS opens no other) | macOS network settings |
+
+What a platform cannot do comes back as an error card that says why.
+
+### Tiny Garden
+
+`feature/garden/TinyGarden.kt` ports the game's rules from Gallery's web game: a 3x3 garden,
+six inventory items, two waterings to bloom, harvest goals (5 sunflowers unlock daisies, 6
+daisies roses, 8 roses the secret seed). The board is drawn in Compose (`ui/garden`), so the
+game runs on desktop too; tapping a plot uses the selected item. `GardenTools` declares
+Gallery's three functions (`water_plots`, `plant_seed`, `harvest_plots`) with its system prompt
+and the last action appended, and plays each call on the board. Seed names are matched
+loosely and a call without a seed plants the selected one, since FunctionGemma 270M on this
+runtime sometimes writes "da daisy" or leaves the seed out.
+
 ### Launch options
 
 `Launch.kt`: `--iag-route`, `--iag-prompt`, `--iag-download`, `--iag-engine`, `--iag-source`

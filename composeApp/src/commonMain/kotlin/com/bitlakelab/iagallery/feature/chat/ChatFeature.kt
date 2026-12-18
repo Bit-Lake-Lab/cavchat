@@ -77,4 +77,39 @@ object ChatFeatures {
         ),
         placeholder = "Ask the agent…",
     )
+
+    // Gallery's sample prompts
+    val mobileActions = ChatFeature(
+        taskId = TaskId.LLM_MOBILE_ACTIONS, title = "Mobile Actions",
+        emptyTitle = "Control your device with simple commands",
+        emptyBody = "The model turns what you ask into a function call, and the app does it: the flashlight, a contact, " +
+            "an email, a calendar event, a place on the map, the Wi-Fi settings.",
+        requires = Capability.TOOLS,
+        starters = listOf(
+            "Turn on flashlight",
+            "Turn off flashlight",
+            "Create contact John Smith with email address js@example.com and phone number 123 456 7890.",
+            "Send an email to js@example.com with subject \"Meeting\" and body \"Hi John, let's meet at 3pm tomorrow.\"",
+            "Create a calendar event at 2:30pm tomorrow for \"team meeting\"",
+            "Show Googleplex on map",
+            "Open WIFI settings",
+        ),
+        placeholder = "Ask for an action…",
+    )
+
+    val tinyGarden = ChatFeature(
+        taskId = TaskId.LLM_TINY_GARDEN, title = "Tiny Garden",
+        emptyTitle = "Plant, water and harvest by talking",
+        emptyBody = "Plots are numbered 1 to 9, left to right and top to bottom. Two waterings make a flower bloom; " +
+            "harvest 5 sunflowers to unlock daisies, 6 daisies for roses, 8 roses for the secret seed.",
+        requires = Capability.TOOLS,
+        starters = listOf(
+            "Plant sunflowers in the top row",
+            "Water the top row",
+            "Water plots 1, 2 and 3 again",
+            "Harvest the top row",
+            "Plant sunflowers everywhere",
+        ),
+        placeholder = "Tell the garden what to do…",
+    )
 }

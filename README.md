@@ -16,6 +16,8 @@ Status: in development. The plan, the feature map and the comparison method are 
 | AI Chat | streaming, stop, multi-turn sessions, history, thinking, stats |
 | Prompt Lab | Gallery's templates, one-turn runs, history |
 | Ask Image, Audio Scribe | photos, camera, files, microphone; gated on what the runtime runs |
+| Mobile Actions | FunctionGemma's calls done by the platform: flashlight, contact, email, calendar event, map, Wi-Fi settings |
+| Tiny Garden | Gallery's garden game in Compose, played by FunctionGemma's calls or by hand |
 | Agent Skills | Gallery's eight skills, tool loop (`load_skill`, `run_js`, `run_intent`), skills from a URL; scripts in a web view on Android and iOS |
 
 ## Layout
