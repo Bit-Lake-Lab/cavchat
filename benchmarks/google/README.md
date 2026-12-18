@@ -203,7 +203,9 @@ works (the answer came back in French), so the tool cases send it that way.
    which the app treats as downloaded, and gives it the app's uid.
 3. Grants the notification permission and accepts the first-run screen.
 4. Opens Models → the model → Benchmark, chooses CPU or GPU, fills in prefill, decode
-   and runs, and starts the benchmark.
+   and runs, and starts the benchmark. With a hardware keyboard the emulator's IME
+   reports itself shown but draws nothing, so the driver presses BACK to close it only
+   when the Benchmark button is hidden (a BACK too many leaves the screen).
 5. Reads the results from the app's DataStore (`files/datastore/benchmark_results.pb`)
    with `android/gallery_results.py`, a small protobuf reader that follows Gallery's
    `benchmark.proto`.

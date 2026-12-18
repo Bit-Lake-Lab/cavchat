@@ -1,0 +1,6005 @@
+{
+  "side": "ours",
+  "platform": "macos",
+  "started_at": "2026-12-18T14:43:04-06:00",
+  "runtime": {
+    "cavs_mesh": {
+      "commit": "2ffd0bdfc4d0494974ba660223887253fd138b62",
+      "tree": "clean",
+      "library": "libmesh_ffi.dylib aarch64-apple-darwin",
+      "engine": "native",
+      "features": "jni,native-gpu (as scripts/build-sdk.sh)"
+    },
+    "source": "http://127.0.0.1:8787",
+    "requires": "signed-by <keys/iagallery.key.pub>",
+    "harness": "benchmarks/ours/harness/mesh_bench.c"
+  },
+  "models": {
+    "E4B": {
+      "model": "gemma-4-e4b-it",
+      "catalog_bytes": 4295293727
+    }
+  },
+  "method": {
+    "sampler": "greedy (temperature 0)",
+    "max_tokens": 128,
+    "runs": 3,
+    "warmup_runs": 1,
+    "aggregate": "median",
+    "prompts": [
+      {
+        "file": "perf/p128.txt",
+        "tokens": 128,
+        "characters": 608,
+        "sha256": "97df735fab2cb078814643bd0c872cc3a63059c92218e697e0b9fbd7e244aab6"
+      },
+      {
+        "file": "perf/p512.txt",
+        "tokens": 512,
+        "characters": 2386,
+        "sha256": "88552e0d3aa5f2335be1bd45048b122c01eb0aa75341dcaf22b17226853ae15a"
+      },
+      {
+        "file": "perf/p1024.txt",
+        "tokens": 1024,
+        "characters": 4836,
+        "sha256": "07fbe52596ef9289668d8f40a75d731d0e07d1f30d6440825506472c10c4e8ec"
+      }
+    ],
+    "threads": "engine default",
+    "chat_template": "model's own (cavs_mesh_chat_stream), thinking off",
+    "prompt_reuse": "off: no session, engine_args.sessions 0 (the engine keeps 4 conversations by default and reuses a shared prefix; off here so every run reads its whole prompt)",
+    "context": 4096
+  },
+  "host": {
+    "model": "Mac17,8",
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      8.12,
+      14.33,
+      13.47
+    ],
+    "top_processes_pcpu": [
+      "82.8 netsimd",
+      "13.0 Code Helper (Renderer)",
+      "7.8 ampdaemon",
+      "6.0 WindowServer",
+      "4.0 com.apple.Virtualization.VirtualMachine",
+      "3.5 iTerm2",
+      "3.0 qemu-system-aarch64",
+      "3.0 Code Helper"
+    ]
+  },
+  "entries": [
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "pull",
+      "page_cache": "not dropped (purge needs sudo)",
+      "catalog_bytes": 4295293727,
+      "summary": {
+        "status": "ok",
+        "bytes_fetched": 4061324374,
+        "pull_s": 13.97919,
+        "phase_s": {
+          "resolve": 0.094,
+          "fetch": 13.828,
+          "verify": 0.0,
+          "materialize": 0.0,
+          "load": 0.838
+        },
+        "load_s": 0.837,
+        "data_dir_bytes": 4306653184,
+        "bytes_on_disk": 4307683980,
+        "peak_rss_bytes": 3381690368,
+        "error": null
+      },
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626584.921,
+        "label": "E4B-pull",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "cpu",
+        "mode": "pull",
+        "prompt_file": "",
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 13807304704,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 4061324374,
+          "device": "cpu (neon+i8mm, 6 threads)",
+          "engine": "native",
+          "load_ms": 837,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 0.000171,
+            "end_s": 0.093897,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.094653,
+            "end_s": 13.922156,
+            "done": 4056150283.0,
+            "total": 4056150283.0,
+            "events": 627
+          },
+          {
+            "phase": "verify",
+            "start_s": 13.922158,
+            "end_s": 13.922159,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 13.922234,
+            "end_s": 13.922234,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 13.97919,
+            "end_s": 14.816739,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4307683980,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.022284,
+          "ensure_s": 14.816859,
+          "engine_load_ms": 837.0,
+          "bytes_fetched": 4061324374.0,
+          "total_s": 14.839143,
+          "unload_s": 0.143518
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 3381690368,
+          "rss_after_load_bytes": 3286827008,
+          "rss_at_end_bytes": 3289923584,
+          "phys_footprint_after_load_bytes": 2845512648,
+          "phys_footprint_at_end_bytes": 2846479304,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 3286827008,
+            "anon": 2841935872,
+            "file": 2761342976,
+            "footprint": 2845512648
+          },
+          "at_end": {
+            "resident": 3289923584,
+            "anon": 2842902528,
+            "file": 2761375744,
+            "footprint": 2846479304
+          },
+          "peak": {
+            "resident": 3372040192,
+            "anon": 2842886144,
+            "file": 2761375744,
+            "footprint": 2846462920
+          },
+          "kernel_peak": {
+            "resident": 3381690368,
+            "anon": 776863744,
+            "file": 2761375744,
+            "footprint": 2846495688
+          },
+          "samples": 632
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 3381690368,
+          "peak_footprint_bytes": 2846495688
+        },
+        "wall_s": 15.355,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              8.12,
+              14.33,
+              13.47
+            ],
+            "others_pcpu": 184.6,
+            "top_others": [
+              "62.0 Google Chrome Helper (Aperitif Renderer)",
+              "31.3 netsimd",
+              "21.4 ampdaemon",
+              "20.0 Code Helper (Renderer)"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              6.96,
+              13.76,
+              13.28
+            ],
+            "others_pcpu": 135.0,
+            "top_others": [
+              "21.2 ampscansvc",
+              "17.8 com.apple.Virtualization.VirtualMachine",
+              "12.0 Code Helper (Renderer)",
+              "10.3 Code Helper (Renderer)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "cold_load",
+      "page_cache": "not dropped (purge needs sudo)",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.593781,
+        "ttft_s": 0.57121,
+        "prefill_tps": 241.15057,
+        "decode_tps": 54.673438,
+        "decode_tps_engine": 55.086885,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128
+        ],
+        "peak_rss_bytes": 5764186112,
+        "peak_footprint_bytes": 2948306248,
+        "peak_anon_bytes": 2944466944,
+        "peak_file_bytes": 2819719168,
+        "device_used": "cpu",
+        "error": null
+      },
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626600.47,
+        "label": "E4B-cpu-cold",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p128.txt",
+        "max_tokens": 128,
+        "runs_requested": 1,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 12248072192,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "cpu (neon+i8mm, 6 threads)",
+          "engine": "native",
+          "load_ms": 472,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 8e-06,
+            "end_s": 0.083356,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.083367,
+            "end_s": 0.105206,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.105207,
+            "end_s": 0.105208,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.105287,
+            "end_s": 0.105287,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.117852,
+            "end_s": 0.590445,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4303575948,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.003322,
+          "ensure_s": 0.590459,
+          "engine_load_ms": 472.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.593781,
+          "unload_s": 0.060797
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.57121,
+            "decode_s": 2.322883,
+            "total_s": 2.894141,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 54.673438,
+            "engine": {
+              "ttft_s": 0.571,
+              "prefill_tokens": 137.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 241.15057,
+              "decode_tps": 55.086885,
+              "reused_tokens": 0.0,
+              "load_ms": 472.0
+            },
+            "mesh": {
+              "confidence": 0.6132099628448486,
+              "deployment": "gemma-4-e4b-it",
+              "device": "cpu",
+              "engine": "native",
+              "latency_ms": 2893,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 2324,
+                "decode_tps": 55.08688466127232,
+                "image_ms": 0,
+                "load_ms": 472,
+                "prefill_ms": 568,
+                "prefill_tps": 241.15057013689102,
+                "reused_tokens": 0,
+                "ttft_ms": 571
+              }
+            },
+            "output": "## A Beacon Reawakened: First Steps at the Punta Gris Lighthouse\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew arrived this past Monday, marking the start of what promises to be a dedicated autumn effort. Our initial arrival was characterized by a typical coastal autumn mood\u2014a grey Monday\u2014but it was tempered by a palpable sense of shared purpose and optimism. We arrived equipped with two vans, a borrowed generator to keep our spirits (and perhaps some tools) running, and a collective eagerness to breathe life back into this historic structure.\n\nOur first challenge, and indeed our first task, was one of sheer"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.57121,
+          "decode_tps_wall": 54.673438,
+          "engine_ttft_s": 0.571,
+          "engine_prefill_tps": 241.15057,
+          "engine_decode_tps": 55.086885
+        },
+        "memory": {
+          "peak_rss_bytes": 5764169728,
+          "rss_after_load_bytes": 5636554752,
+          "rss_at_end_bytes": 5764169728,
+          "phys_footprint_after_load_bytes": 2878968728,
+          "phys_footprint_at_end_bytes": 2948289864,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 5636554752,
+            "anon": 2875424768,
+            "file": 2761129984,
+            "footprint": 2878968728
+          },
+          "at_end": {
+            "resident": 5764169728,
+            "anon": 2944450560,
+            "file": 2819719168,
+            "footprint": 2948289864
+          },
+          "peak": {
+            "resident": 5764153344,
+            "anon": 2944450560,
+            "file": 2819719168,
+            "footprint": 2948289864
+          },
+          "kernel_peak": {
+            "resident": 5764186112,
+            "anon": 2944466944,
+            "file": 2819719168,
+            "footprint": 2948306248
+          },
+          "samples": 150
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 5764186112,
+          "peak_footprint_bytes": 2948306248
+        },
+        "wall_s": 3.682,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              6.96,
+              13.76,
+              13.28
+            ],
+            "others_pcpu": 147.1,
+            "top_others": [
+              "61.9 ampscansvc",
+              "28.7 com.apple.Virtualization.VirtualMachine",
+              "9.8 Code Helper (Renderer)",
+              "7.9 ampdaemon"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              6.96,
+              13.65,
+              13.24
+            ],
+            "others_pcpu": 148.9,
+            "top_others": [
+              "93.3 ampscansvc",
+              "17.3 com.apple.Virtualization.VirtualMachine",
+              "10.6 Code Helper (Renderer)",
+              "4.9 ampdaemon"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.571429,
+        "ttft_s": 0.498602,
+        "prefill_tps": 275.470092,
+        "decode_tps": 54.530356,
+        "decode_tps_engine": 54.94196,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 5766791168,
+        "peak_footprint_bytes": 2950894920,
+        "peak_anon_bytes": 2947055616,
+        "peak_file_bytes": 2819735552,
+        "device_used": "cpu",
+        "error": null
+      },
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626604.337,
+        "label": "E4B-cpu-p128",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p128.txt",
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 12860997632,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "cpu (neon+i8mm, 6 threads)",
+          "engine": "native",
+          "load_ms": 457,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 7e-06,
+            "end_s": 0.077037,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.077052,
+            "end_s": 0.098948,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.09895,
+            "end_s": 0.098951,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.099054,
+            "end_s": 0.099054,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.111615,
+            "end_s": 0.569709,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4303575948,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.001703,
+          "ensure_s": 0.569726,
+          "engine_load_ms": 457.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.571429,
+          "unload_s": 0.064698
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.498602,
+            "decode_s": 2.357133,
+            "total_s": 2.855774,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 53.879013,
+            "engine": {
+              "ttft_s": 0.499,
+              "prefill_tokens": 137.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 275.470092,
+              "decode_tps": 54.287415,
+              "reused_tokens": 0.0,
+              "load_ms": 457.0
+            },
+            "mesh": {
+              "confidence": 0.6132099628448486,
+              "deployment": "gemma-4-e4b-it",
+              "device": "cpu",
+              "engine": "native",
+              "latency_ms": 2855,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 2358,
+                "decode_tps": 54.28741485716128,
+                "image_ms": 0,
+                "load_ms": 457,
+                "prefill_ms": 497,
+                "prefill_tps": 275.47009187331724,
+                "reused_tokens": 0,
+                "ttft_ms": 499
+              }
+            },
+            "output": "## A Beacon Reawakened: First Steps at the Punta Gris Lighthouse\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew arrived this past Monday, marking the start of what promises to be a dedicated autumn effort. Our initial arrival was characterized by a typical coastal autumn mood\u2014a grey Monday\u2014but it was tempered by a palpable sense of shared purpose and optimism. We arrived equipped with two vans, a borrowed generator to keep our spirits (and perhaps some tools) running, and a collective eagerness to breathe life back into this historic structure.\n\nOur first challenge, and indeed our first task, was one of sheer"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.495912,
+            "decode_s": 2.313046,
+            "total_s": 2.808997,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 54.905955,
+            "engine": {
+              "ttft_s": 0.496,
+              "prefill_tokens": 137.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 277.0095,
+              "decode_tps": 55.321297,
+              "reused_tokens": 0.0,
+              "load_ms": 457.0
+            },
+            "mesh": {
+              "confidence": 0.6132099628448486,
+              "deployment": "gemma-4-e4b-it",
+              "device": "cpu",
+              "engine": "native",
+              "latency_ms": 2808,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 2314,
+                "decode_tps": 55.321297425563095,
+                "image_ms": 0,
+                "load_ms": 457,
+                "prefill_ms": 495,
+                "prefill_tps": 277.0095004654316,
+                "reused_tokens": 0,
+                "ttft_ms": 496
+              }
+            },
+            "output": "## A Beacon Reawakened: First Steps at the Punta Gris Lighthouse\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew arrived this past Monday, marking the start of what promises to be a dedicated autumn effort. Our initial arrival was characterized by a typical coastal autumn mood\u2014a grey Monday\u2014but it was tempered by a palpable sense of shared purpose and optimism. We arrived equipped with two vans, a borrowed generator to keep our spirits (and perhaps some tools) running, and a collective eagerness to breathe life back into this historic structure.\n\nOur first challenge, and indeed our first task, was one of sheer"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.509501,
+            "decode_s": 2.328978,
+            "total_s": 2.838522,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 54.530356,
+            "engine": {
+              "ttft_s": 0.509,
+              "prefill_tokens": 137.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 269.616264,
+              "decode_tps": 54.94196,
+              "reused_tokens": 0.0,
+              "load_ms": 457.0
+            },
+            "mesh": {
+              "confidence": 0.6132099628448486,
+              "deployment": "gemma-4-e4b-it",
+              "device": "cpu",
+              "engine": "native",
+              "latency_ms": 2838,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 2330,
+                "decode_tps": 54.94195950713199,
+                "image_ms": 0,
+                "load_ms": 457,
+                "prefill_ms": 508,
+                "prefill_tps": 269.6162644008074,
+                "reused_tokens": 0,
+                "ttft_ms": 509
+              }
+            },
+            "output": "## A Beacon Reawakened: First Steps at the Punta Gris Lighthouse\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew arrived this past Monday, marking the start of what promises to be a dedicated autumn effort. Our initial arrival was characterized by a typical coastal autumn mood\u2014a grey Monday\u2014but it was tempered by a palpable sense of shared purpose and optimism. We arrived equipped with two vans, a borrowed generator to keep our spirits (and perhaps some tools) running, and a collective eagerness to breathe life back into this historic structure.\n\nOur first challenge, and indeed our first task, was one of sheer"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.498602,
+          "decode_tps_wall": 54.530356,
+          "engine_ttft_s": 0.499,
+          "engine_prefill_tps": 275.470092,
+          "engine_decode_tps": 54.94196
+        },
+        "memory": {
+          "peak_rss_bytes": 5766774784,
+          "rss_after_load_bytes": 5636489216,
+          "rss_at_end_bytes": 5766774784,
+          "phys_footprint_after_load_bytes": 2878903192,
+          "phys_footprint_at_end_bytes": 2950878536,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 5636489216,
+            "anon": 2875359232,
+            "file": 2761129984,
+            "footprint": 2878903192
+          },
+          "at_end": {
+            "resident": 5766774784,
+            "anon": 2947039232,
+            "file": 2819735552,
+            "footprint": 2950878536
+          },
+          "peak": {
+            "resident": 5766774784,
+            "anon": 2947039232,
+            "file": 2819735552,
+            "footprint": 2950878536
+          },
+          "kernel_peak": {
+            "resident": 5766791168,
+            "anon": 2947055616,
+            "file": 2819735552,
+            "footprint": 2950894920
+          },
+          "samples": 507
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 5766791168,
+          "peak_footprint_bytes": 2950894920
+        },
+        "wall_s": 12.147,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              6.96,
+              13.65,
+              13.24
+            ],
+            "others_pcpu": 147.1,
+            "top_others": [
+              "92.1 ampscansvc",
+              "15.5 com.apple.Virtualization.VirtualMachine",
+              "11.2 Code Helper (Renderer)",
+              "5.8 ampdaemon"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              7.28,
+              13.49,
+              13.19
+            ],
+            "others_pcpu": 146.1,
+            "top_others": [
+              "92.7 ampscansvc",
+              "10.3 com.apple.Virtualization.VirtualMachine",
+              "9.1 Code Helper (Renderer)",
+              "6.4 ampdaemon"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 512,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.616439,
+        "ttft_s": 2.081656,
+        "prefill_tps": 250.572299,
+        "decode_tps": 44.203602,
+        "decode_tps_engine": 44.540083,
+        "prefill_tokens": 521,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 5899419648,
+        "peak_footprint_bytes": 3095189024,
+        "peak_anon_bytes": 3091185664,
+        "peak_file_bytes": 2823192576,
+        "device_used": "cpu",
+        "error": null
+      },
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626616.923,
+        "label": "E4B-cpu-p512",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p512.txt",
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 13125894144,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "cpu (neon+i8mm, 6 threads)",
+          "engine": "native",
+          "load_ms": 502,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 7e-06,
+            "end_s": 0.078314,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.078326,
+            "end_s": 0.098393,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.098401,
+            "end_s": 0.098402,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.098534,
+            "end_s": 0.098534,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.11105,
+            "end_s": 0.61416,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4303575948,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.002261,
+          "ensure_s": 0.614178,
+          "engine_load_ms": 502.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.616439,
+          "unload_s": 0.080858
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 2.051884,
+            "decode_s": 2.883629,
+            "total_s": 4.935556,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 44.041727,
+            "engine": {
+              "ttft_s": 2.052,
+              "prefill_tokens": 521.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 254.25534,
+              "decode_tps": 44.376244,
+              "reused_tokens": 0.0,
+              "load_ms": 502.0
+            },
+            "mesh": {
+              "confidence": 0.688543438911438,
+              "deployment": "gemma-4-e4b-it",
+              "device": "cpu",
+              "engine": "native",
+              "latency_ms": 4935,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 2884,
+                "decode_tps": 44.376244212598,
+                "image_ms": 0,
+                "load_ms": 502,
+                "prefill_ms": 2049,
+                "prefill_tps": 254.25534047982435,
+                "reused_tokens": 0,
+                "ttft_ms": 2052
+              }
+            },
+            "output": "## A Beacon Reawakened: Progress at the Punta Gris Lighthouse\n\nWe are delighted to share an update on the painstaking restoration work underway at the historic Punta Gris Lighthouse. The volunteer crew has been hard at work over the past few weeks, tackling the accumulated neglect of years. Our initial efforts focused simply on gaining access and clearing the interior. The lower door, swollen by years of coastal rain, proved a significant hurdle, requiring the combined effort of three volunteers and a car jack to finally force it open without damaging the aged wood. Once inside, the spiral staircase, while structurally sound, was slick with salt. The lantern room at the top"
+          },
+          {
+            "ok": true,
+            "ttft_s": 2.081656,
+            "decode_s": 2.873069,
+            "total_s": 4.954832,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 44.203602,
+            "engine": {
+              "ttft_s": 2.082,
+              "prefill_tokens": 521.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 250.572299,
+              "decode_tps": 44.540083,
+              "reused_tokens": 0.0,
+              "load_ms": 502.0
+            },
+            "mesh": {
+              "confidence": 0.688543438911438,
+              "deployment": "gemma-4-e4b-it",
+              "device": "cpu",
+              "engine": "native",
+              "latency_ms": 4954,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 2874,
+                "decode_tps": 44.54008254901618,
+                "image_ms": 0,
+                "load_ms": 502,
+                "prefill_ms": 2079,
+                "prefill_tps": 250.57229943679505,
+                "reused_tokens": 0,
+                "ttft_ms": 2082
+              }
+            },
+            "output": "## A Beacon Reawakened: Progress at the Punta Gris Lighthouse\n\nWe are delighted to share an update on the painstaking restoration work underway at the historic Punta Gris Lighthouse. The volunteer crew has been hard at work over the past few weeks, tackling the accumulated neglect of years. Our initial efforts focused simply on gaining access and clearing the interior. The lower door, swollen by years of coastal rain, proved a significant hurdle, requiring the combined effort of three volunteers and a car jack to finally force it open without damaging the aged wood. Once inside, the spiral staircase, while structurally sound, was slick with salt. The lantern room at the top"
+          },
+          {
+            "ok": true,
+            "ttft_s": 2.140443,
+            "decode_s": 2.566726,
+            "total_s": 4.707224,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 49.479376,
+            "engine": {
+              "ttft_s": 2.14,
+              "prefill_tokens": 521.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 243.821164,
+              "decode_tps": 49.855198,
+              "reused_tokens": 0.0,
+              "load_ms": 502.0
+            },
+            "mesh": {
+              "confidence": 0.688543438911438,
+              "deployment": "gemma-4-e4b-it",
+              "device": "cpu",
+              "engine": "native",
+              "latency_ms": 4707,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 2567,
+                "decode_tps": 49.855198400076574,
+                "image_ms": 0,
+                "load_ms": 502,
+                "prefill_ms": 2137,
+                "prefill_tps": 243.8211643137118,
+                "reused_tokens": 0,
+                "ttft_ms": 2140
+              }
+            },
+            "output": "## A Beacon Reawakened: Progress at the Punta Gris Lighthouse\n\nWe are delighted to share an update on the painstaking restoration work underway at the historic Punta Gris Lighthouse. The volunteer crew has been hard at work over the past few weeks, tackling the accumulated neglect of years. Our initial efforts focused simply on gaining access and clearing the interior. The lower door, swollen by years of coastal rain, proved a significant hurdle, requiring the combined effort of three volunteers and a car jack to finally force it open without damaging the aged wood. Once inside, the spiral staircase, while structurally sound, was slick with salt. The lantern room at the top"
+          }
+        ],
+        "median": {
+          "ttft_s": 2.081656,
+          "decode_tps_wall": 44.203602,
+          "engine_ttft_s": 2.082,
+          "engine_prefill_tps": 250.572299,
+          "engine_decode_tps": 44.540083
+        },
+        "memory": {
+          "peak_rss_bytes": 5899419648,
+          "rss_after_load_bytes": 5631983616,
+          "rss_at_end_bytes": 5888819200,
+          "phys_footprint_after_load_bytes": 2874397592,
+          "phys_footprint_at_end_bytes": 3095172640,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 5631983616,
+            "anon": 2870853632,
+            "file": 2761129984,
+            "footprint": 2874397592
+          },
+          "at_end": {
+            "resident": 5888819200,
+            "anon": 3091185664,
+            "file": 2823192576,
+            "footprint": 3095172640
+          },
+          "peak": {
+            "resident": 5899419648,
+            "anon": 3091185664,
+            "file": 2823192576,
+            "footprint": 3095172640
+          },
+          "kernel_peak": {
+            "resident": 5899419648,
+            "anon": 3076227072,
+            "file": 2823192576,
+            "footprint": 3095189024
+          },
+          "samples": 867
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 5899419648,
+          "peak_footprint_bytes": 3095189024
+        },
+        "wall_s": 20.679,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              7.28,
+              13.49,
+              13.19
+            ],
+            "others_pcpu": 193.8,
+            "top_others": [
+              "92.2 ampscansvc",
+              "37.9 Google Chrome Helper (Aperitif Renderer)",
+              "15.4 Code Helper (Renderer)",
+              "7.9 agent-cli"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              9.01,
+              13.42,
+              13.17
+            ],
+            "others_pcpu": 344.5,
+            "top_others": [
+              "147.1 api.test",
+              "93.9 ampscansvc",
+              "50.9 Code Helper (Renderer)",
+              "14.6 Google Chrome Helper (Aperitif Renderer)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 1024,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.755838,
+        "ttft_s": 4.451773,
+        "prefill_tps": 232.243655,
+        "decode_tps": 44.869127,
+        "decode_tps_engine": 45.210863,
+        "prefill_tokens": 1033,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 6013517824,
+        "peak_footprint_bytes": 3193820848,
+        "peak_anon_bytes": 3189735424,
+        "peak_file_bytes": 2826387456,
+        "device_used": "cpu",
+        "error": null
+      },
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626638.046,
+        "label": "E4B-cpu-p1024",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p1024.txt",
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 14088667136,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "cpu (neon+i8mm, 6 threads)",
+          "engine": "native",
+          "load_ms": 628,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 7e-06,
+            "end_s": 0.084861,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.084873,
+            "end_s": 0.108282,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.108284,
+            "end_s": 0.108284,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.108385,
+            "end_s": 0.108385,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.124012,
+            "end_s": 0.752446,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4303575948,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.003378,
+          "ensure_s": 0.75246,
+          "engine_load_ms": 628.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.755838,
+          "unload_s": 0.088927
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 4.451773,
+            "decode_s": 3.039076,
+            "total_s": 7.491104,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 41.789017,
+            "engine": {
+              "ttft_s": 4.452,
+              "prefill_tokens": 1033.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 232.243655,
+              "decode_tps": 42.106804,
+              "reused_tokens": 0.0,
+              "load_ms": 628.0
+            },
+            "mesh": {
+              "confidence": 0.7031753659248352,
+              "deployment": "gemma-4-e4b-it",
+              "device": "cpu",
+              "engine": "native",
+              "latency_ms": 7491,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 3040,
+                "decode_tps": 42.1068040730109,
+                "image_ms": 0,
+                "load_ms": 628,
+                "prefill_ms": 4448,
+                "prefill_tps": 232.24365546209637,
+                "reused_tokens": 0,
+                "ttft_ms": 4452
+              }
+            },
+            "output": "## A Light Reclaimed: Progress at the Punta Gris Lighthouse\n\nThe volunteer crew has been diligently working on the restoration of the Punta Gris Lighthouse over the past six weeks, transforming a structure slowly succumbing to the elements back into a beacon of its former glory. Our initial efforts focused simply on gaining access and clearing the accumulated debris. The lower door, swollen by years of rain, required the combined effort of three people and a car jack to finally open. Inside, the spiral staircase, while structurally sound, was slick with salt, and the lantern room was choked with years of nesting materials and broken glass. Over the first two weeks, we"
+          },
+          {
+            "ok": true,
+            "ttft_s": 4.20143,
+            "decode_s": 2.767112,
+            "total_s": 6.968676,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 45.896227,
+            "engine": {
+              "ttft_s": 4.201,
+              "prefill_tokens": 1033.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 246.444642,
+              "decode_tps": 46.244312,
+              "reused_tokens": 0.0,
+              "load_ms": 628.0
+            },
+            "mesh": {
+              "confidence": 0.7031753659248352,
+              "deployment": "gemma-4-e4b-it",
+              "device": "cpu",
+              "engine": "native",
+              "latency_ms": 6968,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 2768,
+                "decode_tps": 46.24431158839094,
+                "image_ms": 0,
+                "load_ms": 628,
+                "prefill_ms": 4192,
+                "prefill_tps": 246.4446418609434,
+                "reused_tokens": 0,
+                "ttft_ms": 4201
+              }
+            },
+            "output": "## A Light Reclaimed: Progress at the Punta Gris Lighthouse\n\nThe volunteer crew has been diligently working on the restoration of the Punta Gris Lighthouse over the past six weeks, transforming a structure slowly succumbing to the elements back into a beacon of its former glory. Our initial efforts focused simply on gaining access and clearing the accumulated debris. The lower door, swollen by years of rain, required the combined effort of three people and a car jack to finally open. Inside, the spiral staircase, while structurally sound, was slick with salt, and the lantern room was choked with years of nesting materials and broken glass. Over the first two weeks, we"
+          },
+          {
+            "ok": true,
+            "ttft_s": 4.629244,
+            "decode_s": 2.830454,
+            "total_s": 7.459866,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 44.869127,
+            "engine": {
+              "ttft_s": 4.629,
+              "prefill_tokens": 1033.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 223.470775,
+              "decode_tps": 45.210863,
+              "reused_tokens": 0.0,
+              "load_ms": 628.0
+            },
+            "mesh": {
+              "confidence": 0.7031753659248352,
+              "deployment": "gemma-4-e4b-it",
+              "device": "cpu",
+              "engine": "native",
+              "latency_ms": 7459,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 2831,
+                "decode_tps": 45.21086275748116,
+                "image_ms": 0,
+                "load_ms": 628,
+                "prefill_ms": 4623,
+                "prefill_tps": 223.47077534164407,
+                "reused_tokens": 0,
+                "ttft_ms": 4629
+              }
+            },
+            "output": "## A Light Reclaimed: Progress at the Punta Gris Lighthouse\n\nThe volunteer crew has been diligently working on the restoration of the Punta Gris Lighthouse over the past six weeks, transforming a structure slowly succumbing to the elements back into a beacon of its former glory. Our initial efforts focused simply on gaining access and clearing the accumulated debris. The lower door, swollen by years of rain, required the combined effort of three people and a car jack to finally open. Inside, the spiral staircase, while structurally sound, was slick with salt, and the lantern room was choked with years of nesting materials and broken glass. Over the first two weeks, we"
+          }
+        ],
+        "median": {
+          "ttft_s": 4.451773,
+          "decode_tps_wall": 44.869127,
+          "engine_ttft_s": 4.452,
+          "engine_prefill_tps": 232.243655,
+          "engine_decode_tps": 45.210863
+        },
+        "memory": {
+          "peak_rss_bytes": 6013517824,
+          "rss_after_load_bytes": 5632753664,
+          "rss_at_end_bytes": 5970870272,
+          "phys_footprint_after_load_bytes": 2875167640,
+          "phys_footprint_at_end_bytes": 3104921336,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 5632753664,
+            "anon": 2871623680,
+            "file": 2761129984,
+            "footprint": 2875167640
+          },
+          "at_end": {
+            "resident": 5970870272,
+            "anon": 3100786688,
+            "file": 2824912896,
+            "footprint": 3104921336
+          },
+          "peak": {
+            "resident": 6013517824,
+            "anon": 3189735424,
+            "file": 2826387456,
+            "footprint": 3193820848
+          },
+          "kernel_peak": {
+            "resident": 6013517824,
+            "anon": 3187130368,
+            "file": 2826387456,
+            "footprint": 3193820848
+          },
+          "samples": 1273
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 6013517824,
+          "peak_footprint_bytes": 3193820848
+        },
+        "wall_s": 30.281,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              9.01,
+              13.42,
+              13.17
+            ],
+            "others_pcpu": 310.2,
+            "top_others": [
+              "143.2 api.test",
+              "93.2 ampscansvc",
+              "24.0 Code Helper (Renderer)",
+              "12.4 ampdaemon"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              12.41,
+              13.82,
+              13.33
+            ],
+            "others_pcpu": 425.9,
+            "top_others": [
+              "100.0 Google Chrome",
+              "50.9 ampdaemon",
+              "16.2 WindowServer",
+              "11.7 fseventsd"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "quality",
+      "answers": [
+        {
+          "id": "q01-capital",
+          "ok": true,
+          "ttft_s": 0.11358,
+          "total_s": 0.15529,
+          "decode_tokens": 3.0,
+          "finish_reason": "stop",
+          "output": "Canberra"
+        },
+        {
+          "id": "q02-arithmetic",
+          "ok": true,
+          "ttft_s": 0.172483,
+          "total_s": 0.273139,
+          "decode_tokens": 5.0,
+          "finish_reason": "stop",
+          "output": "3.00"
+        },
+        {
+          "id": "q03-reasoning",
+          "ok": true,
+          "ttft_s": 0.13978,
+          "total_s": 0.186273,
+          "decode_tokens": 3.0,
+          "finish_reason": "stop",
+          "output": "Carla"
+        },
+        {
+          "id": "q04-units",
+          "ok": true,
+          "ttft_s": 0.113755,
+          "total_s": 0.226483,
+          "decode_tokens": 6.0,
+          "finish_reason": "stop",
+          "output": "10800"
+        },
+        {
+          "id": "q05-code",
+          "ok": true,
+          "ttft_s": 0.169358,
+          "total_s": 2.058907,
+          "decode_tokens": 85.0,
+          "finish_reason": "stop",
+          "output": "```python\ndef is_palindrome(s):\n    \"\"\"\n    Checks if a string reads the same backwards, ignoring case.\n\n    Args:\n        s: The input string.\n\n    Returns:\n        True if the string is a palindrome, False otherwise.\n    \"\"\"\n    processed_s = s.lower()\n    return processed_s == processed_s[::-1]\n```"
+        },
+        {
+          "id": "q06-spanish",
+          "ok": true,
+          "ttft_s": 0.121378,
+          "total_s": 2.120902,
+          "decode_tokens": 100.0,
+          "finish_reason": "stop",
+          "output": "Here are a few ways to translate \"La biblioteca abre a las nueve de la ma\u00f1ana,\" depending on the desired tone:\n\n**Most Common and Natural:**\n\n* **The library opens at nine in the morning.**\n\n**Slightly More Formal:**\n\n* **The library opens at nine o'clock in the morning.**\n\n**If you want to emphasize the opening time (less common for this phrase):**\n\n* **The library opens at nine AM.** (Using the abbreviation)"
+        },
+        {
+          "id": "q07-json",
+          "ok": true,
+          "ttft_s": 0.139604,
+          "total_s": 0.597307,
+          "decode_tokens": 25.0,
+          "finish_reason": "stop",
+          "output": "```json\n{\n  \"city\": \"Lyon\",\n  \"country\": \"France\"\n}\n```"
+        },
+        {
+          "id": "q08-summary",
+          "ok": true,
+          "ttft_s": 0.186458,
+          "total_s": 0.63778,
+          "decode_tokens": 25.0,
+          "finish_reason": "stop",
+          "output": "The volunteers used lime mortar to repair the lighthouse wall instead of cement because the harder cement would risk cracking the original stone."
+        },
+        {
+          "id": "q09-list",
+          "ok": true,
+          "ttft_s": 0.100534,
+          "total_s": 0.359393,
+          "decode_tokens": 15.0,
+          "finish_reason": "stop",
+          "output": "2, 3, 5, 7, 11"
+        },
+        {
+          "id": "q10-science",
+          "ok": true,
+          "ttft_s": 0.097022,
+          "total_s": 0.859513,
+          "decode_tokens": 43.0,
+          "finish_reason": "stop",
+          "output": "Ice floats because when water freezes, its molecules arrange themselves into a crystalline structure that is less dense than liquid water. This expansion increases the volume of the ice without a corresponding increase in mass, making it buoyant."
+        },
+        {
+          "id": "q11-date",
+          "ok": true,
+          "ttft_s": 0.144511,
+          "total_s": 0.163252,
+          "decode_tokens": 2.0,
+          "finish_reason": "stop",
+          "output": "Thursday"
+        },
+        {
+          "id": "q12-instruction",
+          "ok": true,
+          "ttft_s": 0.087686,
+          "total_s": 0.199813,
+          "decode_tokens": 7.0,
+          "finish_reason": "stop",
+          "output": "Vast, blue, restless"
+        }
+      ],
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626668.228,
+        "label": "E4B-cpu-quality",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "cpu",
+        "mode": "quality",
+        "prompt_file": "",
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 12607635456,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "cpu (neon+i8mm, 6 threads)",
+          "engine": "native",
+          "load_ms": 755,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 8e-06,
+            "end_s": 0.10734,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.107354,
+            "end_s": 0.136897,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.136901,
+            "end_s": 0.136902,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.137049,
+            "end_s": 0.137049,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.157382,
+            "end_s": 0.912835,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4303575948,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.005068,
+          "ensure_s": 0.912848,
+          "engine_load_ms": 755.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.917916,
+          "unload_s": 0.065704
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 5741871104,
+          "rss_after_load_bytes": 5629952000,
+          "rss_at_end_bytes": 5741871104,
+          "phys_footprint_after_load_bytes": 2872349568,
+          "phys_footprint_at_end_bytes": 2924189072,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 5629952000,
+            "anon": 2868822016,
+            "file": 2761129984,
+            "footprint": 2872349568
+          },
+          "at_end": {
+            "resident": 5741871104,
+            "anon": 2920300544,
+            "file": 2821570560,
+            "footprint": 2924189072
+          },
+          "peak": {
+            "resident": 5741854720,
+            "anon": 2920300544,
+            "file": 2821570560,
+            "footprint": 2924189072
+          },
+          "kernel_peak": {
+            "resident": 5741887488,
+            "anon": 2920316928,
+            "file": 2821570560,
+            "footprint": 2924205456
+          },
+          "samples": 377
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 5741887488,
+          "peak_footprint_bytes": 2924205456
+        },
+        "wall_s": 8.904,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              12.41,
+              13.82,
+              13.33
+            ],
+            "others_pcpu": 446.8,
+            "top_others": [
+              "100.0 Google Chrome",
+              "56.2 ampdaemon",
+              "17.8 WindowServer",
+              "11.8 ampscansvc"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              12.3,
+              13.78,
+              13.31
+            ],
+            "others_pcpu": 111.0,
+            "top_others": [
+              "20.2 ampdaemon",
+              "14.4 Code Helper (Renderer)",
+              "13.7 com.apple.Virtualization.VirtualMachine",
+              "7.9 agent-cli"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "tools",
+      "cases": "gemma4",
+      "answers": [
+        {
+          "id": "t01-weather",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.87395,
+          "decode_tokens": 23.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"city\":\"Lisbon\",\"unit\":\"celsius\"}",
+                  "name": "get_weather"
+                },
+                "id": "call_259b360000",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t02-alarm",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.984178,
+          "decode_tokens": 25.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"label\":\"gym\",\"time\":\"06:45\"}",
+                  "name": "set_alarm"
+                },
+                "id": "call_259b370001",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t03-currency",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 1.167951,
+          "decode_tokens": 31.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"amount\":250,\"from_currency\":\"USD\",\"to_currency\":\"EUR\"}",
+                  "name": "convert_currency"
+                },
+                "id": "call_259b380002",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t04-pick-one",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 1.634594,
+          "decode_tokens": 28.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"recipient\":\"Maria\",\"text\":\"I'll be ten minutes late.\"}",
+                  "name": "send_message"
+                },
+                "id": "call_259b3a0003",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t05-no-tool",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.950831,
+          "decode_tokens": 4.0,
+          "finish_reason": "stop",
+          "output": "144",
+          "message": {
+            "content": "144",
+            "role": "assistant"
+          }
+        },
+        {
+          "id": "t06-date",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 1.092349,
+          "decode_tokens": 9.0,
+          "finish_reason": "stop",
+          "output": "What is the date for next Tuesday?",
+          "message": {
+            "content": "What is the date for next Tuesday?",
+            "role": "assistant"
+          }
+        }
+      ],
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626677.286,
+        "label": "E4B-cpu-tools",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "cpu",
+        "mode": "tools",
+        "prompt_file": "",
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 12440453120,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "cpu (neon+i8mm, 6 threads)",
+          "engine": "native",
+          "load_ms": 523,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 8e-06,
+            "end_s": 0.080372,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.080384,
+            "end_s": 0.101182,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.101184,
+            "end_s": 0.101184,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.10127,
+            "end_s": 0.10127,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.112983,
+            "end_s": 0.636736,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4303575948,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.001757,
+          "ensure_s": 0.636747,
+          "engine_load_ms": 523.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.638504,
+          "unload_s": 0.062507
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 5879349248,
+          "rss_after_load_bytes": 5632262144,
+          "rss_at_end_bytes": 5879349248,
+          "phys_footprint_after_load_bytes": 2874676120,
+          "phys_footprint_at_end_bytes": 3063027232,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 5632262144,
+            "anon": 2871132160,
+            "file": 2761129984,
+            "footprint": 2874676120
+          },
+          "at_end": {
+            "resident": 5879349248,
+            "anon": 3059040256,
+            "file": 2820308992,
+            "footprint": 3063027232
+          },
+          "peak": {
+            "resident": 5879349248,
+            "anon": 3059040256,
+            "file": 2820308992,
+            "footprint": 3063027232
+          },
+          "kernel_peak": {
+            "resident": 5879365632,
+            "anon": 3059056640,
+            "file": 2820308992,
+            "footprint": 3063043616
+          },
+          "samples": 313
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 5879365632,
+          "peak_footprint_bytes": 3063043616
+        },
+        "wall_s": 7.525,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              12.3,
+              13.78,
+              13.31
+            ],
+            "others_pcpu": 120.5,
+            "top_others": [
+              "33.1 ampdaemon",
+              "14.4 Code Helper (Renderer)",
+              "10.3 com.apple.Virtualization.VirtualMachine",
+              "7.9 agent-cli"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              11.28,
+              13.5,
+              13.22
+            ],
+            "others_pcpu": 108.1,
+            "top_others": [
+              "29.5 Microsoft Teams WebView Helper (Aperitif Renderer)",
+              "27.4 ampdaemon",
+              "7.0 iTerm2",
+              "4.0 com.cisco.endpoint.svc.securityextension"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "media",
+      "answers": [
+        {
+          "id": "first:i01-shape",
+          "ok": true,
+          "ttft_s": 2.922723,
+          "total_s": 3.010856,
+          "decode_tokens": 5.0,
+          "finish_reason": "stop",
+          "output": "A red circle.",
+          "prompt_tokens": 286.0,
+          "image_ms": 1818.0,
+          "audio_ms": 0.0,
+          "prefill_tps": 260.778117,
+          "decode_tps": 56.260188
+        },
+        {
+          "id": "first:a01-transcribe",
+          "ok": true,
+          "ttft_s": 0.888252,
+          "total_s": 1.193113,
+          "decode_tokens": 15.0,
+          "finish_reason": "stop",
+          "output": "The meeting has been moved to Thursday at 3:00.",
+          "prompt_tokens": 87.0,
+          "image_ms": 0.0,
+          "audio_ms": 518.0,
+          "prefill_tps": 235.963906,
+          "decode_tps": 49.090162
+        },
+        {
+          "id": "i01-shape",
+          "ok": true,
+          "ttft_s": 2.506092,
+          "total_s": 2.579652,
+          "decode_tokens": 5.0,
+          "finish_reason": "stop",
+          "output": "A red circle.",
+          "prompt_tokens": 286.0,
+          "image_ms": 1426.0,
+          "audio_ms": 0.0,
+          "prefill_tps": 267.047297,
+          "decode_tps": 67.373262
+        },
+        {
+          "id": "i02-count",
+          "ok": true,
+          "ttft_s": 2.499469,
+          "total_s": 2.519955,
+          "decode_tokens": 2.0,
+          "finish_reason": "stop",
+          "output": "3",
+          "prompt_tokens": 281.0,
+          "image_ms": 1427.0,
+          "audio_ms": 0.0,
+          "prefill_tps": 263.96852,
+          "decode_tps": 94.586874
+        },
+        {
+          "id": "i03-stripes",
+          "ok": true,
+          "ttft_s": 2.718193,
+          "total_s": 3.641926,
+          "decode_tokens": 34.0,
+          "finish_reason": "stop",
+          "output": "The colors of the three horizontal stripes, from top to bottom, are:\n\n1. **Green**\n2. **White**\n3. **Red**",
+          "prompt_tokens": 284.0,
+          "image_ms": 1548.0,
+          "audio_ms": 0.0,
+          "prefill_tps": 244.440213,
+          "decode_tps": 36.781145
+        },
+        {
+          "id": "a01-transcribe",
+          "ok": true,
+          "ttft_s": 0.462816,
+          "total_s": 0.855932,
+          "decode_tokens": 15.0,
+          "finish_reason": "stop",
+          "output": "The meeting has been moved to Thursday at 3:00.",
+          "prompt_tokens": 87.0,
+          "image_ms": 0.0,
+          "audio_ms": 64.0,
+          "prefill_tps": 218.514659,
+          "decode_tps": 38.095617
+        },
+        {
+          "id": "a02-items",
+          "ok": true,
+          "ttft_s": 0.528035,
+          "total_s": 0.668222,
+          "decode_tokens": 6.0,
+          "finish_reason": "stop",
+          "output": "Milk, eggs, bread",
+          "prompt_tokens": 94.0,
+          "image_ms": 0.0,
+          "audio_ms": 72.0,
+          "prefill_tps": 206.669242,
+          "decode_tps": 45.291508
+        }
+      ],
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626684.885,
+        "label": "E4B-cpu-media",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "cpu",
+        "mode": "media",
+        "prompt_file": "",
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 12513542144,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "cpu (neon+i8mm, 6 threads)",
+          "engine": "native",
+          "load_ms": 501,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 8e-06,
+            "end_s": 0.081818,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.081829,
+            "end_s": 0.102275,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.10228,
+            "end_s": 0.102281,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.102492,
+            "end_s": 0.102492,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.115079,
+            "end_s": 0.618058,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4303575944,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.002445,
+          "ensure_s": 0.618073,
+          "engine_load_ms": 501.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.620518,
+          "unload_s": 0.099722
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 6983892992,
+          "rss_after_load_bytes": 5632704512,
+          "rss_at_end_bytes": 6679576576,
+          "phys_footprint_after_load_bytes": 2875118488,
+          "phys_footprint_at_end_bytes": 3360037104,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 5632704512,
+            "anon": 2871574528,
+            "file": 2761129984,
+            "footprint": 2875118488
+          },
+          "at_end": {
+            "resident": 6679576576,
+            "anon": 3355557888,
+            "file": 3270950912,
+            "footprint": 3360037104
+          },
+          "peak": {
+            "resident": 6983892992,
+            "anon": 3764027392,
+            "file": 3310485504,
+            "footprint": 3768605056
+          },
+          "kernel_peak": {
+            "resident": 6983892992,
+            "anon": 3702292480,
+            "file": 3310485504,
+            "footprint": 3768605056
+          },
+          "samples": 645
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 6983892992,
+          "peak_footprint_bytes": 3768605056
+        },
+        "wall_s": 15.311,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              11.28,
+              13.5,
+              13.22
+            ],
+            "others_pcpu": 110.5,
+            "top_others": [
+              "36.7 ampdaemon",
+              "18.1 Microsoft Teams WebView Helper (Aperitif Renderer)",
+              "5.4 com.cisco.endpoint.svc.securityextension",
+              "5.2 iTerm2"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              11.17,
+              13.37,
+              13.18
+            ],
+            "others_pcpu": 609.0,
+            "top_others": [
+              "98.2 rustc",
+              "97.7 rustc",
+              "97.1 rustc",
+              "67.5 ampdaemon"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "cold_load",
+      "page_cache": "not dropped (purge needs sudo)",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.659973,
+        "ttft_s": 0.116033,
+        "prefill_tps": 1195.369039,
+        "decode_tps": 61.9327,
+        "decode_tps_engine": 62.39982,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128
+        ],
+        "peak_rss_bytes": 225869824,
+        "peak_footprint_bytes": 319031024,
+        "peak_anon_bytes": 199933952,
+        "peak_file_bytes": 27852800,
+        "device_used": "metal",
+        "error": null
+      },
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626700.453,
+        "label": "E4B-gpu-cold",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p128.txt",
+        "max_tokens": 128,
+        "runs_requested": 1,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 12490457088,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "gpu (Apple M5 Pro, Metal)",
+          "engine": "native",
+          "load_ms": 494,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 1e-05,
+            "end_s": 0.106852,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.106869,
+            "end_s": 0.142175,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.142179,
+            "end_s": 0.14218,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.142308,
+            "end_s": 0.142308,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.161964,
+            "end_s": 0.656219,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4303575946,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.003741,
+          "ensure_s": 0.656232,
+          "engine_load_ms": 494.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.659973,
+          "unload_s": 0.035222
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.116033,
+            "decode_s": 2.050613,
+            "total_s": 2.166709,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 61.9327,
+            "engine": {
+              "ttft_s": 0.116,
+              "prefill_tokens": 137.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 1195.369039,
+              "decode_tps": 62.39982,
+              "reused_tokens": 0.0,
+              "load_ms": 494.0
+            },
+            "mesh": {
+              "confidence": 0.6730496287345886,
+              "deployment": "gemma-4-e4b-it",
+              "device": "metal",
+              "engine": "native",
+              "latency_ms": 2166,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 2051,
+                "decode_tps": 62.399820318157396,
+                "image_ms": 0,
+                "load_ms": 494,
+                "prefill_ms": 115,
+                "prefill_tps": 1195.3690391286866,
+                "reused_tokens": 0,
+                "ttft_ms": 116
+              }
+            },
+            "output": "## A Beacon Reawakened: First Steps at the Punta Gris Lighthouse\n\nThe volunteer crew arrived at the historic Punta Gris Lighthouse this past Monday, marking the beginning of what promises to be a dedicated autumn of restoration. Our arrival was marked by a typical grey morning, but the spirit of the volunteers was anything but dim. Equipped with two vans, a borrowed generator, and, perhaps most importantly, a surplus of optimism, we set our sights on the imposing structure. The lighthouse itself commands a dramatic setting, perched upon a rugged spur of dark basalt, accessible only by a gravel road.\n\nOur initial focus, as is often the case with"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.116033,
+          "decode_tps_wall": 61.9327,
+          "engine_ttft_s": 0.116,
+          "engine_prefill_tps": 1195.369039,
+          "engine_decode_tps": 62.39982
+        },
+        "memory": {
+          "peak_rss_bytes": 225869824,
+          "rss_after_load_bytes": 198443008,
+          "rss_at_end_bytes": 179732480,
+          "phys_footprint_after_load_bytes": 177767648,
+          "phys_footprint_at_end_bytes": 264111976,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 198443008,
+            "anon": 176635904,
+            "file": 21807104,
+            "footprint": 177767648
+          },
+          "at_end": {
+            "resident": 179732480,
+            "anon": 147357696,
+            "file": 27852800,
+            "footprint": 264111976
+          },
+          "peak": {
+            "resident": 220659712,
+            "anon": 194805760,
+            "file": 27852800,
+            "footprint": 307808104
+          },
+          "kernel_peak": {
+            "resident": 225869824,
+            "anon": 199933952,
+            "file": 27852800,
+            "footprint": 319031024
+          },
+          "samples": 123
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 225869824,
+          "peak_footprint_bytes": 319031024
+        },
+        "wall_s": 2.946,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              11.17,
+              13.37,
+              13.18
+            ],
+            "others_pcpu": 571.8,
+            "top_others": [
+              "97.5 rustc",
+              "97.2 rustc",
+              "96.6 rustc",
+              "77.9 ampdaemon"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              11.48,
+              13.39,
+              13.19
+            ],
+            "others_pcpu": 404.6,
+            "top_others": [
+              "100.4 rustc",
+              "90.3 ampscansvc",
+              "77.7 rustc",
+              "43.4 ampdaemon"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "prompt",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.511819,
+        "ttft_s": 0.070118,
+        "prefill_tps": 1997.120939,
+        "decode_tps": 68.089103,
+        "decode_tps_engine": 68.600524,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 224952320,
+        "peak_footprint_bytes": 318293816,
+        "peak_anon_bytes": 198934528,
+        "peak_file_bytes": 27852800,
+        "device_used": "metal",
+        "error": null
+      },
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626703.53,
+        "label": "E4B-gpu-p128",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p128.txt",
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 11915837440,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "gpu (Apple M5 Pro, Metal)",
+          "engine": "native",
+          "load_ms": 368,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 9e-06,
+            "end_s": 0.099607,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.099621,
+            "end_s": 0.126796,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.1268,
+            "end_s": 0.126801,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.126927,
+            "end_s": 0.126927,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.141187,
+            "end_s": 0.509588,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4303575946,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.00221,
+          "ensure_s": 0.509609,
+          "engine_load_ms": 368.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.511819,
+          "unload_s": 0.03084
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.071804,
+            "decode_s": 1.913064,
+            "total_s": 1.984929,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 66.385651,
+            "engine": {
+              "ttft_s": 0.072,
+              "prefill_tokens": 137.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 1948.223944,
+              "decode_tps": 66.884175,
+              "reused_tokens": 0.0,
+              "load_ms": 368.0
+            },
+            "mesh": {
+              "confidence": 0.6730496287345886,
+              "deployment": "gemma-4-e4b-it",
+              "device": "metal",
+              "engine": "native",
+              "latency_ms": 1984,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 1914,
+                "decode_tps": 66.88417522373705,
+                "image_ms": 0,
+                "load_ms": 368,
+                "prefill_ms": 70,
+                "prefill_tps": 1948.2239435926313,
+                "reused_tokens": 0,
+                "ttft_ms": 72
+              }
+            },
+            "output": "## A Beacon Reawakened: First Steps at the Punta Gris Lighthouse\n\nThe volunteer crew arrived at the historic Punta Gris Lighthouse this past Monday, marking the beginning of what promises to be a dedicated autumn of restoration. Our arrival was marked by a typical grey morning, but the spirit of the volunteers was anything but dim. Equipped with two vans, a borrowed generator, and, perhaps most importantly, a surplus of optimism, we set our sights on the imposing structure. The lighthouse itself commands a dramatic setting, perched upon a rugged spur of dark basalt, accessible only by a gravel road.\n\nOur initial focus, as is often the case with"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.069847,
+            "decode_s": 1.860535,
+            "total_s": 1.930471,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 68.259936,
+            "engine": {
+              "ttft_s": 0.07,
+              "prefill_tokens": 137.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 1998.349305,
+              "decode_tps": 68.772832,
+              "reused_tokens": 0.0,
+              "load_ms": 368.0
+            },
+            "mesh": {
+              "confidence": 0.6730496287345886,
+              "deployment": "gemma-4-e4b-it",
+              "device": "metal",
+              "engine": "native",
+              "latency_ms": 1930,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 1861,
+                "decode_tps": 68.77283162641422,
+                "image_ms": 0,
+                "load_ms": 368,
+                "prefill_ms": 69,
+                "prefill_tps": 1998.349305127999,
+                "reused_tokens": 0,
+                "ttft_ms": 70
+              }
+            },
+            "output": "## A Beacon Reawakened: First Steps at the Punta Gris Lighthouse\n\nThe volunteer crew arrived at the historic Punta Gris Lighthouse this past Monday, marking the beginning of what promises to be a dedicated autumn of restoration. Our arrival was marked by a typical grey morning, but the spirit of the volunteers was anything but dim. Equipped with two vans, a borrowed generator, and, perhaps most importantly, a surplus of optimism, we set our sights on the imposing structure. The lighthouse itself commands a dramatic setting, perched upon a rugged spur of dark basalt, accessible only by a gravel road.\n\nOur initial focus, as is often the case with"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.070118,
+            "decode_s": 1.865203,
+            "total_s": 1.935389,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 68.089103,
+            "engine": {
+              "ttft_s": 0.07,
+              "prefill_tokens": 137.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 1997.120939,
+              "decode_tps": 68.600524,
+              "reused_tokens": 0.0,
+              "load_ms": 368.0
+            },
+            "mesh": {
+              "confidence": 0.6730496287345886,
+              "deployment": "gemma-4-e4b-it",
+              "device": "metal",
+              "engine": "native",
+              "latency_ms": 1935,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 1866,
+                "decode_tps": 68.6005240872095,
+                "image_ms": 0,
+                "load_ms": 368,
+                "prefill_ms": 69,
+                "prefill_tps": 1997.1209387926165,
+                "reused_tokens": 0,
+                "ttft_ms": 70
+              }
+            },
+            "output": "## A Beacon Reawakened: First Steps at the Punta Gris Lighthouse\n\nThe volunteer crew arrived at the historic Punta Gris Lighthouse this past Monday, marking the beginning of what promises to be a dedicated autumn of restoration. Our arrival was marked by a typical grey morning, but the spirit of the volunteers was anything but dim. Equipped with two vans, a borrowed generator, and, perhaps most importantly, a surplus of optimism, we set our sights on the imposing structure. The lighthouse itself commands a dramatic setting, perched upon a rugged spur of dark basalt, accessible only by a gravel road.\n\nOur initial focus, as is often the case with"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.070118,
+          "decode_tps_wall": 68.089103,
+          "engine_ttft_s": 0.07,
+          "engine_prefill_tps": 1997.120939,
+          "engine_decode_tps": 68.600524
+        },
+        "memory": {
+          "peak_rss_bytes": 224952320,
+          "rss_after_load_bytes": 198705152,
+          "rss_at_end_bytes": 147668992,
+          "phys_footprint_after_load_bytes": 178046200,
+          "phys_footprint_at_end_bytes": 212846440,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 198705152,
+            "anon": 176898048,
+            "file": 21807104,
+            "footprint": 178046200
+          },
+          "at_end": {
+            "resident": 147668992,
+            "anon": 95780864,
+            "file": 27852800,
+            "footprint": 212846440
+          },
+          "peak": {
+            "resident": 221790208,
+            "anon": 195854336,
+            "file": 27852800,
+            "footprint": 317916984
+          },
+          "kernel_peak": {
+            "resident": 224952320,
+            "anon": 198934528,
+            "file": 27852800,
+            "footprint": 318293816
+          },
+          "samples": 364
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 224952320,
+          "peak_footprint_bytes": 318293816
+        },
+        "wall_s": 8.685,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              11.48,
+              13.39,
+              13.19
+            ],
+            "others_pcpu": 314.1,
+            "top_others": [
+              "68.2 ampscansvc",
+              "59.1 ampdaemon",
+              "58.0 rustc",
+              "20.0 (rustc)"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              11.28,
+              13.32,
+              13.16
+            ],
+            "others_pcpu": 253.7,
+            "top_others": [
+              "103.8 ampscansvc",
+              "100.0 rustc",
+              "10.6 ampdaemon",
+              "5.8 iTerm2"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "prompt",
+      "prompt_tokens": 512,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.405922,
+        "ttft_s": 0.167065,
+        "prefill_tps": 3162.352827,
+        "decode_tps": 67.457818,
+        "decode_tps_engine": 67.966041,
+        "prefill_tokens": 521,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 305086464,
+        "peak_footprint_bytes": 534054832,
+        "peak_anon_bytes": 272498688,
+        "peak_file_bytes": 34258944,
+        "device_used": "metal",
+        "error": null
+      },
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626712.352,
+        "label": "E4B-gpu-p512",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p512.txt",
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 10880729088,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "gpu (Apple M5 Pro, Metal)",
+          "engine": "native",
+          "load_ms": 273,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 8e-06,
+            "end_s": 0.084964,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.084975,
+            "end_s": 0.117955,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.117958,
+            "end_s": 0.117959,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.118071,
+            "end_s": 0.118071,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.130736,
+            "end_s": 0.404166,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4303575946,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.001742,
+          "ensure_s": 0.40418,
+          "engine_load_ms": 273.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.405922,
+          "unload_s": 0.034559
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.170354,
+            "decode_s": 1.880914,
+            "total_s": 2.051337,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 67.520365,
+            "engine": {
+              "ttft_s": 0.17,
+              "prefill_tokens": 521.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 3112.50495,
+              "decode_tps": 68.030866,
+              "reused_tokens": 0.0,
+              "load_ms": 273.0
+            },
+            "mesh": {
+              "confidence": 0.6819733381271362,
+              "deployment": "gemma-4-e4b-it",
+              "device": "metal",
+              "engine": "native",
+              "latency_ms": 2051,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 1881,
+                "decode_tps": 68.03086562712063,
+                "image_ms": 0,
+                "load_ms": 273,
+                "prefill_ms": 167,
+                "prefill_tps": 3112.504950436137,
+                "reused_tokens": 0,
+                "ttft_ms": 170
+              }
+            },
+            "output": "## A Beacon Reawakened: Progress at the Punta Gris Lighthouse\n\nWe are delighted to share an update on the painstaking restoration work underway at the historic Punta Gris Lighthouse. The volunteer crew has been hard at work over the past few weeks, tackling the accumulated neglect of years. Our initial efforts focused simply on gaining access and clearing the interior. The lower door, swollen by years of coastal rain, proved a significant hurdle, requiring the combined effort of three volunteers and a car jack to finally force it open without damaging the aged wood. Once inside, the spiral staircase, while structurally sound, was slick with salt. The lantern room at the top"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.166484,
+            "decode_s": 1.882658,
+            "total_s": 2.049201,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 67.457818,
+            "engine": {
+              "ttft_s": 0.166,
+              "prefill_tokens": 521.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 3173.969792,
+              "decode_tps": 67.966041,
+              "reused_tokens": 0.0,
+              "load_ms": 273.0
+            },
+            "mesh": {
+              "confidence": 0.6819733381271362,
+              "deployment": "gemma-4-e4b-it",
+              "device": "metal",
+              "engine": "native",
+              "latency_ms": 2049,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 1883,
+                "decode_tps": 67.96604076136177,
+                "image_ms": 0,
+                "load_ms": 273,
+                "prefill_ms": 164,
+                "prefill_tps": 3173.969792458319,
+                "reused_tokens": 0,
+                "ttft_ms": 166
+              }
+            },
+            "output": "## A Beacon Reawakened: Progress at the Punta Gris Lighthouse\n\nWe are delighted to share an update on the painstaking restoration work underway at the historic Punta Gris Lighthouse. The volunteer crew has been hard at work over the past few weeks, tackling the accumulated neglect of years. Our initial efforts focused simply on gaining access and clearing the interior. The lower door, swollen by years of coastal rain, proved a significant hurdle, requiring the combined effort of three volunteers and a car jack to finally force it open without damaging the aged wood. Once inside, the spiral staircase, while structurally sound, was slick with salt. The lantern room at the top"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.167065,
+            "decode_s": 1.93421,
+            "total_s": 2.101337,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 65.659882,
+            "engine": {
+              "ttft_s": 0.167,
+              "prefill_tokens": 521.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 3162.352827,
+              "decode_tps": 66.154109,
+              "reused_tokens": 0.0,
+              "load_ms": 273.0
+            },
+            "mesh": {
+              "confidence": 0.6819733381271362,
+              "deployment": "gemma-4-e4b-it",
+              "device": "metal",
+              "engine": "native",
+              "latency_ms": 2101,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 1935,
+                "decode_tps": 66.15410869819432,
+                "image_ms": 0,
+                "load_ms": 273,
+                "prefill_ms": 165,
+                "prefill_tps": 3162.3528269218805,
+                "reused_tokens": 0,
+                "ttft_ms": 167
+              }
+            },
+            "output": "## A Beacon Reawakened: Progress at the Punta Gris Lighthouse\n\nWe are delighted to share an update on the painstaking restoration work underway at the historic Punta Gris Lighthouse. The volunteer crew has been hard at work over the past few weeks, tackling the accumulated neglect of years. Our initial efforts focused simply on gaining access and clearing the interior. The lower door, swollen by years of coastal rain, proved a significant hurdle, requiring the combined effort of three volunteers and a car jack to finally force it open without damaging the aged wood. Once inside, the spiral staircase, while structurally sound, was slick with salt. The lantern room at the top"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.167065,
+          "decode_tps_wall": 67.457818,
+          "engine_ttft_s": 0.167,
+          "engine_prefill_tps": 3162.352827,
+          "engine_decode_tps": 67.966041
+        },
+        "memory": {
+          "peak_rss_bytes": 305086464,
+          "rss_after_load_bytes": 199114752,
+          "rss_at_end_bytes": 157466624,
+          "phys_footprint_after_load_bytes": 178439392,
+          "phys_footprint_at_end_bytes": 352683904,
+          "rss_at_start_bytes": 5832704
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 199114752,
+            "anon": 177307648,
+            "file": 21807104,
+            "footprint": 178439392
+          },
+          "at_end": {
+            "resident": 157466624,
+            "anon": 96649216,
+            "file": 34258944,
+            "footprint": 352683904
+          },
+          "peak": {
+            "resident": 297893888,
+            "anon": 265338880,
+            "file": 34258944,
+            "footprint": 522356656
+          },
+          "kernel_peak": {
+            "resident": 305086464,
+            "anon": 272498688,
+            "file": 34258944,
+            "footprint": 534054832
+          },
+          "samples": 330
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 305086464,
+          "peak_footprint_bytes": 534054832
+        },
+        "wall_s": 8.894,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              11.28,
+              13.32,
+              13.16
+            ],
+            "others_pcpu": 253.7,
+            "top_others": [
+              "103.8 ampscansvc",
+              "100.0 rustc",
+              "10.6 ampdaemon",
+              "5.8 iTerm2"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              10.4,
+              13.06,
+              13.07
+            ],
+            "others_pcpu": 596.6,
+            "top_others": [
+              "98.4 rustc",
+              "97.5 storagekitd",
+              "95.6 ampscansvc",
+              "49.8 ampdaemon"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "prompt",
+      "prompt_tokens": 1024,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.485851,
+        "ttft_s": 0.304744,
+        "prefill_tps": 3427.357563,
+        "decode_tps": 70.109581,
+        "decode_tps_engine": 70.636917,
+        "prefill_tokens": 1033,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 337149952,
+        "peak_footprint_bytes": 631523344,
+        "peak_anon_bytes": 298680320,
+        "peak_file_bytes": 40091648,
+        "device_used": "metal",
+        "error": null
+      },
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626721.384,
+        "label": "E4B-gpu-p1024",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p1024.txt",
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 9053159424,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "gpu (Apple M5 Pro, Metal)",
+          "engine": "native",
+          "load_ms": 341,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 8e-06,
+            "end_s": 0.104354,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.104368,
+            "end_s": 0.126764,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.126768,
+            "end_s": 0.126769,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.1269,
+            "end_s": 0.1269,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.141492,
+            "end_s": 0.483264,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4303575946,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.002574,
+          "ensure_s": 0.483277,
+          "engine_load_ms": 341.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.485851,
+          "unload_s": 0.032562
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.305228,
+            "decode_s": 1.81145,
+            "total_s": 2.116733,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 70.109581,
+            "engine": {
+              "ttft_s": 0.305,
+              "prefill_tokens": 1033.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 3426.755456,
+              "decode_tps": 70.636917,
+              "reused_tokens": 0.0,
+              "load_ms": 341.0
+            },
+            "mesh": {
+              "confidence": 0.7006196975708008,
+              "deployment": "gemma-4-e4b-it",
+              "device": "metal",
+              "engine": "native",
+              "latency_ms": 2116,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 1812,
+                "decode_tps": 70.63691665995823,
+                "image_ms": 0,
+                "load_ms": 341,
+                "prefill_ms": 301,
+                "prefill_tps": 3426.755455747147,
+                "reused_tokens": 0,
+                "ttft_ms": 305
+              }
+            },
+            "output": "## A Light Reclaimed: Progress Report on the Punta Gris Lighthouse Restoration\n\nThe volunteer crew has been diligently working on the Punta Gris Lighthouse over the past six weeks, transforming a structure slowly succumbing to the elements back into a beacon of its former glory. Our initial efforts focused simply on gaining access and clearing the accumulated debris. The lower door, swollen by years of rain, required the combined effort of three people and a car jack to finally open. Inside, the spiral staircase, while structurally sound, was slick with salt, and the lantern room was choked with years of accumulated debris, including feathers and nesting materials. Over the first two weeks"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.301136,
+            "decode_s": 1.80311,
+            "total_s": 2.1043,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 70.433861,
+            "engine": {
+              "ttft_s": 0.301,
+              "prefill_tokens": 1033.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 3468.841354,
+              "decode_tps": 70.962127,
+              "reused_tokens": 0.0,
+              "load_ms": 341.0
+            },
+            "mesh": {
+              "confidence": 0.7006196975708008,
+              "deployment": "gemma-4-e4b-it",
+              "device": "metal",
+              "engine": "native",
+              "latency_ms": 2104,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 1804,
+                "decode_tps": 70.96212679610056,
+                "image_ms": 0,
+                "load_ms": 341,
+                "prefill_ms": 298,
+                "prefill_tps": 3468.841354165952,
+                "reused_tokens": 0,
+                "ttft_ms": 301
+              }
+            },
+            "output": "## A Light Reclaimed: Progress Report on the Punta Gris Lighthouse Restoration\n\nThe volunteer crew has been diligently working on the Punta Gris Lighthouse over the past six weeks, transforming a structure slowly succumbing to the elements back into a beacon of its former glory. Our initial efforts focused simply on gaining access and clearing the accumulated debris. The lower door, swollen by years of rain, required the combined effort of three people and a car jack to finally open. Inside, the spiral staircase, while structurally sound, was slick with salt, and the lantern room was choked with years of accumulated debris, including feathers and nesting materials. Over the first two weeks"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.304744,
+            "decode_s": 1.813463,
+            "total_s": 2.118262,
+            "chunks": 128,
+            "finish_reason": "length",
+            "decode_tps_wall": 70.031757,
+            "engine": {
+              "ttft_s": 0.305,
+              "prefill_tokens": 1033.0,
+              "decode_tokens": 128.0,
+              "prefill_tps": 3427.357563,
+              "decode_tps": 70.558057,
+              "reused_tokens": 0.0,
+              "load_ms": 341.0
+            },
+            "mesh": {
+              "confidence": 0.7006196975708008,
+              "deployment": "gemma-4-e4b-it",
+              "device": "metal",
+              "engine": "native",
+              "latency_ms": 2118,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "replica": "local",
+              "route": [
+                "local"
+              ],
+              "timings": {
+                "audio_ms": 0,
+                "decode_ms": 1814,
+                "decode_tps": 70.5580567961014,
+                "image_ms": 0,
+                "load_ms": 341,
+                "prefill_ms": 301,
+                "prefill_tps": 3427.357562893297,
+                "reused_tokens": 0,
+                "ttft_ms": 305
+              }
+            },
+            "output": "## A Light Reclaimed: Progress Report on the Punta Gris Lighthouse Restoration\n\nThe volunteer crew has been diligently working on the Punta Gris Lighthouse over the past six weeks, transforming a structure slowly succumbing to the elements back into a beacon of its former glory. Our initial efforts focused simply on gaining access and clearing the accumulated debris. The lower door, swollen by years of rain, required the combined effort of three people and a car jack to finally open. Inside, the spiral staircase, while structurally sound, was slick with salt, and the lantern room was choked with years of accumulated debris, including feathers and nesting materials. Over the first two weeks"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.304744,
+          "decode_tps_wall": 70.109581,
+          "engine_ttft_s": 0.305,
+          "engine_prefill_tps": 3427.357563,
+          "engine_decode_tps": 70.636917
+        },
+        "memory": {
+          "peak_rss_bytes": 337149952,
+          "rss_after_load_bytes": 198623232,
+          "rss_at_end_bytes": 224116736,
+          "phys_footprint_after_load_bytes": 177931440,
+          "phys_footprint_at_end_bytes": 489719824,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 198623232,
+            "anon": 176832512,
+            "file": 21790720,
+            "footprint": 177931440
+          },
+          "at_end": {
+            "resident": 224116736,
+            "anon": 154959872,
+            "file": 40091648,
+            "footprint": 489719824
+          },
+          "peak": {
+            "resident": 305889280,
+            "anon": 267419648,
+            "file": 40091648,
+            "footprint": 630245392
+          },
+          "kernel_peak": {
+            "resident": 337149952,
+            "anon": 298680320,
+            "file": 40091648,
+            "footprint": 631523344
+          },
+          "samples": 340
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 337149952,
+          "peak_footprint_bytes": 631523344
+        },
+        "wall_s": 9.151,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              10.4,
+              13.06,
+              13.07
+            ],
+            "others_pcpu": 595.3,
+            "top_others": [
+              "98.4 rustc",
+              "97.5 storagekitd",
+              "95.6 ampscansvc",
+              "49.8 ampdaemon"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              9.41,
+              12.76,
+              12.97
+            ],
+            "others_pcpu": 141.6,
+            "top_others": [
+              "49.8 mds",
+              "33.0 ampdaemon",
+              "10.4 Google Chrome Helper (Aperitif Renderer)",
+              "5.0 iTerm2"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "quality",
+      "answers": [
+        {
+          "id": "q01-capital",
+          "ok": true,
+          "ttft_s": 0.064851,
+          "total_s": 0.093239,
+          "decode_tokens": 3.0,
+          "finish_reason": "stop",
+          "output": "Canberra"
+        },
+        {
+          "id": "q02-arithmetic",
+          "ok": true,
+          "ttft_s": 0.039078,
+          "total_s": 0.095425,
+          "decode_tokens": 5.0,
+          "finish_reason": "stop",
+          "output": "3.00"
+        },
+        {
+          "id": "q03-reasoning",
+          "ok": true,
+          "ttft_s": 0.038196,
+          "total_s": 0.066845,
+          "decode_tokens": 3.0,
+          "finish_reason": "stop",
+          "output": "Carla"
+        },
+        {
+          "id": "q04-units",
+          "ok": true,
+          "ttft_s": 0.037231,
+          "total_s": 0.106439,
+          "decode_tokens": 6.0,
+          "finish_reason": "stop",
+          "output": "10800"
+        },
+        {
+          "id": "q05-code",
+          "ok": true,
+          "ttft_s": 0.038759,
+          "total_s": 1.18645,
+          "decode_tokens": 85.0,
+          "finish_reason": "stop",
+          "output": "```python\ndef is_palindrome(s):\n    \"\"\"\n    Checks if a string reads the same backwards, ignoring case.\n\n    Args:\n        s: The input string.\n\n    Returns:\n        True if the string is a palindrome, False otherwise.\n    \"\"\"\n    processed_s = s.lower()\n    return processed_s == processed_s[::-1]\n```"
+        },
+        {
+          "id": "q06-spanish",
+          "ok": true,
+          "ttft_s": 0.037603,
+          "total_s": 1.370435,
+          "decode_tokens": 98.0,
+          "finish_reason": "stop",
+          "output": "Here are a few ways to translate \"La biblioteca abre a las nueve de la ma\u00f1ana,\" depending on the desired tone:\n\n**Most Common and Natural:**\n\n* **The library opens at nine in the morning.**\n\n**Slightly More Formal:**\n\n* **The library opens at nine o'clock in the morning.**\n\n**If you want to emphasize the opening time:**\n\n* **The library opens at nine AM.** (Using the abbreviation is very common in English)"
+        },
+        {
+          "id": "q07-json",
+          "ok": true,
+          "ttft_s": 0.038417,
+          "total_s": 0.367004,
+          "decode_tokens": 25.0,
+          "finish_reason": "stop",
+          "output": "```json\n{\n  \"city\": \"Lyon\",\n  \"country\": \"France\"\n}\n```"
+        },
+        {
+          "id": "q08-summary",
+          "ok": true,
+          "ttft_s": 0.039733,
+          "total_s": 0.366341,
+          "decode_tokens": 25.0,
+          "finish_reason": "stop",
+          "output": "The volunteers used lime mortar to repair the lighthouse wall instead of cement to prevent the harder cement from cracking the old stone."
+        },
+        {
+          "id": "q09-list",
+          "ok": true,
+          "ttft_s": 0.037066,
+          "total_s": 0.227238,
+          "decode_tokens": 15.0,
+          "finish_reason": "stop",
+          "output": "2, 3, 5, 7, 11"
+        },
+        {
+          "id": "q10-science",
+          "ok": true,
+          "ttft_s": 0.037193,
+          "total_s": 0.694021,
+          "decode_tokens": 49.0,
+          "finish_reason": "stop",
+          "output": "Ice floats because when water freezes, its molecules arrange themselves into a crystalline structure that is less dense than liquid water. This increased spacing between molecules causes the solid ice to be lighter than the liquid water it formed from, allowing it to float."
+        },
+        {
+          "id": "q11-date",
+          "ok": true,
+          "ttft_s": 0.03869,
+          "total_s": 0.053907,
+          "decode_tokens": 2.0,
+          "finish_reason": "stop",
+          "output": "Thursday"
+        },
+        {
+          "id": "q12-instruction",
+          "ok": true,
+          "ttft_s": 0.036924,
+          "total_s": 0.118946,
+          "decode_tokens": 7.0,
+          "finish_reason": "stop",
+          "output": "Vast, blue, restless"
+        }
+      ],
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626730.665,
+        "label": "E4B-gpu-quality",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "gpu",
+        "mode": "quality",
+        "prompt_file": "",
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 10498572288,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "gpu (Apple M5 Pro, Metal)",
+          "engine": "native",
+          "load_ms": 237,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 1.1e-05,
+            "end_s": 0.077645,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.077656,
+            "end_s": 0.098186,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.098187,
+            "end_s": 0.098188,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.098271,
+            "end_s": 0.098271,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.111193,
+            "end_s": 0.348881,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4303575946,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.001673,
+          "ensure_s": 0.348893,
+          "engine_load_ms": 237.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.350566,
+          "unload_s": 0.030911
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 214122496,
+          "rss_after_load_bytes": 200163328,
+          "rss_at_end_bytes": 159662080,
+          "phys_footprint_after_load_bytes": 179471536,
+          "phys_footprint_at_end_bytes": 202622848,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 200163328,
+            "anon": 178372608,
+            "file": 21790720,
+            "footprint": 179471536
+          },
+          "at_end": {
+            "resident": 159662080,
+            "anon": 112328704,
+            "file": 31211520,
+            "footprint": 202622848
+          },
+          "peak": {
+            "resident": 213860352,
+            "anon": 188514304,
+            "file": 31211520,
+            "footprint": 275875520
+          },
+          "kernel_peak": {
+            "resident": 214122496,
+            "anon": 188743680,
+            "file": 31211520,
+            "footprint": 280692416
+          },
+          "samples": 189
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 214122496,
+          "peak_footprint_bytes": 280692416
+        },
+        "wall_s": 5.229,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              9.41,
+              12.76,
+              12.97
+            ],
+            "others_pcpu": 147.0,
+            "top_others": [
+              "44.2 mds",
+              "32.8 ampdaemon",
+              "20.7 ampscansvc",
+              "6.3 Google Chrome Helper (Aperitif Renderer)"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              9.54,
+              12.73,
+              12.96
+            ],
+            "others_pcpu": 102.5,
+            "top_others": [
+              "43.1 mds",
+              "17.4 ampdaemon",
+              "8.9 com.apple.Virtualization.VirtualMachine",
+              "4.1 iTerm2"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "tools",
+      "cases": "gemma4",
+      "answers": [
+        {
+          "id": "t01-weather",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.374579,
+          "decode_tokens": 23.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"city\":\"Lisbon\",\"unit\":\"celsius\"}",
+                  "name": "get_weather"
+                },
+                "id": "call_259b700000",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t02-alarm",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.404331,
+          "decode_tokens": 25.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"label\":\"gym\",\"time\":\"06:45\"}",
+                  "name": "set_alarm"
+                },
+                "id": "call_259b710001",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t03-currency",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.497454,
+          "decode_tokens": 31.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"amount\":250,\"from_currency\":\"USD\",\"to_currency\":\"EUR\"}",
+                  "name": "convert_currency"
+                },
+                "id": "call_259b710002",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t04-pick-one",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.489231,
+          "decode_tokens": 28.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"recipient\":\"Maria\",\"text\":\"I'll be ten minutes late.\"}",
+                  "name": "send_message"
+                },
+                "id": "call_259b720003",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t05-no-tool",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.113782,
+          "decode_tokens": 4.0,
+          "finish_reason": "stop",
+          "output": "144",
+          "message": {
+            "content": "144",
+            "role": "assistant"
+          }
+        },
+        {
+          "id": "t06-date",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.184597,
+          "decode_tokens": 9.0,
+          "finish_reason": "stop",
+          "output": "What is the date for next Tuesday?",
+          "message": {
+            "content": "What is the date for next Tuesday?",
+            "role": "assistant"
+          }
+        }
+      ],
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626736.077,
+        "label": "E4B-gpu-tools",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "gpu",
+        "mode": "tools",
+        "prompt_file": "",
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 10418339840,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "gpu (Apple M5 Pro, Metal)",
+          "engine": "native",
+          "load_ms": 238,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 7e-06,
+            "end_s": 0.077514,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.077525,
+            "end_s": 0.097102,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.097104,
+            "end_s": 0.097105,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.097193,
+            "end_s": 0.097193,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.110523,
+            "end_s": 0.349625,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4303575946,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.001691,
+          "ensure_s": 0.349636,
+          "engine_load_ms": 238.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.351327,
+          "unload_s": 0.032707
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 241401856,
+          "rss_after_load_bytes": 198361088,
+          "rss_at_end_bytes": 186368000,
+          "phys_footprint_after_load_bytes": 177636480,
+          "phys_footprint_at_end_bytes": 318703512,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 198361088,
+            "anon": 176570368,
+            "file": 21790720,
+            "footprint": 177636480
+          },
+          "at_end": {
+            "resident": 186368000,
+            "anon": 156303360,
+            "file": 28721152,
+            "footprint": 318703512
+          },
+          "peak": {
+            "resident": 241025024,
+            "anon": 213090304,
+            "file": 28721152,
+            "footprint": 375457640
+          },
+          "kernel_peak": {
+            "resident": 241401856,
+            "anon": 213467136,
+            "file": 28721152,
+            "footprint": 375834472
+          },
+          "samples": 92
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 241401856,
+          "peak_footprint_bytes": 375834472
+        },
+        "wall_s": 2.535,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              9.54,
+              12.73,
+              12.96
+            ],
+            "others_pcpu": 101.6,
+            "top_others": [
+              "40.5 mds",
+              "21.2 ampdaemon",
+              "5.7 com.apple.Virtualization.VirtualMachine",
+              "4.0 iTerm2"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              9.25,
+              12.62,
+              12.91
+            ],
+            "others_pcpu": 95.7,
+            "top_others": [
+              "38.7 mds",
+              "20.2 ampdaemon",
+              "5.7 Google Chrome Helper (Aperitif Renderer)",
+              "5.0 iTerm2"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "media",
+      "answers": [
+        {
+          "id": "first:i01-shape",
+          "ok": true,
+          "ttft_s": 0.266268,
+          "total_s": 0.328903,
+          "decode_tokens": 5.0,
+          "finish_reason": "stop",
+          "output": "A red circle.",
+          "prompt_tokens": 286.0,
+          "image_ms": 140.0,
+          "audio_ms": 0.0,
+          "prefill_tps": 2423.03835,
+          "decode_tps": 79.101564
+        },
+        {
+          "id": "first:a01-transcribe",
+          "ok": true,
+          "ttft_s": 0.152585,
+          "total_s": 0.34358,
+          "decode_tokens": 15.0,
+          "finish_reason": "stop",
+          "output": "The meeting has been moved to Thursday at 3:00.",
+          "prompt_tokens": 87.0,
+          "image_ms": 0.0,
+          "audio_ms": 100.0,
+          "prefill_tps": 1696.67675,
+          "decode_tps": 78.252296
+        },
+        {
+          "id": "i01-shape",
+          "ok": true,
+          "ttft_s": 0.22064,
+          "total_s": 0.278997,
+          "decode_tokens": 5.0,
+          "finish_reason": "stop",
+          "output": "A red circle.",
+          "prompt_tokens": 286.0,
+          "image_ms": 114.0,
+          "audio_ms": 0.0,
+          "prefill_tps": 2893.625139,
+          "decode_tps": 84.771565
+        },
+        {
+          "id": "i02-count",
+          "ok": true,
+          "ttft_s": 0.214952,
+          "total_s": 0.230694,
+          "decode_tokens": 2.0,
+          "finish_reason": "stop",
+          "output": "3",
+          "prompt_tokens": 281.0,
+          "image_ms": 110.0,
+          "audio_ms": 0.0,
+          "prefill_tps": 2888.002552,
+          "decode_tps": 122.122489
+        },
+        {
+          "id": "i03-stripes",
+          "ok": true,
+          "ttft_s": 0.217033,
+          "total_s": 0.686682,
+          "decode_tokens": 34.0,
+          "finish_reason": "stop",
+          "output": "The colors of the three horizontal stripes, from top to bottom, are:\n\n1. **Green**\n2. **White**\n3. **Red**",
+          "prompt_tokens": 284.0,
+          "image_ms": 110.0,
+          "audio_ms": 0.0,
+          "prefill_tps": 2864.404728,
+          "decode_tps": 72.296618
+        },
+        {
+          "id": "a01-transcribe",
+          "ok": true,
+          "ttft_s": 0.11035,
+          "total_s": 0.307926,
+          "decode_tokens": 15.0,
+          "finish_reason": "stop",
+          "output": "The meeting has been moved to Thursday at 3:00.",
+          "prompt_tokens": 87.0,
+          "image_ms": 0.0,
+          "audio_ms": 58.0,
+          "prefill_tps": 1710.432338,
+          "decode_tps": 75.681114
+        },
+        {
+          "id": "a02-items",
+          "ok": true,
+          "ttft_s": 0.090643,
+          "total_s": 0.160468,
+          "decode_tokens": 6.0,
+          "finish_reason": "stop",
+          "output": "Milk, eggs, bread",
+          "prompt_tokens": 94.0,
+          "image_ms": 0.0,
+          "audio_ms": 48.0,
+          "prefill_tps": 2243.96122,
+          "decode_tps": 85.135919
+        }
+      ],
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626738.931,
+        "label": "E4B-gpu-media",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "gpu",
+        "mode": "media",
+        "prompt_file": "",
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 10303242240,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "gpu (Apple M5 Pro, Metal)",
+          "engine": "native",
+          "load_ms": 237,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 9e-06,
+            "end_s": 0.084808,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.08482,
+            "end_s": 0.104568,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.10457,
+            "end_s": 0.104571,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.104666,
+            "end_s": 0.104666,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.117392,
+            "end_s": 0.35494,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4303575946,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.002815,
+          "ensure_s": 0.354954,
+          "engine_load_ms": 237.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.357769,
+          "unload_s": 0.03848
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 949633024,
+          "rss_after_load_bytes": 198377472,
+          "rss_at_end_bytes": 923779072,
+          "phys_footprint_after_load_bytes": 177669272,
+          "phys_footprint_at_end_bytes": 858491256,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 198377472,
+            "anon": 176586752,
+            "file": 21790720,
+            "footprint": 177669272
+          },
+          "at_end": {
+            "resident": 923779072,
+            "anon": 569622528,
+            "file": 354156544,
+            "footprint": 858491256
+          },
+          "peak": {
+            "resident": 948699136,
+            "anon": 595853312,
+            "file": 354156544,
+            "footprint": 882690256
+          },
+          "kernel_peak": {
+            "resident": 949633024,
+            "anon": 596066304,
+            "file": 354156544,
+            "footprint": 885557504
+          },
+          "samples": 101
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 949633024,
+          "peak_footprint_bytes": 885557504
+        },
+        "wall_s": 2.96,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              9.25,
+              12.62,
+              12.91
+            ],
+            "others_pcpu": 102.0,
+            "top_others": [
+              "28.0 mds",
+              "24.5 Google Chrome Helper (Aperitif Renderer)",
+              "16.0 ampdaemon",
+              "5.3 iTerm2"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              9.25,
+              12.62,
+              12.91
+            ],
+            "others_pcpu": 149.9,
+            "top_others": [
+              "49.3 mds",
+              "34.3 Google Chrome Helper (Aperitif Renderer)",
+              "20.0 ampdaemon",
+              "7.3 iTerm2"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "-",
+      "kind": "data_dir",
+      "bytes": 4306653184,
+      "note": "the model's data directory (CAVS DB objects and the engine's view) after the runs"
+    },
+    {
+      "model": "MA",
+      "backend": "cpu",
+      "kind": "pull",
+      "page_cache": "not dropped (purge needs sudo)",
+      "catalog_bytes": 291569526,
+      "summary": {
+        "status": "ok",
+        "bytes_fetched": 285018536,
+        "pull_s": 2.276228,
+        "phase_s": {
+          "resolve": 0.078,
+          "fetch": 2.167,
+          "verify": 0.0,
+          "materialize": 0.0,
+          "load": 0.123
+        },
+        "load_s": 0.122,
+        "data_dir_bytes": 294920192,
+        "bytes_on_disk": 298435163,
+        "peak_rss_bytes": 731201536,
+        "error": null
+      },
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626742.15,
+        "label": "MA-pull",
+        "model": "functiongemma-270m-mobile-actions",
+        "source": "http://127.0.0.1:8787",
+        "backend": "cpu",
+        "mode": "pull",
+        "prompt_file": "",
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 13095387136,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 285018536,
+          "device": "cpu (neon+i8mm, 6 threads)",
+          "engine": "native",
+          "load_ms": 122,
+          "manifest_id": "b49d2c8c76c58e7befcfe5bd98e52ffaa8c2d42be8e53bdc572104a6ef0b2c8c",
+          "model": "functiongemma-270m-mobile-actions@v1",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 1e-05,
+            "end_s": 0.077983,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.077995,
+            "end_s": 2.244973,
+            "done": 282552889.0,
+            "total": 282552889.0,
+            "events": 100
+          },
+          {
+            "phase": "verify",
+            "start_s": 2.244976,
+            "end_s": 2.244977,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 2.244987,
+            "end_s": 2.244987,
+            "done": 285018624.0,
+            "total": 285018624.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 2.276228,
+            "end_s": 2.398992,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 298435163,
+          "models": [
+            {
+              "bytes_on_disk": 298120551,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "b49d2c8c76c58e7befcfe5bd98e52ffaa8c2d42be8e53bdc572104a6ef0b2c8c",
+              "model": "functiongemma-270m-mobile-actions@v1",
+              "name": "functiongemma-270m-mobile-actions",
+              "requested": [
+                "functiongemma-270m-mobile-actions"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.003948,
+          "ensure_s": 2.399004,
+          "engine_load_ms": 122.0,
+          "bytes_fetched": 285018536.0,
+          "total_s": 2.402952,
+          "unload_s": 0.012787
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 731185152,
+          "rss_after_load_bytes": 731021312,
+          "rss_at_end_bytes": 731185152,
+          "phys_footprint_after_load_bytes": 429688008,
+          "phys_footprint_at_end_bytes": 429819080,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 731021312,
+            "anon": 428736512,
+            "file": 302284800,
+            "footprint": 429688008
+          },
+          "at_end": {
+            "resident": 731185152,
+            "anon": 428867584,
+            "file": 302317568,
+            "footprint": 429819080
+          },
+          "peak": {
+            "resident": 731168768,
+            "anon": 428851200,
+            "file": 302317568,
+            "footprint": 429802696
+          },
+          "kernel_peak": {
+            "resident": 731201536,
+            "anon": 428883968,
+            "file": 302317568,
+            "footprint": 429835464
+          },
+          "samples": 91
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 731201536,
+          "peak_footprint_bytes": 429835464
+        },
+        "wall_s": 2.528,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              9.25,
+              12.62,
+              12.91
+            ],
+            "others_pcpu": 150.2,
+            "top_others": [
+              "37.5 mds",
+              "19.2 ampdaemon",
+              "14.1 fseventsd",
+              "12.7 ampscansvc"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              8.75,
+              12.46,
+              12.86
+            ],
+            "others_pcpu": 190.5,
+            "top_others": [
+              "69.7 ampscansvc",
+              "29.0 ampdaemon",
+              "23.8 mds",
+              "10.5 hub"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "MA",
+      "backend": "cpu",
+      "kind": "tools",
+      "cases": "mobile_actions",
+      "answers": [
+        {
+          "id": "m01-flash-on",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.150556,
+          "decode_tokens": 10.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{}",
+                  "name": "turnOnFlashlight"
+                },
+                "id": "call_259b790000",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "m02-flash-off",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.16096,
+          "decode_tokens": 10.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{}",
+                  "name": "turnOffFlashlight"
+                },
+                "id": "call_259b790001",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "m03-contact",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.253212,
+          "decode_tokens": 45.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"email\":\"john.smith@example.com\",\"firstName\":\"John\",\"lastName\":\"Smith\",\"phoneNumber\":\"555-0100\"}",
+                  "name": "createContact"
+                },
+                "id": "call_259b790002",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "m04-email",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.205851,
+          "decode_tokens": 33.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"body\":\"see you at noon\",\"subject\":\"Lunch\",\"to\":\"anna@example.com\"}",
+                  "name": "sendEmail"
+                },
+                "id": "call_259b790003",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "m05-map",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.16593,
+          "decode_tokens": 18.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"location\":\"Eiffel Tower\"}",
+                  "name": "showLocationOnMap"
+                },
+                "id": "call_259b7a0004",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "m06-wifi",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.141342,
+          "decode_tokens": 9.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{}",
+                  "name": "openWifiSettings"
+                },
+                "id": "call_259b7a0005",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "m07-calendar",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.246421,
+          "decode_tokens": 45.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"datetime\":\"2026-12-18T09:00:00\",\"title\":\"Team sync tomorrow at 9am\"}",
+                  "name": "createCalendarEvent"
+                },
+                "id": "call_259b7a0006",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "m08-map-business",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.164667,
+          "decode_tokens": 17.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"location\":\"nearest pharmacy\"}",
+                  "name": "showLocationOnMap"
+                },
+                "id": "call_259b7a0007",
+                "type": "function"
+              }
+            ]
+          }
+        }
+      ],
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626744.847,
+        "label": "MA-cpu-tools",
+        "model": "functiongemma-270m-mobile-actions",
+        "source": "http://127.0.0.1:8787",
+        "backend": "cpu",
+        "mode": "tools",
+        "prompt_file": "",
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 12859703296,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "cpu (neon+i8mm, 6 threads)",
+          "engine": "native",
+          "load_ms": 124,
+          "manifest_id": "b49d2c8c76c58e7befcfe5bd98e52ffaa8c2d42be8e53bdc572104a6ef0b2c8c",
+          "model": "functiongemma-270m-mobile-actions@v1",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 1e-05,
+            "end_s": 0.078515,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.078526,
+            "end_s": 0.107316,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.107319,
+            "end_s": 0.107319,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.107338,
+            "end_s": 0.107338,
+            "done": 285018624.0,
+            "total": 285018624.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.110073,
+            "end_s": 0.235015,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 294561635,
+          "models": [
+            {
+              "bytes_on_disk": 298120551,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "b49d2c8c76c58e7befcfe5bd98e52ffaa8c2d42be8e53bdc572104a6ef0b2c8c",
+              "model": "functiongemma-270m-mobile-actions@v1",
+              "name": "functiongemma-270m-mobile-actions",
+              "requested": [
+                "functiongemma-270m-mobile-actions"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.001173,
+          "ensure_s": 0.235027,
+          "engine_load_ms": 124.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.2362,
+          "unload_s": 0.0122
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 728104960,
+          "rss_after_load_bytes": 656015360,
+          "rss_at_end_bytes": 728104960,
+          "phys_footprint_after_load_bytes": 354845848,
+          "phys_footprint_at_end_bytes": 426247368,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 656015360,
+            "anon": 353927168,
+            "file": 302088192,
+            "footprint": 354845848
+          },
+          "at_end": {
+            "resident": 728104960,
+            "anon": 425295872,
+            "file": 302809088,
+            "footprint": 426247368
+          },
+          "peak": {
+            "resident": 728104960,
+            "anon": 425295872,
+            "file": 302809088,
+            "footprint": 426247368
+          },
+          "kernel_peak": {
+            "resident": 728121344,
+            "anon": 425312256,
+            "file": 302809088,
+            "footprint": 426263752
+          },
+          "samples": 66
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 728121344,
+          "peak_footprint_bytes": 426263752
+        },
+        "wall_s": 1.817,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              8.75,
+              12.46,
+              12.86
+            ],
+            "others_pcpu": 179.5,
+            "top_others": [
+              "79.7 ampscansvc",
+              "29.5 mds",
+              "21.7 ampdaemon",
+              "6.4 hub"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              8.75,
+              12.46,
+              12.86
+            ],
+            "others_pcpu": 253.0,
+            "top_others": [
+              "65.3 mds",
+              "35.4 mds_stores",
+              "21.0 ampdaemon",
+              "9.8 mdworker_shared"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "MA",
+      "backend": "gpu",
+      "kind": "tools",
+      "cases": "mobile_actions",
+      "answers": [
+        {
+          "id": "m01-flash-on",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.060212,
+          "decode_tokens": 10.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{}",
+                  "name": "turnOnFlashlight"
+                },
+                "id": "call_259b7b0000",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "m02-flash-off",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.042853,
+          "decode_tokens": 10.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{}",
+                  "name": "turnOffFlashlight"
+                },
+                "id": "call_259b7b0001",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "m03-contact",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.133226,
+          "decode_tokens": 45.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"email\":\"john.smith@example.com\",\"firstName\":\"John\",\"lastName\":\"Smith\",\"phoneNumber\":\"555-0100\"}",
+                  "name": "createContact"
+                },
+                "id": "call_259b7b0002",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "m04-email",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.101861,
+          "decode_tokens": 33.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"body\":\"see you at noon\",\"subject\":\"Lunch\",\"to\":\"anna@example.com\"}",
+                  "name": "sendEmail"
+                },
+                "id": "call_259b7b0003",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "m05-map",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.062651,
+          "decode_tokens": 18.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"location\":\"Eiffel Tower\"}",
+                  "name": "showLocationOnMap"
+                },
+                "id": "call_259b7b0004",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "m06-wifi",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.038684,
+          "decode_tokens": 9.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{}",
+                  "name": "openWifiSettings"
+                },
+                "id": "call_259b7b0005",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "m07-calendar",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.133173,
+          "decode_tokens": 45.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"datetime\":\"2026-12-18T09:00:00\",\"title\":\"Team sync tomorrow at 9am\"}",
+                  "name": "createCalendarEvent"
+                },
+                "id": "call_259b7b0006",
+                "type": "function"
+              }
+            ]
+          }
+        },
+        {
+          "id": "m08-map-business",
+          "ok": true,
+          "ttft_s": null,
+          "total_s": 0.05982,
+          "decode_tokens": 17.0,
+          "finish_reason": "tool_calls",
+          "output": "",
+          "message": {
+            "content": "",
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "function": {
+                  "arguments": "{\"location\":\"nearest pharmacy\"}",
+                  "name": "showLocationOnMap"
+                },
+                "id": "call_259b7b0007",
+                "type": "function"
+              }
+            ]
+          }
+        }
+      ],
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797626746.897,
+        "label": "MA-gpu-tools",
+        "model": "functiongemma-270m-mobile-actions",
+        "source": "http://127.0.0.1:8787",
+        "backend": "gpu",
+        "mode": "tools",
+        "prompt_file": "",
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 12524142592,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 0,
+          "device": "gpu (Apple M5 Pro, Metal)",
+          "engine": "native",
+          "load_ms": 97,
+          "manifest_id": "b49d2c8c76c58e7befcfe5bd98e52ffaa8c2d42be8e53bdc572104a6ef0b2c8c",
+          "model": "functiongemma-270m-mobile-actions@v1",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 9e-06,
+            "end_s": 0.085805,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.085817,
+            "end_s": 0.096901,
+            "done": 0.0,
+            "total": 0.0,
+            "events": 3
+          },
+          {
+            "phase": "verify",
+            "start_s": 0.096904,
+            "end_s": 0.096905,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 0.096923,
+            "end_s": 0.096923,
+            "done": 285018624.0,
+            "total": 285018624.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 0.099652,
+            "end_s": 0.197411,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 294561635,
+          "models": [
+            {
+              "bytes_on_disk": 298120551,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "b49d2c8c76c58e7befcfe5bd98e52ffaa8c2d42be8e53bdc572104a6ef0b2c8c",
+              "model": "functiongemma-270m-mobile-actions@v1",
+              "name": "functiongemma-270m-mobile-actions",
+              "requested": [
+                "functiongemma-270m-mobile-actions"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.001459,
+          "ensure_s": 0.197465,
+          "engine_load_ms": 97.0,
+          "bytes_fetched": 0.0,
+          "total_s": 0.198924,
+          "unload_s": 0.010577
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 147685376,
+          "rss_after_load_bytes": 136790016,
+          "rss_at_end_bytes": 128548864,
+          "phys_footprint_after_load_bytes": 97780672,
+          "phys_footprint_at_end_bytes": 213320760,
+          "rss_at_start_bytes": 5849088
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 136790016,
+            "anon": 96944128,
+            "file": 39845888,
+            "footprint": 97780672
+          },
+          "at_end": {
+            "resident": 128548864,
+            "anon": 85229568,
+            "file": 43319296,
+            "footprint": 213320760
+          },
+          "peak": {
+            "resident": 143933440,
+            "anon": 101400576,
+            "file": 43319296,
+            "footprint": 214647864
+          },
+          "kernel_peak": {
+            "resident": 147685376,
+            "anon": 105070592,
+            "file": 43319296,
+            "footprint": 228934736
+          },
+          "samples": 33
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 147685376,
+          "peak_footprint_bytes": 228934736
+        },
+        "wall_s": 1.027,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              8.75,
+              12.46,
+              12.86
+            ],
+            "others_pcpu": 243.0,
+            "top_others": [
+              "49.3 mds",
+              "32.4 ampdaemon",
+              "21.8 mds_stores",
+              "9.8 mdworker_shared"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              8.37,
+              12.32,
+              12.8
+            ],
+            "others_pcpu": 143.8,
+            "top_others": [
+              "54.7 mds",
+              "24.0 ampdaemon",
+              "10.2 com.docker.backend services",
+              "9.4 mediaanalysisd"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "MA",
+      "backend": "-",
+      "kind": "data_dir",
+      "bytes": 294920192,
+      "note": "the model's data directory (CAVS DB objects and the engine's view) after the runs"
+    }
+  ],
+  "hwcap_shim": false,
+  "host_at_end": {
+    "model": "Mac17,8",
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      8.37,
+      12.32,
+      12.8
+    ],
+    "top_processes_pcpu": [
+      "46.4 mds",
+      "24.1 ampdaemon",
+      "15.0 com.apple.Virtualization.VirtualMachine",
+      "12.1 Google Chrome Helper (Aperitif Renderer)",
+      "6.6 com.docker.backend",
+      "5.7 mediaanalysisd",
+      "5.4 WindowServer",
+      "4.1 qemu-system-aarch64"
+    ]
+  },
+  "ended_at": "2026-12-18T14:45:48-06:00",
+  "load_note": "final run: declared quiet machine (no builds running)"
+}

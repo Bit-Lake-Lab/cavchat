@@ -1,0 +1,5318 @@
+{
+  "side": "google",
+  "platform": "android-emulator",
+  "started_at": "2026-12-18T13:48:27-06:00",
+  "runtime": {
+    "litert_lm": "v0.21.0 (C API 1.2.0), Google's prebuilt release binaries",
+    "library": "liblitert-lm.so android_arm64 from litert_lm_c_api-1.2.0.zip",
+    "harness": "benchmarks/google/harness/litert_bench.c"
+  },
+  "models": {
+    "E4B": {
+      "file": "gemma-4-E4B-it.litertlm",
+      "sha256": "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0",
+      "bytes": 3659530240
+    },
+    "E2B": {
+      "file": "gemma-4-E2B-it.litertlm",
+      "sha256": "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c",
+      "bytes": 2588147712
+    }
+  },
+  "method": {
+    "sampler": "greedy",
+    "max_tokens": 128,
+    "runs": 3,
+    "warmup_runs": 1,
+    "aggregate": "median",
+    "prompts": [
+      {
+        "file": "perf/p128.txt",
+        "tokens": 128,
+        "characters": 608,
+        "sha256": "97df735fab2cb078814643bd0c872cc3a63059c92218e697e0b9fbd7e244aab6"
+      },
+      {
+        "file": "perf/p512.txt",
+        "tokens": 512,
+        "characters": 2386,
+        "sha256": "88552e0d3aa5f2335be1bd45048b122c01eb0aa75341dcaf22b17226853ae15a"
+      },
+      {
+        "file": "perf/p1024.txt",
+        "tokens": 1024,
+        "characters": 4836,
+        "sha256": "07fbe52596ef9289668d8f40a75d731d0e07d1f30d6440825506472c10c4e8ec"
+      }
+    ],
+    "speculative_decoding": "default",
+    "threads": "library default",
+    "chat_template": "model's own (Conversation API), thinking off"
+  },
+  "host": {
+    "model": "Mac17,8",
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      7.43,
+      8.17,
+      8.12
+    ],
+    "top_processes_pcpu": [
+      "25.2 WindowServer",
+      "13.5 Python",
+      "11.2 ampdaemon",
+      "10.8 iTerm2",
+      "10.7 Code Helper",
+      "10.2 ampscansvc",
+      "8.2 Code Helper (Renderer)",
+      "7.0 qemu-system-aarch64"
+    ]
+  },
+  "entries": [
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "cold_load",
+      "page_cache": "dropped (echo 3 > drop_caches)",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 6.67393,
+        "ttft_s": 1.752179,
+        "prefill_tps": 85.526477,
+        "decode_tps": 28.326887,
+        "decode_tps_engine": 27.633175,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128
+        ],
+        "peak_rss_bytes": 3062181888,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 487837696,
+        "peak_file_bytes": 2574344192,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623324.47,
+        "label": "E4B-cpu-cold",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 1,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.000945,
+          "engine_create_s": 6.672986,
+          "total_s": 6.67393
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 1.752179,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 4.483373,
+            "total_s": 6.235804,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 28.326887,
+            "engine": {
+              "ttft_s": 1.638032,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 85.526477,
+              "decode_tps": 27.633175
+            },
+            "output": "## A Beacon of Hope: The Punta Gris Lighthouse Restoration Begins\n\nThe restoration of the historic Punta Gris lighthouse has officially commenced, marking the start of a dedicated volunteer effort over the course of this autumn. The crew arrived on a grey Monday, bringing with them two vans, a borrowed generator, and, perhaps most importantly, a surge of optimism. The lighthouse, a striking structure perched on a spur of dark basalt at the end of a gravel road, presents a unique challenge, requiring careful planning and diligent work from our dedicated volunteers.\n\nThe initial phase of the project focused on gaining access to the structure itself. The first and most immediate task"
+          }
+        ],
+        "median": {
+          "ttft_s": 1.752179,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 28.326887,
+          "engine_ttft_s": 1.638032,
+          "engine_prefill_tps": 85.526477,
+          "engine_decode_tps": 27.633175
+        },
+        "memory": {
+          "peak_rss_bytes": 3062181888,
+          "rss_after_load_bytes": 654544896,
+          "rss_at_end_bytes": 3062181888,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40722432
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 654544896,
+            "anon": 404500480,
+            "file": 250044416,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 3062181888,
+            "anon": 487837696,
+            "file": 2574344192,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 3062181888,
+            "anon": 487837696,
+            "file": 2574344192,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 3062181888,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 624
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 13.402,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              6.79,
+              8.0,
+              8.06
+            ],
+            "others_pcpu": 150.3,
+            "top_others": [
+              "33.8 WindowServer",
+              "23.6 (mlhostd)",
+              "10.8 Code Helper",
+              "9.9 Google Chrome"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              7.14,
+              8.01,
+              8.06
+            ],
+            "others_pcpu": 225.9,
+            "top_others": [
+              "66.1 Code Helper (Renderer)",
+              "34.3 Code Helper (Renderer)",
+              "33.9 WindowServer",
+              "15.0 Google Chrome Helper (Aperitif Renderer)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.30627,
+        "ttft_s": 1.429331,
+        "prefill_tps": 101.096447,
+        "decode_tps": 27.196743,
+        "decode_tps_engine": 26.920574,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 3064066048,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 487936000,
+        "peak_file_bytes": 2576130048,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623337.88,
+        "label": "E4B-cpu-p128",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 3.5e-05,
+          "engine_create_s": 0.306235,
+          "total_s": 0.30627
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 1.429331,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 4.327805,
+            "total_s": 5.757385,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 29.345133,
+            "engine": {
+              "ttft_s": 1.389524,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 101.096447,
+              "decode_tps": 29.084961
+            },
+            "output": "## A Beacon of Hope: The Punta Gris Lighthouse Restoration Begins\n\nThe restoration of the historic Punta Gris lighthouse has officially commenced, marking the start of a dedicated volunteer effort over the course of this autumn. The crew arrived on a grey Monday, bringing with them two vans, a borrowed generator, and, perhaps most importantly, a surge of optimism. The lighthouse, a striking structure perched on a spur of dark basalt at the end of a gravel road, presents a unique challenge, requiring careful planning and diligent work from our dedicated volunteers.\n\nThe initial phase of the project focused on gaining access to the structure itself. The first and most immediate task"
+          },
+          {
+            "ok": true,
+            "ttft_s": 1.328866,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 4.98394,
+            "total_s": 6.313033,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 25.481848,
+            "engine": {
+              "ttft_s": 1.301583,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 108.546462,
+              "decode_tps": 25.347913
+            },
+            "output": "## A Beacon of Hope: The Punta Gris Lighthouse Restoration Begins\n\nThe restoration of the historic Punta Gris lighthouse has officially commenced, marking the start of a dedicated volunteer effort over the course of this autumn. The crew arrived on a grey Monday, bringing with them two vans, a borrowed generator, and, perhaps most importantly, a surge of optimism. The lighthouse, a striking structure perched on a spur of dark basalt at the end of a gravel road, presents a unique challenge, requiring careful planning and diligent work from our dedicated volunteers.\n\nThe initial phase of the project focused on gaining access to the structure itself. The first and most immediate task"
+          },
+          {
+            "ok": true,
+            "ttft_s": 1.544589,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 4.669677,
+            "total_s": 6.214485,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 27.196743,
+            "engine": {
+              "ttft_s": 1.495692,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 93.929162,
+              "decode_tps": 26.920574
+            },
+            "output": "## A Beacon of Hope: The Punta Gris Lighthouse Restoration Begins\n\nThe restoration of the historic Punta Gris lighthouse has officially commenced, marking the start of a dedicated volunteer effort over the course of this autumn. The crew arrived on a grey Monday, bringing with them two vans, a borrowed generator, and, perhaps most importantly, a surge of optimism. The lighthouse, a striking structure perched on a spur of dark basalt at the end of a gravel road, presents a unique challenge, requiring careful planning and diligent work from our dedicated volunteers.\n\nThe initial phase of the project focused on gaining access to the structure itself. The first and most immediate task"
+          }
+        ],
+        "median": {
+          "ttft_s": 1.429331,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 27.196743,
+          "engine_ttft_s": 1.389524,
+          "engine_prefill_tps": 101.096447,
+          "engine_decode_tps": 26.920574
+        },
+        "memory": {
+          "peak_rss_bytes": 3064066048,
+          "rss_after_load_bytes": 652148736,
+          "rss_at_end_bytes": 3064066048,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40935424
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 652148736,
+            "anon": 405037056,
+            "file": 247111680,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 3064066048,
+            "anon": 487936000,
+            "file": 2576130048,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 3064066048,
+            "anon": 487936000,
+            "file": 2576130048,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 3064066048,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 1192
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 25.222,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              7.14,
+              8.01,
+              8.06
+            ],
+            "others_pcpu": 229.1,
+            "top_others": [
+              "54.1 Code Helper (Renderer)",
+              "32.7 WindowServer",
+              "22.4 Code Helper (Renderer)",
+              "18.9 Google Chrome Helper (Aperitif Renderer)"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              8.77,
+              8.32,
+              8.17
+            ],
+            "others_pcpu": 182.6,
+            "top_others": [
+              "46.9 WindowServer",
+              "37.7 Google Chrome Helper (Aperitif Renderer)",
+              "10.6 Google Chrome Helper (Aperitif Renderer)",
+              "10.4 Code Helper"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 512,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.24977,
+        "ttft_s": 3.124681,
+        "prefill_tps": 171.553476,
+        "decode_tps": 29.329637,
+        "decode_tps_engine": 29.038352,
+        "prefill_tokens": 521,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 3128279040,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 487927808,
+        "peak_file_bytes": 2640351232,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623363.237,
+        "label": "E4B-cpu-p512",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p512.txt",
+        "prompt_tokens_raw": 512,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 1.8e-05,
+          "engine_create_s": 0.249752,
+          "total_s": 0.24977
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 3.124681,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 4.321668,
+            "total_s": 7.446545,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 29.3868,
+            "engine": {
+              "ttft_s": 3.071391,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 171.553476,
+              "decode_tps": 29.038352
+            },
+            "output": "## A Beacon Reborn: Progress Report on the Punta Gris Lighthouse Restoration\n\nThe volunteer crew began their ambitious restoration project at the Punta Gris lighthouse on a grey Monday, arriving with a modest collection of tools and a great deal of optimism. The initial challenge was simply gaining entry to the historic structure. The lower door, swollen by years of exposure to the elements, was wedged tightly in its frame. It took the combined effort of three volunteers and a car jack to finally force it open. Once inside, the crew discovered a building steeped in maritime history, though currently in need of significant clearing. The spiral staircase, while structurally sound, was"
+          },
+          {
+            "ok": true,
+            "ttft_s": 3.069419,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 4.361463,
+            "total_s": 7.431093,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 29.118667,
+            "engine": {
+              "ttft_s": 3.039924,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 173.356928,
+              "decode_tps": 28.932244
+            },
+            "output": "## A Beacon Reborn: Progress Report on the Punta Gris Lighthouse Restoration\n\nThe volunteer crew began their ambitious restoration project at the Punta Gris lighthouse on a grey Monday, arriving with a modest collection of tools and a great deal of optimism. The initial challenge was simply gaining entry to the historic structure. The lower door, swollen by years of exposure to the elements, was wedged tightly in its frame. It took the combined effort of three volunteers and a car jack to finally force it open. Once inside, the crew discovered a building steeped in maritime history, though currently in need of significant clearing. The spiral staircase, while structurally sound, was"
+          },
+          {
+            "ok": true,
+            "ttft_s": 3.252982,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 4.330091,
+            "total_s": 7.583269,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 29.329637,
+            "engine": {
+              "ttft_s": 3.213689,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 163.872787,
+              "decode_tps": 29.075232
+            },
+            "output": "## A Beacon Reborn: Progress Report on the Punta Gris Lighthouse Restoration\n\nThe volunteer crew began their ambitious restoration project at the Punta Gris lighthouse on a grey Monday, arriving with a modest collection of tools and a great deal of optimism. The initial challenge was simply gaining entry to the historic structure. The lower door, swollen by years of exposure to the elements, was wedged tightly in its frame. It took the combined effort of three volunteers and a car jack to finally force it open. Once inside, the crew discovered a building steeped in maritime history, though currently in need of significant clearing. The spiral staircase, while structurally sound, was"
+          }
+        ],
+        "median": {
+          "ttft_s": 3.124681,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 29.329637,
+          "engine_ttft_s": 3.071391,
+          "engine_prefill_tps": 171.553476,
+          "engine_decode_tps": 29.038352
+        },
+        "memory": {
+          "peak_rss_bytes": 3128279040,
+          "rss_after_load_bytes": 652111872,
+          "rss_at_end_bytes": 3128279040,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 41062400
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 652111872,
+            "anon": 404742144,
+            "file": 247369728,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 3128279040,
+            "anon": 487927808,
+            "file": 2640351232,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 3128279040,
+            "anon": 487927808,
+            "file": 2640351232,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 3128279040,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 1483
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 31.127,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              8.77,
+              8.32,
+              8.17
+            ],
+            "others_pcpu": 160.3,
+            "top_others": [
+              "42.4 WindowServer",
+              "22.8 Google Chrome Helper (Aperitif Renderer)",
+              "10.5 Code Helper",
+              "10.1 Code Helper (Renderer)"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              9.6,
+              8.57,
+              8.27
+            ],
+            "others_pcpu": 144.1,
+            "top_others": [
+              "38.4 WindowServer",
+              "18.8 Google Chrome Helper (Aperitif Renderer)",
+              "12.0 Google Chrome",
+              "10.2 Code Helper"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 1024,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.252255,
+        "ttft_s": 6.125739,
+        "prefill_tps": 170.404922,
+        "decode_tps": 31.811863,
+        "decode_tps_engine": 31.576534,
+        "prefill_tokens": 1033,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 3719970816,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 1029607424,
+        "peak_file_bytes": 2690232320,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623394.548,
+        "label": "E4B-cpu-p1024",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p1024.txt",
+        "prompt_tokens_raw": 1024,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 2.2e-05,
+          "engine_create_s": 0.252232,
+          "total_s": 0.252255
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 5.888273,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 3.941757,
+            "total_s": 9.830383,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 32.219131,
+            "engine": {
+              "ttft_s": 5.855023,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 177.377424,
+              "decode_tps": 31.966432
+            },
+            "output": "## A Beacon Reborn: The Restoration of Punta Gris Lighthouse\n\nThe volunteer crew has successfully completed the initial phase of the restoration of the Punta Gris Lighthouse over the course of a dedicated autumn. The project began on a grey Monday with the challenging task of gaining entry to the tower. The lower door, swollen by years of rain, required the combined effort of three volunteers and a car jack to force open. Inside, the lighthouse presented a stark picture of neglect: the spiral staircase, though structurally sound, was slick with salt, and the lantern room was choked with debris, including feathers, broken glass, and the remains of a gull\u2019s"
+          },
+          {
+            "ok": true,
+            "ttft_s": 6.181952,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 4.07998,
+            "total_s": 10.262126,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 31.127604,
+            "engine": {
+              "ttft_s": 6.150702,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 168.836506,
+              "decode_tps": 30.905472
+            },
+            "output": "## A Beacon Reborn: The Restoration of Punta Gris Lighthouse\n\nThe volunteer crew has successfully completed the initial phase of the restoration of the Punta Gris Lighthouse over the course of a dedicated autumn. The project began on a grey Monday with the challenging task of gaining entry to the tower. The lower door, swollen by years of rain, required the combined effort of three volunteers and a car jack to force open. Inside, the lighthouse presented a stark picture of neglect: the spiral staircase, though structurally sound, was slick with salt, and the lantern room was choked with debris, including feathers, broken glass, and the remains of a gull\u2019s"
+          },
+          {
+            "ok": true,
+            "ttft_s": 6.125739,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 3.992221,
+            "total_s": 10.118211,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 31.811863,
+            "engine": {
+              "ttft_s": 6.093701,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 170.404922,
+              "decode_tps": 31.576534
+            },
+            "output": "## A Beacon Reborn: The Restoration of Punta Gris Lighthouse\n\nThe volunteer crew has successfully completed the initial phase of the restoration of the Punta Gris Lighthouse over the course of a dedicated autumn. The project began on a grey Monday with the challenging task of gaining entry to the tower. The lower door, swollen by years of rain, required the combined effort of three volunteers and a car jack to force open. Inside, the lighthouse presented a stark picture of neglect: the spiral staircase, though structurally sound, was slick with salt, and the lantern room was choked with debris, including feathers, broken glass, and the remains of a gull\u2019s"
+          }
+        ],
+        "median": {
+          "ttft_s": 6.125739,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 31.811863,
+          "engine_ttft_s": 6.093701,
+          "engine_prefill_tps": 170.404922,
+          "engine_decode_tps": 31.576534
+        },
+        "memory": {
+          "peak_rss_bytes": 3719970816,
+          "rss_after_load_bytes": 652124160,
+          "rss_at_end_bytes": 3719815168,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40742912
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 652124160,
+            "anon": 405073920,
+            "file": 247050240,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 3719815168,
+            "anon": 1029582848,
+            "file": 2690232320,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 3719839744,
+            "anon": 1029607424,
+            "file": 2690232320,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 3719970816,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 1969
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 41.223,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              9.6,
+              8.57,
+              8.27
+            ],
+            "others_pcpu": 144.8,
+            "top_others": [
+              "38.4 WindowServer",
+              "16.6 Google Chrome Helper (Aperitif Renderer)",
+              "12.0 Google Chrome",
+              "10.2 Code Helper"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              8.55,
+              8.43,
+              8.23
+            ],
+            "others_pcpu": 135.6,
+            "top_others": [
+              "32.2 Code Helper (Renderer)",
+              "29.7 WindowServer",
+              "13.5 Google Chrome Helper (Aperitif Renderer)",
+              "8.4 Google Chrome Helper (Aperitif)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "cache_dir",
+      "bytes": 2210353152,
+      "note": "LiteRT-LM cache directory (compiled/weight caches) after the runs"
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "quality",
+      "answers": [
+        {
+          "id": "q01-capital",
+          "ok": true,
+          "ttft_s": 0.746895,
+          "decode_tokens": 3,
+          "finish_reason": "stop",
+          "output": "Canberra"
+        },
+        {
+          "id": "q02-arithmetic",
+          "ok": true,
+          "ttft_s": 0.669171,
+          "decode_tokens": 5,
+          "finish_reason": "stop",
+          "output": "3.00"
+        },
+        {
+          "id": "q03-reasoning",
+          "ok": true,
+          "ttft_s": 0.66119,
+          "decode_tokens": 3,
+          "finish_reason": "stop",
+          "output": "Carla"
+        },
+        {
+          "id": "q04-units",
+          "ok": true,
+          "ttft_s": 0.669133,
+          "decode_tokens": 6,
+          "finish_reason": "stop",
+          "output": "10800"
+        },
+        {
+          "id": "q05-code",
+          "ok": true,
+          "ttft_s": 0.70154,
+          "decode_tokens": 28,
+          "finish_reason": "stop",
+          "output": "```python\ndef is_palindrome(s):\n    return s.lower() == s.lower()[::-1]\n```"
+        },
+        {
+          "id": "q06-spanish",
+          "ok": true,
+          "ttft_s": 0.702767,
+          "decode_tokens": 102,
+          "finish_reason": "stop",
+          "output": "Here are a few ways to translate \"La biblioteca abre a las nueve de la ma\u00f1ana\" into English, depending on the nuance you want:\n\n**Most common and natural:**\n\n* **The library opens at nine in the morning.**\n\n**Slightly more formal:**\n\n* **The library opens at nine o'clock in the morning.**\n\n**If you want to emphasize the start time:**\n\n* **The library opens at nine AM.** (Using the abbreviation is very common in English)"
+        },
+        {
+          "id": "q07-json",
+          "ok": true,
+          "ttft_s": 0.692818,
+          "decode_tokens": 25,
+          "finish_reason": "stop",
+          "output": "```json\n{\n  \"city\": \"Lyon\",\n  \"country\": \"France\"\n}\n```"
+        },
+        {
+          "id": "q08-summary",
+          "ok": true,
+          "ttft_s": 0.717709,
+          "decode_tokens": 25,
+          "finish_reason": "stop",
+          "output": "Volunteers used lime mortar to repair the lighthouse wall instead of cement to prevent the harder cement from cracking the old stone."
+        },
+        {
+          "id": "q09-list",
+          "ok": true,
+          "ttft_s": 0.708681,
+          "decode_tokens": 15,
+          "finish_reason": "stop",
+          "output": "2, 3, 5, 7, 11"
+        },
+        {
+          "id": "q10-science",
+          "ok": true,
+          "ttft_s": 0.675943,
+          "decode_tokens": 38,
+          "finish_reason": "stop",
+          "output": "Ice floats on water because it is less dense than liquid water. This is due to the unique crystalline structure of ice, which forms a less compact lattice than the molecules in liquid water."
+        },
+        {
+          "id": "q11-date",
+          "ok": true,
+          "ttft_s": 0.698329,
+          "decode_tokens": 2,
+          "finish_reason": "stop",
+          "output": "Thursday"
+        },
+        {
+          "id": "q12-instruction",
+          "ok": true,
+          "ttft_s": 0.663834,
+          "decode_tokens": 8,
+          "finish_reason": "stop",
+          "output": "Vast, blue, restless."
+        }
+      ],
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623435.936,
+        "label": "E4B-cpu-quality",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "quality",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 1.4e-05,
+          "engine_create_s": 0.24205,
+          "total_s": 0.242064
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 3105800192,
+          "rss_after_load_bytes": 652181504,
+          "rss_at_end_bytes": 3105800192,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40755200
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 652181504,
+            "anon": 404987904,
+            "file": 247193600,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 3105800192,
+            "anon": 487907328,
+            "file": 2617892864,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 3105800192,
+            "anon": 487960576,
+            "file": 2617892864,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 3105800192,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 793
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 16.679,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              8.55,
+              8.43,
+              8.23
+            ],
+            "others_pcpu": 114.4,
+            "top_others": [
+              "28.3 WindowServer",
+              "19.4 Code Helper (Renderer)",
+              "8.4 Google Chrome Helper (Aperitif Renderer)",
+              "8.2 Code Helper"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              7.98,
+              8.31,
+              8.19
+            ],
+            "others_pcpu": 128.2,
+            "top_others": [
+              "28.5 WindowServer",
+              "18.8 Google Chrome Helper (Aperitif Renderer)",
+              "17.4 Code Helper (Renderer)",
+              "9.6 ampdaemon"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "tools",
+      "cases": "gemma4",
+      "answers": [
+        {
+          "id": "t01-weather",
+          "ok": true,
+          "ttft_s": null,
+          "decode_tokens": 23,
+          "finish_reason": "stop",
+          "output": "",
+          "response": {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Lisbon",
+                    "unit": "celsius"
+                  }
+                }
+              }
+            ],
+            "finish_reason": "stop",
+            "executor_stats": {
+              "module_name": "LLM",
+              "metrics": {
+                "plain_steps": 23
+              },
+              "latencies_us": {
+                "plain_step_time": 773694
+              },
+              "substats": []
+            }
+          }
+        },
+        {
+          "id": "t02-alarm",
+          "ok": true,
+          "ttft_s": null,
+          "decode_tokens": 25,
+          "finish_reason": "stop",
+          "output": "",
+          "response": {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "set_alarm",
+                  "arguments": {
+                    "label": "gym",
+                    "time": "06:45"
+                  }
+                }
+              }
+            ],
+            "finish_reason": "stop",
+            "executor_stats": {
+              "module_name": "LLM",
+              "metrics": {
+                "plain_steps": 25
+              },
+              "latencies_us": {
+                "plain_step_time": 778890
+              },
+              "substats": []
+            }
+          }
+        },
+        {
+          "id": "t03-currency",
+          "ok": true,
+          "ttft_s": null,
+          "decode_tokens": 31,
+          "finish_reason": "stop",
+          "output": "",
+          "response": {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "convert_currency",
+                  "arguments": {
+                    "amount": 250,
+                    "from_currency": "USD",
+                    "to_currency": "EUR"
+                  }
+                }
+              }
+            ],
+            "finish_reason": "stop",
+            "executor_stats": {
+              "module_name": "LLM",
+              "metrics": {
+                "plain_steps": 31
+              },
+              "latencies_us": {
+                "plain_step_time": 975384
+              },
+              "substats": []
+            }
+          }
+        },
+        {
+          "id": "t04-pick-one",
+          "ok": true,
+          "ttft_s": null,
+          "decode_tokens": 28,
+          "finish_reason": "stop",
+          "output": "I'll be ten minutes late.",
+          "response": {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "send_message",
+                  "arguments": {
+                    "recipient": "Maria",
+                    "text": "I'll be ten minutes late."
+                  }
+                }
+              }
+            ],
+            "finish_reason": "stop",
+            "executor_stats": {
+              "module_name": "LLM",
+              "metrics": {
+                "plain_steps": 28
+              },
+              "latencies_us": {
+                "plain_step_time": 892104
+              },
+              "substats": []
+            }
+          }
+        },
+        {
+          "id": "t05-no-tool",
+          "ok": true,
+          "ttft_s": null,
+          "decode_tokens": 4,
+          "finish_reason": "stop",
+          "output": "144",
+          "response": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "144"
+              }
+            ],
+            "finish_reason": "stop",
+            "executor_stats": {
+              "module_name": "LLM",
+              "metrics": {
+                "plain_steps": 4
+              },
+              "latencies_us": {
+                "plain_step_time": 122717
+              },
+              "substats": []
+            }
+          }
+        },
+        {
+          "id": "t06-date",
+          "ok": true,
+          "ttft_s": null,
+          "decode_tokens": 9,
+          "finish_reason": "stop",
+          "output": "What is the date of next Tuesday?",
+          "response": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "What is the date of next Tuesday?"
+              }
+            ],
+            "finish_reason": "stop",
+            "executor_stats": {
+              "module_name": "LLM",
+              "metrics": {
+                "plain_steps": 9
+              },
+              "latencies_us": {
+                "plain_step_time": 290272
+              },
+              "substats": []
+            }
+          }
+        }
+      ],
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623452.782,
+        "label": "E4B-cpu-tools",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "tools",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 1.2e-05,
+          "engine_create_s": 0.244824,
+          "total_s": 0.244836
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 3078643712,
+          "rss_after_load_bytes": 652222464,
+          "rss_at_end_bytes": 3078643712,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40960000
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 652222464,
+            "anon": 404824064,
+            "file": 247398400,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 3078643712,
+            "anon": 488071168,
+            "file": 2590572544,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 3078643712,
+            "anon": 488071168,
+            "file": 2590572544,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 3078643712,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 563
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 11.844,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              7.98,
+              8.31,
+              8.19
+            ],
+            "others_pcpu": 130.2,
+            "top_others": [
+              "28.5 WindowServer",
+              "18.8 Google Chrome Helper (Aperitif Renderer)",
+              "16.0 Code Helper (Renderer)",
+              "9.6 ampdaemon"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              7.54,
+              8.2,
+              8.15
+            ],
+            "others_pcpu": 289.1,
+            "top_others": [
+              "62.3 Google Chrome Helper (Aperitif Renderer)",
+              "53.5 Google Chrome Helper (Aperitif Renderer)",
+              "34.0 Code Helper (Renderer)",
+              "32.4 WindowServer"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "media",
+      "answers": [
+        {
+          "id": "first:i01-shape",
+          "ok": true,
+          "ttft_s": 4.511534,
+          "decode_tokens": 5,
+          "finish_reason": "stop",
+          "output": "A red circle.",
+          "prefill_tokens": 287,
+          "prefill_tps": 138.542931,
+          "decode_tps": 21.016719,
+          "total_s": 4.625154
+        },
+        {
+          "id": "first:a01-transcribe",
+          "ok": true,
+          "ttft_s": 0.875924,
+          "decode_tokens": 15,
+          "finish_reason": "stop",
+          "output": "The meeting has been moved to Thursday at 3:00.",
+          "prefill_tokens": 87,
+          "prefill_tps": 132.990412,
+          "decode_tps": 26.473494,
+          "total_s": 1.370438
+        },
+        {
+          "id": "i01-shape",
+          "ok": true,
+          "ttft_s": 4.534299,
+          "decode_tokens": 5,
+          "finish_reason": "stop",
+          "output": "A red circle.",
+          "prefill_tokens": 287,
+          "prefill_tps": 128.512984,
+          "decode_tps": 19.789943,
+          "total_s": 4.666825
+        },
+        {
+          "id": "i02-count",
+          "ok": true,
+          "ttft_s": 4.31454,
+          "decode_tokens": 2,
+          "finish_reason": "stop",
+          "output": "3",
+          "prefill_tokens": 282,
+          "prefill_tps": 131.887595,
+          "decode_tps": 22.659862,
+          "total_s": 4.314722
+        },
+        {
+          "id": "i03-stripes",
+          "ok": true,
+          "ttft_s": 4.108946,
+          "decode_tokens": 34,
+          "finish_reason": "stop",
+          "output": "The colors of the three horizontal stripes, from top to bottom, are:\n\n1. **Green**\n2. **White**\n3. **Red**",
+          "prefill_tokens": 285,
+          "prefill_tps": 142.634088,
+          "decode_tps": 26.033967,
+          "total_s": 5.341884
+        },
+        {
+          "id": "a01-transcribe",
+          "ok": true,
+          "ttft_s": 0.908302,
+          "decode_tokens": 15,
+          "finish_reason": "stop",
+          "output": "The meeting has been moved to Thursday at 3:00.",
+          "prefill_tokens": 87,
+          "prefill_tps": 124.445337,
+          "decode_tps": 25.721732,
+          "total_s": 1.414617
+        },
+        {
+          "id": "a02-items",
+          "ok": true,
+          "ttft_s": 0.857482,
+          "decode_tokens": 6,
+          "finish_reason": "stop",
+          "output": "milk, eggs, bread",
+          "prefill_tokens": 94,
+          "prefill_tps": 142.064972,
+          "decode_tps": 24.608326,
+          "total_s": 1.025286
+        }
+      ],
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623464.78,
+        "label": "E4B-cpu-media",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "media",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 1.9e-05,
+          "engine_create_s": 0.332463,
+          "total_s": 0.332482
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 4182851584,
+          "rss_after_load_bytes": 675954688,
+          "rss_at_end_bytes": 4182200320,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 41046016
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 675954688,
+            "anon": 413396992,
+            "file": 262557696,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 4182200320,
+            "anon": 1290862592,
+            "file": 2891337728,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 4182851584,
+            "anon": 1300905984,
+            "file": 2891337728,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 4182851584,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 1145
+        },
+        "vision_backend": "cpu",
+        "audio_backend": "cpu",
+        "status": "ok",
+        "error": "",
+        "wall_s": 24.439,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              7.54,
+              8.2,
+              8.15
+            ],
+            "others_pcpu": 255.4,
+            "top_others": [
+              "38.7 Google Chrome Helper (Aperitif Renderer)",
+              "33.3 Google Chrome Helper (Aperitif Renderer)",
+              "32.4 WindowServer",
+              "27.7 Code Helper (Renderer)"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              11.07,
+              8.91,
+              8.4
+            ],
+            "others_pcpu": 498.5,
+            "top_others": [
+              "56.2 Code Helper (Renderer)",
+              "54.5 ampscansvc",
+              "41.6 WindowServer",
+              "35.7 mds_stores"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "synthetic",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.306565,
+        "ttft_s": 0.723871,
+        "prefill_tps": 186.978539,
+        "decode_tps": 25.445223,
+        "decode_tps_engine": 25.445223,
+        "prefill_tokens": 128,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 2950729728,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 487780352,
+        "peak_file_bytes": 2462949376,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623489.362,
+        "label": "E4B-cpu-s128",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "synthetic",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 128,
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "session (benchmark mode)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 2.5e-05,
+          "engine_create_s": 0.306539,
+          "total_s": 0.306565
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 0.696844,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 5.822708,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 183.685257,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 0.7366,
+              "prefill_tokens": 128,
+              "decode_tokens": 128,
+              "prefill_tps": 183.761127,
+              "decode_tps": 24.972543
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 0.683527,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 5.257429,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 187.263908,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 0.718988,
+              "prefill_tokens": 128,
+              "decode_tokens": 128,
+              "prefill_tps": 187.338194,
+              "decode_tps": 27.986261
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 0.684835,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 5.715588,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 186.906255,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 0.723871,
+              "prefill_tokens": 128,
+              "decode_tokens": 128,
+              "prefill_tps": 186.978539,
+              "decode_tps": 25.445223
+            },
+            "output": ""
+          }
+        ],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": 186.906255,
+          "decode_tps_wall": null,
+          "engine_ttft_s": 0.723871,
+          "engine_prefill_tps": 186.978539,
+          "engine_decode_tps": 25.445223
+        },
+        "memory": {
+          "peak_rss_bytes": 2950729728,
+          "rss_after_load_bytes": 651874304,
+          "rss_at_end_bytes": 2950729728,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40738816
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 651874304,
+            "anon": 404828160,
+            "file": 247046144,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 2950729728,
+            "anon": 487780352,
+            "file": 2462949376,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 2950729728,
+            "anon": 487780352,
+            "file": 2462949376,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 2950729728,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 1111
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 23.606,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              11.07,
+              8.91,
+              8.4
+            ],
+            "others_pcpu": 464.1,
+            "top_others": [
+              "54.0 ampscansvc",
+              "40.0 WindowServer",
+              "37.1 Code Helper (Renderer)",
+              "31.4 ampdaemon"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              12.56,
+              9.46,
+              8.62
+            ],
+            "others_pcpu": 822.0,
+            "top_others": [
+              "87.5 mds_stores",
+              "64.9 Google Chrome Helper (Aperitif Renderer)",
+              "60.8 Google Chrome Helper (Aperitif Renderer)",
+              "47.2 WindowServer"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "synthetic",
+      "prompt_tokens": 512,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.359881,
+        "ttft_s": 2.663783,
+        "prefill_tps": 194.711084,
+        "decode_tps": 28.022523,
+        "decode_tps_engine": 28.022523,
+        "prefill_tokens": 512,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 2951233536,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 487485440,
+        "peak_file_bytes": 2463748096,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623513.162,
+        "label": "E4B-cpu-s512",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "synthetic",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 512,
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "session (benchmark mode)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 4.6e-05,
+          "engine_create_s": 0.359835,
+          "total_s": 0.359881
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 2.868014,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 7.730849,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 178.520731,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 2.905659,
+              "prefill_tokens": 512,
+              "decode_tokens": 128,
+              "prefill_tps": 178.542167,
+              "decode_tps": 26.323686
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 2.609749,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 7.177757,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 196.187449,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 2.645196,
+              "prefill_tokens": 512,
+              "decode_tokens": 128,
+              "prefill_tps": 196.205377,
+              "decode_tps": 28.022523
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 2.629853,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 7.013586,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 194.687697,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 2.663783,
+              "prefill_tokens": 512,
+              "decode_tokens": 128,
+              "prefill_tps": 194.711084,
+              "decode_tps": 29.200408
+            },
+            "output": ""
+          }
+        ],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": 194.687697,
+          "decode_tps_wall": null,
+          "engine_ttft_s": 2.663783,
+          "engine_prefill_tps": 194.711084,
+          "engine_decode_tps": 28.022523
+        },
+        "memory": {
+          "peak_rss_bytes": 2951233536,
+          "rss_after_load_bytes": 652816384,
+          "rss_at_end_bytes": 2951233536,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 41406464
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 652816384,
+            "anon": 404840448,
+            "file": 247975936,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 2951233536,
+            "anon": 487485440,
+            "file": 2463748096,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 2951233536,
+            "anon": 487485440,
+            "file": 2463748096,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 2951233536,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 1436
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 30.685,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              12.56,
+              9.46,
+              8.62
+            ],
+            "others_pcpu": 848.0,
+            "top_others": [
+              "87.5 mds_stores",
+              "61.7 Google Chrome Helper (Aperitif Renderer)",
+              "47.2 WindowServer",
+              "43.6 Google Chrome Helper (Aperitif Renderer)"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              16.48,
+              10.66,
+              9.08
+            ],
+            "others_pcpu": 537.3,
+            "top_others": [
+              "160.1 mds_stores",
+              "81.7 ampscansvc",
+              "41.7 idf_tools.py install",
+              "30.3 mds"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "synthetic",
+      "prompt_tokens": 1024,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.273254,
+        "ttft_s": 5.949621,
+        "prefill_tps": 173.243302,
+        "decode_tps": 25.434904,
+        "decode_tps_engine": 25.434904,
+        "prefill_tokens": 1024,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 3440431104,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 977010688,
+        "peak_file_bytes": 2463420416,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623544.04,
+        "label": "E4B-cpu-s1024",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "synthetic",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 1024,
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "session (benchmark mode)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 2e-05,
+          "engine_create_s": 0.273234,
+          "total_s": 0.273254
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 5.911123,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 10.885241,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 173.232743,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 5.949621,
+              "prefill_tokens": 1024,
+              "decode_tokens": 128,
+              "prefill_tps": 173.243302,
+              "decode_tps": 25.734607
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 5.933061,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 10.965711,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 172.592185,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 5.972049,
+              "prefill_tokens": 1024,
+              "decode_tokens": 128,
+              "prefill_tps": 172.601731,
+              "decode_tps": 25.434904
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 5.69153,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 10.97468,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 179.916482,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 5.732498,
+              "prefill_tokens": 1024,
+              "decode_tokens": 128,
+              "prefill_tps": 179.926108,
+              "decode_tps": 24.229158
+            },
+            "output": ""
+          }
+        ],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": 173.232743,
+          "decode_tps_wall": null,
+          "engine_ttft_s": 5.949621,
+          "engine_prefill_tps": 173.243302,
+          "engine_decode_tps": 25.434904
+        },
+        "memory": {
+          "peak_rss_bytes": 3440431104,
+          "rss_after_load_bytes": 652390400,
+          "rss_at_end_bytes": 3440431104,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 41209856
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 652390400,
+            "anon": 405004288,
+            "file": 247386112,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 3440431104,
+            "anon": 977010688,
+            "file": 2463420416,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 3440431104,
+            "anon": 977010688,
+            "file": 2463420416,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 3440431104,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 2104
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 44.246,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              16.48,
+              10.66,
+              9.08
+            ],
+            "others_pcpu": 489.9,
+            "top_others": [
+              "133.6 mds_stores",
+              "91.2 ampscansvc",
+              "56.6 idf_tools.py install",
+              "30.6 WindowServer"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              15.68,
+              11.29,
+              9.39
+            ],
+            "others_pcpu": 467.6,
+            "top_others": [
+              "134.9 ampscansvc",
+              "44.4 ampdaemon",
+              "35.1 WindowServer",
+              "30.4 mds"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "cold_load",
+      "page_cache": "dropped (echo 3 > drop_caches)",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "error",
+        "load_s": 0.00403,
+        "ttft_s": null,
+        "prefill_tps": null,
+        "decode_tps": null,
+        "decode_tps_engine": null,
+        "prefill_tokens": null,
+        "decode_tokens": [],
+        "peak_rss_bytes": 387182592,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 259047424,
+        "peak_file_bytes": 122634240,
+        "error": "engine_create: UNKNOWN UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]\n\u2514 ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor.cc:3116]\n\u2514 ERROR: [./third_party/odml/litert/litert/cc/litert_compiled_model"
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623589.178,
+        "label": "E4B-gpu-cold",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p128.txt",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 1,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.00403,
+          "engine_create_s": 0.0,
+          "total_s": 0.00403
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 387182592,
+          "rss_after_load_bytes": -1,
+          "rss_at_end_bytes": 129822720,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40562688
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": -1,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 129822720,
+            "anon": 85200896,
+            "file": 44621824,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 381681664,
+            "anon": 259047424,
+            "file": 122634240,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 387182592,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 30
+        },
+        "status": "error",
+        "error": "engine_create: UNKNOWN UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]\n\u2514 ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor.cc:3116]\n\u2514 ERROR: [./third_party/odml/litert/litert/cc/litert_compiled_model.h:2090]\n\u2514 Failed to modify graph with delegate",
+        "process": {
+          "exit_code": 1,
+          "stderr_tail": [
+            "W0000 00:00:1797623589.184325   27887 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)",
+            "W0000 00:00:1797623589.403684   27885 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto",
+            "E0000 00:00:1797623589.646179   27885 delegate_opengl.cc:215] Failed to create litert::ml_drift::DelegateKernelLiteRt: UNIMPLEMENTED: CreateSharedMemoryManager is not implemented.",
+            "=== Source Location Trace: === ",
+            "third_party/odml/litert/ml_drift/delegate/gpu_backend_opengl.cc:171",
+            "third_party/odml/litert/ml_drift/delegate/delegate_kernel.cc:516",
+            "third_party/odml/litert/ml_drift/delegate/delegate_kernel.cc:423",
+            "third_party/odml/litert/ml_drift/delegate/delegate_kernel_litert.cc:145",
+            "ERROR: Failed to initialize kernel.",
+            "ERROR: Restored original execution plan after delegate application failure.",
+            "ERROR: [litert_compiled_model.cc:82] Failed to create compiled model: Failed to modify graph with delegate",
+            "litert_bench: engine_create: UNKNOWN UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]",
+            "\u2514 ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor.cc:3116]",
+            "\u2514 ERROR: [./third_party/odml/litert/litert/cc/litert_compiled_model.h:2090]",
+            "\u2514 Failed to modify graph with delegate"
+          ]
+        },
+        "wall_s": 0.939,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              15.68,
+              11.29,
+              9.39
+            ],
+            "others_pcpu": 424.9,
+            "top_others": [
+              "104.6 ampscansvc",
+              "76.9 syspolicyd",
+              "32.7 Google Chrome Helper (Aperitif Renderer)",
+              "29.5 WindowServer"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              16.42,
+              11.52,
+              9.48
+            ],
+            "others_pcpu": 495.4,
+            "top_others": [
+              "86.2 ampscansvc",
+              "82.4 syspolicyd",
+              "73.2 mds_stores",
+              "41.5 Code Helper (Renderer)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "cold_load",
+      "page_cache": "dropped (echo 3 > drop_caches)",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 2.557129,
+        "ttft_s": 0.91089,
+        "prefill_tps": 163.796312,
+        "decode_tps": 39.890604,
+        "decode_tps_engine": 39.310991,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128
+        ],
+        "peak_rss_bytes": 1461805056,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 342859776,
+        "peak_file_bytes": 1118945280,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623591.402,
+        "label": "E2B-cpu-cold",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 1,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.000228,
+          "engine_create_s": 2.556902,
+          "total_s": 2.557129
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.91089,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 3.183707,
+            "total_s": 4.094865,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 39.890604,
+            "engine": {
+              "ttft_s": 0.861843,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 163.796312,
+              "decode_tps": 39.310991
+            },
+            "output": "## Punta Gris Lighthouse Restoration: Week One Update\n\n**A New Dawn for the Punta Gris Light**\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew has made a promising start to this important undertaking. The initial arrival on a grey Monday was marked by a sense of shared purpose and considerable optimism, as the crew arrived with two vans, a borrowed generator, and a spirit far stronger than the tools they brought. The lighthouse itself stands prominently on a spur of dark basalt, situated at the end of a gravel road, awaiting its revitalization.\n\nOur first priority this week was gaining access to the structure. The initial"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.91089,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 39.890604,
+          "engine_ttft_s": 0.861843,
+          "engine_prefill_tps": 163.796312,
+          "engine_decode_tps": 39.310991
+        },
+        "memory": {
+          "peak_rss_bytes": 1461805056,
+          "rss_after_load_bytes": 469331968,
+          "rss_at_end_bytes": 1461805056,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40873984
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 469331968,
+            "anon": 265138176,
+            "file": 204193792,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 1461805056,
+            "anon": 342859776,
+            "file": 1118945280,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 1461805056,
+            "anon": 342859776,
+            "file": 1118945280,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 1461805056,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 321
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 7.7,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              16.42,
+              11.52,
+              9.48
+            ],
+            "others_pcpu": 417.3,
+            "top_others": [
+              "93.6 ampscansvc",
+              "81.7 syspolicyd",
+              "28.4 WindowServer",
+              "16.7 Code Helper (Renderer)"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              16.07,
+              11.53,
+              9.5
+            ],
+            "others_pcpu": 404.2,
+            "top_others": [
+              "97.4 mds_stores",
+              "33.0 mds",
+              "30.5 WindowServer",
+              "20.1 mdworker_shared"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.207003,
+        "ttft_s": 0.494444,
+        "prefill_tps": 305.477524,
+        "decode_tps": 50.058448,
+        "decode_tps_engine": 49.60433,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 1469800448,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 342732800,
+        "peak_file_bytes": 1127067648,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623598.81,
+        "label": "E2B-cpu-p128",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 2.3e-05,
+          "engine_create_s": 0.20698,
+          "total_s": 0.207003
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.496835,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 2.537034,
+            "total_s": 3.034057,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 50.058448,
+            "engine": {
+              "ttft_s": 0.472691,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 302.741273,
+              "decode_tps": 49.60433
+            },
+            "output": "## Punta Gris Lighthouse Restoration: Week One Update\n\n**A New Dawn for the Punta Gris Light**\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew has made a promising start to this important undertaking. The initial arrival on a grey Monday was marked by a sense of shared purpose and considerable optimism, as the crew arrived with two vans, a borrowed generator, and a spirit far stronger than the tools they brought. The lighthouse itself stands prominently on a spur of dark basalt, situated at the end of a gravel road, awaiting its revitalization.\n\nOur first priority this week was gaining access to the structure. The initial"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.494444,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 2.547578,
+            "total_s": 3.042278,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 49.85128,
+            "engine": {
+              "ttft_s": 0.468733,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 305.477524,
+              "decode_tps": 49.372137
+            },
+            "output": "## Punta Gris Lighthouse Restoration: Week One Update\n\n**A New Dawn for the Punta Gris Light**\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew has made a promising start to this important undertaking. The initial arrival on a grey Monday was marked by a sense of shared purpose and considerable optimism, as the crew arrived with two vans, a borrowed generator, and a spirit far stronger than the tools they brought. The lighthouse itself stands prominently on a spur of dark basalt, situated at the end of a gravel road, awaiting its revitalization.\n\nOur first priority this week was gaining access to the structure. The initial"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.488597,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 2.514522,
+            "total_s": 3.003294,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 50.506618,
+            "engine": {
+              "ttft_s": 0.464547,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 308.164793,
+              "decode_tps": 50.04983
+            },
+            "output": "## Punta Gris Lighthouse Restoration: Week One Update\n\n**A New Dawn for the Punta Gris Light**\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew has made a promising start to this important undertaking. The initial arrival on a grey Monday was marked by a sense of shared purpose and considerable optimism, as the crew arrived with two vans, a borrowed generator, and a spirit far stronger than the tools they brought. The lighthouse itself stands prominently on a spur of dark basalt, situated at the end of a gravel road, awaiting its revitalization.\n\nOur first priority this week was gaining access to the structure. The initial"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.494444,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 50.058448,
+          "engine_ttft_s": 0.468733,
+          "engine_prefill_tps": 305.477524,
+          "engine_decode_tps": 49.60433
+        },
+        "memory": {
+          "peak_rss_bytes": 1469800448,
+          "rss_after_load_bytes": 475332608,
+          "rss_at_end_bytes": 1469800448,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40873984
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 475332608,
+            "anon": 265113600,
+            "file": 210219008,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 1469800448,
+            "anon": 342732800,
+            "file": 1127067648,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 1469800448,
+            "anon": 342732800,
+            "file": 1127067648,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 1469800448,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 597
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 12.583,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              16.07,
+              11.53,
+              9.5
+            ],
+            "others_pcpu": 395.6,
+            "top_others": [
+              "97.4 mds_stores",
+              "33.0 mds",
+              "30.5 WindowServer",
+              "19.9 mdworker_shared"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              14.14,
+              11.32,
+              9.46
+            ],
+            "others_pcpu": 142.9,
+            "top_others": [
+              "30.4 WindowServer",
+              "11.7 Code Helper (Renderer)",
+              "11.3 dasd",
+              "9.6 AppleCentauriAlpha com.apple.driver.AppleCentauriAlpha 0x100001649 com.apple.driver.AppleCentauriAlpha"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 512,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.161456,
+        "ttft_s": 1.228639,
+        "prefill_tps": 439.063752,
+        "decode_tps": 47.665308,
+        "decode_tps_engine": 47.305505,
+        "prefill_tokens": 521,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 1557487616,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 342831104,
+        "peak_file_bytes": 1214656512,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623611.557,
+        "label": "E2B-cpu-p512",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p512.txt",
+        "prompt_tokens_raw": 512,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 2.4e-05,
+          "engine_create_s": 0.161432,
+          "total_s": 0.161456
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 1.227504,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 2.664412,
+            "total_s": 3.892096,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 47.665308,
+            "engine": {
+              "ttft_s": 1.205807,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 439.785816,
+              "decode_tps": 47.305505
+            },
+            "output": "## A Beacon of Hope: Restoration Efforts at Punta Gris Lighthouse\n\nThe volunteer crew has been diligently working on the restoration of the Punta Gris lighthouse over the past autumn, a challenging but rewarding endeavor. The project began on a grey Monday with a determined spirit, as the crew arrived with limited tools but abundant optimism. The initial hurdle was gaining access to the structure itself. The lower door had become swollen in its frame due to years of rain, requiring the effort of three people and a car jack to open it without causing further damage to the wood. Once inside, the crew faced the accumulated debris of neglect, including feathers, broken glass, and"
+          },
+          {
+            "ok": true,
+            "ttft_s": 1.228639,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 2.472858,
+            "total_s": 3.701676,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 51.357579,
+            "engine": {
+              "ttft_s": 1.206252,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 439.063752,
+              "decode_tps": 50.927312
+            },
+            "output": "## A Beacon of Hope: Restoration Efforts at Punta Gris Lighthouse\n\nThe volunteer crew has been diligently working on the restoration of the Punta Gris lighthouse over the past autumn, a challenging but rewarding endeavor. The project began on a grey Monday with a determined spirit, as the crew arrived with limited tools but abundant optimism. The initial hurdle was gaining access to the structure itself. The lower door had become swollen in its frame due to years of rain, requiring the effort of three people and a car jack to open it without causing further damage to the wood. Once inside, the crew faced the accumulated debris of neglect, including feathers, broken glass, and"
+          },
+          {
+            "ok": true,
+            "ttft_s": 1.327175,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 3.183278,
+            "total_s": 4.510675,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 39.895979,
+            "engine": {
+              "ttft_s": 1.302013,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 408.063909,
+              "decode_tps": 39.600598
+            },
+            "output": "## A Beacon of Hope: Restoration Efforts at Punta Gris Lighthouse\n\nThe volunteer crew has been diligently working on the restoration of the Punta Gris lighthouse over the past autumn, a challenging but rewarding endeavor. The project began on a grey Monday with a determined spirit, as the crew arrived with limited tools but abundant optimism. The initial hurdle was gaining access to the structure itself. The lower door had become swollen in its frame due to years of rain, requiring the effort of three people and a car jack to open it without causing further damage to the wood. Once inside, the crew faced the accumulated debris of neglect, including feathers, broken glass, and"
+          }
+        ],
+        "median": {
+          "ttft_s": 1.228639,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 47.665308,
+          "engine_ttft_s": 1.206252,
+          "engine_prefill_tps": 439.063752,
+          "engine_decode_tps": 47.305505
+        },
+        "memory": {
+          "peak_rss_bytes": 1557487616,
+          "rss_after_load_bytes": 474505216,
+          "rss_at_end_bytes": 1557487616,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40906752
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 474505216,
+            "anon": 264908800,
+            "file": 209596416,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 1557487616,
+            "anon": 342831104,
+            "file": 1214656512,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 1557487616,
+            "anon": 342831104,
+            "file": 1214656512,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 1557487616,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 811
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 19.141,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              14.14,
+              11.32,
+              9.46
+            ],
+            "others_pcpu": 149.2,
+            "top_others": [
+              "30.4 WindowServer",
+              "12.1 Code Helper (Renderer)",
+              "11.3 dasd",
+              "9.6 AppleCentauriAlpha com.apple.driver.AppleCentauriAlpha 0x100001649 com.apple.driver.AppleCentauriAlpha"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              12.95,
+              11.23,
+              9.47
+            ],
+            "others_pcpu": 667.8,
+            "top_others": [
+              "95.5 idf_tools.py install",
+              "95.4 arduino-cli core install esp32:esp32@3.3.13",
+              "92.7 mds_stores",
+              "87.4 ampscansvc"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 1024,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.199593,
+        "ttft_s": 2.620332,
+        "prefill_tps": 401.325747,
+        "decode_tps": 43.976481,
+        "decode_tps_engine": 43.608047,
+        "prefill_tokens": 1033,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 2159489024,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 884641792,
+        "peak_file_bytes": 1274716160,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623633.411,
+        "label": "E2B-cpu-p1024",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p1024.txt",
+        "prompt_tokens_raw": 1024,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 4.9e-05,
+          "engine_create_s": 0.199544,
+          "total_s": 0.199593
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 2.620332,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 2.887907,
+            "total_s": 5.50848,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 43.976481,
+            "engine": {
+              "ttft_s": 2.593396,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 401.872969,
+              "decode_tps": 43.608047
+            },
+            "output": "## A Triumph of Restoration: The Punta Gris Lighthouse Returns to Life\n\nWe are thrilled to report the successful completion of the extensive restoration work on the Punta Gris Lighthouse, a project undertaken by a dedicated volunteer crew over the past autumn. The lighthouse, situated on a spur of dark basalt, has been brought back to its former glory, ensuring its continued service to our community. The journey began on a grey Monday, with the crew arriving with determination and a clear vision for the task ahead.\n\nThe initial phase focused on securing the interior. The lower door, swollen by years of rain, required significant effort\u2014involving three people and a car"
+          },
+          {
+            "ok": true,
+            "ttft_s": 2.67493,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 2.910151,
+            "total_s": 5.585271,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 43.640349,
+            "engine": {
+              "ttft_s": 2.645247,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 393.956586,
+              "decode_tps": 43.232205
+            },
+            "output": "## A Triumph of Restoration: The Punta Gris Lighthouse Returns to Life\n\nWe are thrilled to report the successful completion of the extensive restoration work on the Punta Gris Lighthouse, a project undertaken by a dedicated volunteer crew over the past autumn. The lighthouse, situated on a spur of dark basalt, has been brought back to its former glory, ensuring its continued service to our community. The journey began on a grey Monday, with the crew arriving with determination and a clear vision for the task ahead.\n\nThe initial phase focused on securing the interior. The lower door, swollen by years of rain, required significant effort\u2014involving three people and a car"
+          },
+          {
+            "ok": true,
+            "ttft_s": 2.61983,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 2.816315,
+            "total_s": 5.436415,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 45.094393,
+            "engine": {
+              "ttft_s": 2.596314,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 401.325747,
+              "decode_tps": 44.752866
+            },
+            "output": "## A Triumph of Restoration: The Punta Gris Lighthouse Returns to Life\n\nWe are thrilled to report the successful completion of the extensive restoration work on the Punta Gris Lighthouse, a project undertaken by a dedicated volunteer crew over the past autumn. The lighthouse, situated on a spur of dark basalt, has been brought back to its former glory, ensuring its continued service to our community. The journey began on a grey Monday, with the crew arriving with determination and a clear vision for the task ahead.\n\nThe initial phase focused on securing the interior. The lower door, swollen by years of rain, required significant effort\u2014involving three people and a car"
+          }
+        ],
+        "median": {
+          "ttft_s": 2.620332,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 43.976481,
+          "engine_ttft_s": 2.596314,
+          "engine_prefill_tps": 401.325747,
+          "engine_decode_tps": 43.608047
+        },
+        "memory": {
+          "peak_rss_bytes": 2159489024,
+          "rss_after_load_bytes": 474939392,
+          "rss_at_end_bytes": 2159357952,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40935424
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 474939392,
+            "anon": 265052160,
+            "file": 209887232,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 2159357952,
+            "anon": 884641792,
+            "file": 1274716160,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 2159357952,
+            "anon": 884641792,
+            "file": 1274716160,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 2159489024,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 1113
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 26.162,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              12.95,
+              11.23,
+              9.47
+            ],
+            "others_pcpu": 885.0,
+            "top_others": [
+              "141.0 mds_stores",
+              "106.4 mds",
+              "102.2 arduino-cli core install esp32:esp32@3.3.13",
+              "96.4 idf_tools.py install"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              13.0,
+              11.44,
+              9.61
+            ],
+            "others_pcpu": 375.9,
+            "top_others": [
+              "86.0 ampscansvc",
+              "51.7 WindowServer",
+              "37.5 XprotectService",
+              "32.8 Google Chrome Helper (Aperitif Renderer)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "cache_dir",
+      "bytes": 788430848,
+      "note": "LiteRT-LM cache directory (compiled/weight caches) after the runs"
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "quality",
+      "answers": [
+        {
+          "id": "q01-capital",
+          "ok": true,
+          "ttft_s": 0.346871,
+          "decode_tokens": 3,
+          "finish_reason": "stop",
+          "output": "Canberra"
+        },
+        {
+          "id": "q02-arithmetic",
+          "ok": true,
+          "ttft_s": 0.282796,
+          "decode_tokens": 6,
+          "finish_reason": "stop",
+          "output": "10.00"
+        },
+        {
+          "id": "q03-reasoning",
+          "ok": true,
+          "ttft_s": 0.307628,
+          "decode_tokens": 3,
+          "finish_reason": "stop",
+          "output": "Carla"
+        },
+        {
+          "id": "q04-units",
+          "ok": true,
+          "ttft_s": 0.287133,
+          "decode_tokens": 6,
+          "finish_reason": "stop",
+          "output": "10800"
+        },
+        {
+          "id": "q05-code",
+          "ok": true,
+          "ttft_s": 0.329268,
+          "decode_tokens": 233,
+          "finish_reason": "stop",
+          "output": "```python\ndef is_palindrome(s):\n    \"\"\"\n    Checks if a string reads the same backwards, ignoring case.\n\n    Args:\n        s: The input string.\n\n    Returns:\n        True if the string is a palindrome (ignoring case), False otherwise.\n    \"\"\"\n    # Convert the string to lowercase and remove non-alphanumeric characters\n    # This step makes the check more robust for typical palindrome definitions,\n    # though the prompt only strictly asks to ignore case.\n    # For a strict interpretation (only case-insensitive comparison of the input string):\n    processed_s = s.lower()\n\n    # Check if the processed string is equal to its reverse\n    return processed_s == processed_s[::-1]\n\n# Alternative implementation focusing strictly on case-insensitivity of the original string:\ndef is_palindrome_strict(s):\n    \"\"\"\n    Checks if a string reads the same backwards, ignoring case.\n    \"\"\"\n    processed_s = s.lower()\n    return processed_s == processed_s[::-1]\n```"
+        },
+        {
+          "id": "q06-spanish",
+          "ok": true,
+          "ttft_s": 0.297723,
+          "decode_tokens": 150,
+          "finish_reason": "stop",
+          "output": "Here are a few ways to translate \"La biblioteca abre a las nueve de la ma\u00f1ana,\" depending on the nuance you want:\n\n**Most common and direct:**\n\n* **The library opens at nine in the morning.**\n\n**Slightly more formal:**\n\n* **The library opens at nine o'clock in the morning.**\n\n**Focusing on the opening time:**\n\n* **The library opens at 9:00 AM.** (This is very common in written contexts)\n\n**Which one to choose?**\n\n* **\"The library opens at nine in the morning\"** is perfectly natural and widely used.\n* **\"The library opens at 9:00 AM\"** is concise and professional."
+        },
+        {
+          "id": "q07-json",
+          "ok": true,
+          "ttft_s": 0.303853,
+          "decode_tokens": 25,
+          "finish_reason": "stop",
+          "output": "```json\n{\n  \"city\": \"Lyon\",\n  \"country\": \"France\"\n}\n```"
+        },
+        {
+          "id": "q08-summary",
+          "ok": true,
+          "ttft_s": 0.305103,
+          "decode_tokens": 28,
+          "finish_reason": "stop",
+          "output": "Volunteers used lime mortar to repair the lighthouse wall instead of cement because cement is too hard and would cause the old stone to crack."
+        },
+        {
+          "id": "q09-list",
+          "ok": true,
+          "ttft_s": 0.298207,
+          "decode_tokens": 15,
+          "finish_reason": "stop",
+          "output": "2, 3, 5, 7, 11"
+        },
+        {
+          "id": "q10-science",
+          "ok": true,
+          "ttft_s": 0.312894,
+          "decode_tokens": 39,
+          "finish_reason": "stop",
+          "output": "Ice floats on water because it is less dense than liquid water. This difference in density causes the ice to occupy a larger volume than the same mass of liquid water, resulting in it floating."
+        },
+        {
+          "id": "q11-date",
+          "ok": true,
+          "ttft_s": 0.281766,
+          "decode_tokens": 2,
+          "finish_reason": "stop",
+          "output": "Wednesday"
+        },
+        {
+          "id": "q12-instruction",
+          "ok": true,
+          "ttft_s": 0.274858,
+          "decode_tokens": 8,
+          "finish_reason": "stop",
+          "output": "Vast, deep, endless."
+        }
+      ],
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623662.128,
+        "label": "E2B-cpu-quality",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "quality",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 2.3e-05,
+          "engine_create_s": 0.189996,
+          "total_s": 0.190018
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 1552355328,
+          "rss_after_load_bytes": 475045888,
+          "rss_at_end_bytes": 1552355328,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40779776
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 475045888,
+            "anon": 265183232,
+            "file": 209862656,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 1552355328,
+            "anon": 342806528,
+            "file": 1209548800,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 1552355328,
+            "anon": 342806528,
+            "file": 1209548800,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 1552355328,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 691
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 15.433,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              13.0,
+              11.44,
+              9.61
+            ],
+            "others_pcpu": 268.1,
+            "top_others": [
+              "82.8 ampscansvc",
+              "38.3 WindowServer",
+              "21.5 mds_stores",
+              "17.9 Code Helper (Renderer)"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              12.1,
+              11.32,
+              9.6
+            ],
+            "others_pcpu": 303.5,
+            "top_others": [
+              "79.9 ampscansvc",
+              "46.8 Code Helper (Renderer)",
+              "39.3 WindowServer",
+              "22.4 ampdaemon"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "tools",
+      "cases": "gemma4",
+      "answers": [
+        {
+          "id": "t01-weather",
+          "ok": true,
+          "ttft_s": null,
+          "decode_tokens": 23,
+          "finish_reason": "stop",
+          "output": "",
+          "response": {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Lisbon",
+                    "unit": "celsius"
+                  }
+                }
+              }
+            ],
+            "finish_reason": "stop",
+            "executor_stats": {
+              "module_name": "LLM",
+              "metrics": {
+                "plain_steps": 23
+              },
+              "latencies_us": {
+                "plain_step_time": 593370
+              },
+              "substats": []
+            }
+          }
+        },
+        {
+          "id": "t02-alarm",
+          "ok": true,
+          "ttft_s": null,
+          "decode_tokens": 25,
+          "finish_reason": "stop",
+          "output": "",
+          "response": {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "set_alarm",
+                  "arguments": {
+                    "label": "gym",
+                    "time": "06:45"
+                  }
+                }
+              }
+            ],
+            "finish_reason": "stop",
+            "executor_stats": {
+              "module_name": "LLM",
+              "metrics": {
+                "plain_steps": 25
+              },
+              "latencies_us": {
+                "plain_step_time": 591867
+              },
+              "substats": []
+            }
+          }
+        },
+        {
+          "id": "t03-currency",
+          "ok": true,
+          "ttft_s": null,
+          "decode_tokens": 31,
+          "finish_reason": "stop",
+          "output": "",
+          "response": {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "convert_currency",
+                  "arguments": {
+                    "amount": 250,
+                    "from_currency": "USD",
+                    "to_currency": "EUR"
+                  }
+                }
+              }
+            ],
+            "finish_reason": "stop",
+            "executor_stats": {
+              "module_name": "LLM",
+              "metrics": {
+                "plain_steps": 31
+              },
+              "latencies_us": {
+                "plain_step_time": 666187
+              },
+              "substats": []
+            }
+          }
+        },
+        {
+          "id": "t04-pick-one",
+          "ok": true,
+          "ttft_s": null,
+          "decode_tokens": 28,
+          "finish_reason": "stop",
+          "output": "I'll be ten minutes late.",
+          "response": {
+            "role": "assistant",
+            "tool_calls": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "send_message",
+                  "arguments": {
+                    "recipient": "Maria",
+                    "text": "I'll be ten minutes late."
+                  }
+                }
+              }
+            ],
+            "finish_reason": "stop",
+            "executor_stats": {
+              "module_name": "LLM",
+              "metrics": {
+                "plain_steps": 28
+              },
+              "latencies_us": {
+                "plain_step_time": 592138
+              },
+              "substats": []
+            }
+          }
+        },
+        {
+          "id": "t05-no-tool",
+          "ok": true,
+          "ttft_s": null,
+          "decode_tokens": 4,
+          "finish_reason": "stop",
+          "output": "144",
+          "response": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "144"
+              }
+            ],
+            "finish_reason": "stop",
+            "executor_stats": {
+              "module_name": "LLM",
+              "metrics": {
+                "plain_steps": 4
+              },
+              "latencies_us": {
+                "plain_step_time": 86025
+              },
+              "substats": []
+            }
+          }
+        },
+        {
+          "id": "t06-date",
+          "ok": true,
+          "ttft_s": null,
+          "decode_tokens": 28,
+          "finish_reason": "stop",
+          "output": "I need to know today's date to determine what \"next Tuesday\" is. Could you please tell me today's date?",
+          "response": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "I need to know today's date to determine what \"next Tuesday\" is. Could you please tell me today's date?"
+              }
+            ],
+            "finish_reason": "stop",
+            "executor_stats": {
+              "module_name": "LLM",
+              "metrics": {
+                "plain_steps": 28
+              },
+              "latencies_us": {
+                "plain_step_time": 584374
+              },
+              "substats": []
+            }
+          }
+        }
+      ],
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623679.129,
+        "label": "E2B-cpu-tools",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "tools",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 2.8e-05,
+          "engine_create_s": 0.173063,
+          "total_s": 0.173091
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 1482960896,
+          "rss_after_load_bytes": 475283456,
+          "rss_at_end_bytes": 1482960896,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 41144320
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 475283456,
+            "anon": 265318400,
+            "file": 209965056,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 1482960896,
+            "anon": 342777856,
+            "file": 1140183040,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 1482960896,
+            "anon": 342777856,
+            "file": 1140183040,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 1482960896,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 312
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 8.871,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              12.1,
+              11.32,
+              9.6
+            ],
+            "others_pcpu": 326.4,
+            "top_others": [
+              "95.5 ampscansvc",
+              "73.1 ampdaemon",
+              "38.8 WindowServer",
+              "16.3 Python"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              11.62,
+              11.24,
+              9.59
+            ],
+            "others_pcpu": 256.1,
+            "top_others": [
+              "93.0 ampscansvc",
+              "33.5 ampdaemon",
+              "29.7 WindowServer",
+              "11.6 Code Helper (Renderer)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "media",
+      "answers": [
+        {
+          "id": "first:i01-shape",
+          "ok": true,
+          "ttft_s": 2.975706,
+          "decode_tokens": 5,
+          "finish_reason": "stop",
+          "output": "A red circle.",
+          "prefill_tokens": 287,
+          "prefill_tps": 373.716955,
+          "decode_tps": 34.879351,
+          "total_s": 3.046751
+        },
+        {
+          "id": "first:a01-transcribe",
+          "ok": true,
+          "ttft_s": 0.411719,
+          "decode_tokens": 15,
+          "finish_reason": "stop",
+          "output": "The meeting has been moved to Thursday at 3:00.",
+          "prefill_tokens": 87,
+          "prefill_tps": 354.294694,
+          "decode_tps": 47.342974,
+          "total_s": 0.683152
+        },
+        {
+          "id": "i01-shape",
+          "ok": true,
+          "ttft_s": 2.768182,
+          "decode_tokens": 5,
+          "finish_reason": "stop",
+          "output": "A red circle.",
+          "prefill_tokens": 287,
+          "prefill_tps": 375.476828,
+          "decode_tps": 41.438339,
+          "total_s": 2.83824
+        },
+        {
+          "id": "i02-count",
+          "ok": true,
+          "ttft_s": 2.778175,
+          "decode_tokens": 2,
+          "finish_reason": "stop",
+          "output": "3",
+          "prefill_tokens": 282,
+          "prefill_tps": 379.858582,
+          "decode_tps": 47.343954,
+          "total_s": 2.778369
+        },
+        {
+          "id": "i03-stripes",
+          "ok": true,
+          "ttft_s": 2.780314,
+          "decode_tokens": 32,
+          "finish_reason": "stop",
+          "output": "The colors of the stripes, from top to bottom, are:\n\n1. **Green**\n2. **White**\n3. **Red**",
+          "prefill_tokens": 285,
+          "prefill_tps": 366.911178,
+          "decode_tps": 46.546194,
+          "total_s": 3.415441
+        },
+        {
+          "id": "a01-transcribe",
+          "ok": true,
+          "ttft_s": 0.389068,
+          "decode_tokens": 15,
+          "finish_reason": "stop",
+          "output": "The meeting has been moved to Thursday at 3:00.",
+          "prefill_tokens": 87,
+          "prefill_tps": 369.185134,
+          "decode_tps": 46.486193,
+          "total_s": 0.669372
+        },
+        {
+          "id": "a02-items",
+          "ok": true,
+          "ttft_s": 0.389024,
+          "decode_tokens": 6,
+          "finish_reason": "stop",
+          "output": "Milk, eggs, bread",
+          "prefill_tokens": 94,
+          "prefill_tps": 403.61132,
+          "decode_tps": 46.529783,
+          "total_s": 0.475241
+        }
+      ],
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623687.153,
+        "label": "E2B-cpu-media",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "media",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 3.4e-05,
+          "engine_create_s": 0.24355,
+          "total_s": 0.243584
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 2577133568,
+          "rss_after_load_bytes": 499507200,
+          "rss_at_end_bytes": 2576998400,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 41246720
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 499507200,
+            "anon": 273711104,
+            "file": 225796096,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 2576998400,
+            "anon": 1143373824,
+            "file": 1433624576,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 2577133568,
+            "anon": 1152028672,
+            "file": 1433624576,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 2577133568,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 718
+        },
+        "vision_backend": "cpu",
+        "audio_backend": "cpu",
+        "status": "ok",
+        "error": "",
+        "wall_s": 17.226,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              11.62,
+              11.24,
+              9.59
+            ],
+            "others_pcpu": 256.7,
+            "top_others": [
+              "86.6 ampscansvc",
+              "30.2 ampdaemon",
+              "29.5 WindowServer",
+              "11.6 mdworker_shared"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              10.16,
+              10.94,
+              9.52
+            ],
+            "others_pcpu": 221.0,
+            "top_others": [
+              "49.0 ampscansvc",
+              "32.0 WindowServer",
+              "24.9 Code Helper (Renderer)",
+              "13.3 ampdaemon"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "synthetic",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.161977,
+        "ttft_s": 0.252762,
+        "prefill_tps": 550.179821,
+        "decode_tps": 50.697445,
+        "decode_tps_engine": 50.697445,
+        "prefill_tokens": 128,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 1343180800,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 342720512,
+        "peak_file_bytes": 1000460288,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623707.52,
+        "label": "E2B-cpu-s128",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "synthetic",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 128,
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "session (benchmark mode)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 2e-05,
+          "engine_create_s": 0.161957,
+          "total_s": 0.161977
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 0.229991,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 2.732381,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 556.544424,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 0.249268,
+              "prefill_tokens": 128,
+              "decode_tokens": 128,
+              "prefill_tps": 557.202192,
+              "decode_tps": 51.154678
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 0.232909,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 2.80731,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 549.571648,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 0.252762,
+              "prefill_tokens": 128,
+              "decode_tokens": 128,
+              "prefill_tps": 550.179821,
+              "decode_tps": 49.724051
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 0.235045,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 2.759971,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 544.575702,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 0.254555,
+              "prefill_tokens": 128,
+              "decode_tokens": 128,
+              "prefill_tps": 545.07458,
+              "decode_tps": 50.697445
+            },
+            "output": ""
+          }
+        ],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": 549.571648,
+          "decode_tps_wall": null,
+          "engine_ttft_s": 0.252762,
+          "engine_prefill_tps": 550.179821,
+          "engine_decode_tps": 50.697445
+        },
+        "memory": {
+          "peak_rss_bytes": 1343180800,
+          "rss_after_load_bytes": 474693632,
+          "rss_at_end_bytes": 1343037440,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40620032
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 474693632,
+            "anon": 265121792,
+            "file": 209571840,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 1343037440,
+            "anon": 342577152,
+            "file": 1000460288,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 1343180800,
+            "anon": 342720512,
+            "file": 1000460288,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 1343180800,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 535
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 14.246,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              10.16,
+              10.94,
+              9.52
+            ],
+            "others_pcpu": 209.3,
+            "top_others": [
+              "72.1 ampscansvc",
+              "27.7 WindowServer",
+              "17.4 iTerm2",
+              "13.4 ampdaemon"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              9.27,
+              10.71,
+              9.46
+            ],
+            "others_pcpu": 273.7,
+            "top_others": [
+              "68.5 ampscansvc",
+              "35.6 Code Helper (Renderer)",
+              "30.0 Google Chrome Helper (Aperitif Renderer)",
+              "29.1 Google Chrome Helper (Aperitif Renderer)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "synthetic",
+      "prompt_tokens": 512,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.159191,
+        "ttft_s": 0.953104,
+        "prefill_tps": 548.600989,
+        "decode_tps": 50.136767,
+        "decode_tps_engine": 50.136767,
+        "prefill_tokens": 512,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 1343320064,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 342736896,
+        "peak_file_bytes": 1000583168,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623720.915,
+        "label": "E2B-cpu-s512",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "synthetic",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 512,
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "session (benchmark mode)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 1.8e-05,
+          "engine_create_s": 0.159173,
+          "total_s": 0.159191
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 0.933594,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 3.470851,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 548.417994,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 0.953104,
+              "prefill_tokens": 512,
+              "decode_tokens": 128,
+              "prefill_tps": 548.600989,
+              "decode_tps": 50.452662
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 0.933307,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 3.486525,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 548.586808,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 0.952962,
+              "prefill_tokens": 512,
+              "decode_tokens": 128,
+              "prefill_tps": 548.757859,
+              "decode_tps": 50.136767
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 0.936304,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 3.532995,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 546.831211,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 0.95639,
+              "prefill_tokens": 512,
+              "decode_tokens": 128,
+              "prefill_tps": 546.947409,
+              "decode_tps": 49.297153
+            },
+            "output": ""
+          }
+        ],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": 548.417994,
+          "decode_tps_wall": null,
+          "engine_ttft_s": 0.953104,
+          "engine_prefill_tps": 548.600989,
+          "engine_decode_tps": 50.136767
+        },
+        "memory": {
+          "peak_rss_bytes": 1343320064,
+          "rss_after_load_bytes": 474771456,
+          "rss_at_end_bytes": 1343320064,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 41005056
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 474771456,
+            "anon": 264945664,
+            "file": 209825792,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 1343320064,
+            "anon": 342736896,
+            "file": 1000583168,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 1343320064,
+            "anon": 342736896,
+            "file": 1000583168,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 1343320064,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 682
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 16.449,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              9.27,
+              10.71,
+              9.46
+            ],
+            "others_pcpu": 425.2,
+            "top_others": [
+              "69.3 Google Chrome Helper (Aperitif Renderer)",
+              "69.0 render",
+              "68.5 ampscansvc",
+              "42.3 Code Helper (Renderer)"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              9.06,
+              10.59,
+              9.44
+            ],
+            "others_pcpu": 173.2,
+            "top_others": [
+              "96.1 ampscansvc",
+              "18.5 WindowServer",
+              "11.9 iTerm2",
+              "10.9 Code Helper (Renderer)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "synthetic",
+      "prompt_tokens": 1024,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.166889,
+        "ttft_s": 2.164788,
+        "prefill_tps": 477.491732,
+        "decode_tps": 49.174601,
+        "decode_tps_engine": 49.174601,
+        "prefill_tokens": 1024,
+        "decode_tokens": [
+          128,
+          128,
+          128
+        ],
+        "peak_rss_bytes": 1833410560,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 832536576,
+        "peak_file_bytes": 1000873984,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623738.872,
+        "label": "E2B-cpu-s1024",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "synthetic",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 1024,
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "session (benchmark mode)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 1.7e-05,
+          "engine_create_s": 0.166872,
+          "total_s": 0.166889
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 2.144829,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 4.73678,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 477.427254,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 2.164788,
+              "prefill_tokens": 1024,
+              "decode_tokens": 128,
+              "prefill_tps": 477.491732,
+              "decode_tps": 49.386498
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 2.18188,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 4.785026,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 469.320089,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 2.20198,
+              "prefill_tokens": 1024,
+              "decode_tokens": 128,
+              "prefill_tps": 469.370679,
+              "decode_tps": 49.174601
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 2.134211,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 4.781657,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 479.802644,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 2.154713,
+              "prefill_tokens": 1024,
+              "decode_tokens": 128,
+              "prefill_tps": 479.843123,
+              "decode_tps": 48.350961
+            },
+            "output": ""
+          }
+        ],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": 477.427254,
+          "decode_tps_wall": null,
+          "engine_ttft_s": 2.164788,
+          "engine_prefill_tps": 477.491732,
+          "engine_decode_tps": 49.174601
+        },
+        "memory": {
+          "peak_rss_bytes": 1833410560,
+          "rss_after_load_bytes": 475176960,
+          "rss_at_end_bytes": 1833410560,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 41164800
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": 475176960,
+            "anon": 265191424,
+            "file": 209985536,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 1833410560,
+            "anon": 832536576,
+            "file": 1000873984,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 1833410560,
+            "anon": 832536576,
+            "file": 1000873984,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 1833410560,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 917
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 19.541,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              9.06,
+              10.59,
+              9.44
+            ],
+            "others_pcpu": 169.7,
+            "top_others": [
+              "81.2 ampscansvc",
+              "20.9 WindowServer",
+              "13.2 ampdaemon",
+              "9.1 Code Helper (Renderer)"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              8.46,
+              10.36,
+              9.38
+            ],
+            "others_pcpu": 230.6,
+            "top_others": [
+              "75.1 ampscansvc",
+              "41.2 ...",
+              "29.7 WindowServer",
+              "22.3 ampdaemon"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "gpu",
+      "kind": "cold_load",
+      "page_cache": "dropped (echo 3 > drop_caches)",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "error",
+        "load_s": 0.002632,
+        "ttft_s": null,
+        "prefill_tps": null,
+        "decode_tps": null,
+        "decode_tps_engine": null,
+        "prefill_tokens": null,
+        "decode_tokens": [],
+        "peak_rss_bytes": 302751744,
+        "peak_footprint_bytes": null,
+        "peak_anon_bytes": 184909824,
+        "peak_file_bytes": 105693184,
+        "error": "engine_create: UNKNOWN UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]\n\u2514 ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor.cc:3116]\n\u2514 ERROR: [./third_party/odml/litert/litert/cc/litert_compiled_model"
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797623758.804,
+        "label": "E2B-gpu-cold",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p128.txt",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 1,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.002632,
+          "engine_create_s": 0.0,
+          "total_s": 0.002632
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 302751744,
+          "rss_after_load_bytes": -1,
+          "rss_at_end_bytes": 115765248,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40820736
+        },
+        "memory_split": {
+          "after_load": {
+            "resident": -1,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "at_end": {
+            "resident": 115765248,
+            "anon": 71245824,
+            "file": 44519424,
+            "footprint": -1
+          },
+          "peak": {
+            "resident": 290471936,
+            "anon": 184909824,
+            "file": 105693184,
+            "footprint": -1
+          },
+          "kernel_peak": {
+            "resident": 302751744,
+            "anon": -1,
+            "file": -1,
+            "footprint": -1
+          },
+          "samples": 19
+        },
+        "status": "error",
+        "error": "engine_create: UNKNOWN UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]\n\u2514 ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor.cc:3116]\n\u2514 ERROR: [./third_party/odml/litert/litert/cc/litert_compiled_model.h:2090]\n\u2514 Failed to modify graph with delegate",
+        "process": {
+          "exit_code": 1,
+          "stderr_tail": [
+            "W0000 00:00:1797623758.808014   28084 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)",
+            "W0000 00:00:1797623759.005375   28082 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto",
+            "E0000 00:00:1797623759.104044   28082 delegate_opengl.cc:215] Failed to create litert::ml_drift::DelegateKernelLiteRt: UNIMPLEMENTED: CreateSharedMemoryManager is not implemented.",
+            "=== Source Location Trace: ===",
+            "third_party/odml/litert/ml_drift/delegate/gpu_backend_opengl.cc:171",
+            "third_party/odml/litert/ml_drift/delegate/delegate_kernel.cc:516",
+            "third_party/odml/litert/ml_drift/delegate/delegate_kernel.cc:423",
+            "third_party/odml/litert/ml_drift/delegate/delegate_kernel_litert.cc:145",
+            "ERROR: Failed to initialize kernel.",
+            "ERROR: Restored original execution plan after delegate application failure.",
+            "ERROR: [litert_compiled_model.cc:82] Failed to create compiled model: Failed to modify graph with delegate",
+            "litert_bench: engine_create: UNKNOWN UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]",
+            "\u2514 ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor.cc:3116]",
+            "\u2514 ERROR: [./third_party/odml/litert/litert/cc/litert_compiled_model.h:2090]",
+            "\u2514 Failed to modify graph with delegate"
+          ]
+        },
+        "wall_s": 0.665,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              8.46,
+              10.36,
+              9.38
+            ],
+            "others_pcpu": 209.3,
+            "top_others": [
+              "68.8 ampscansvc",
+              "27.9 WindowServer",
+              "27.3 ampdaemon",
+              "20.0 ..."
+            ]
+          },
+          "after": {
+            "loadavg": [
+              8.27,
+              10.28,
+              9.36
+            ],
+            "others_pcpu": 252.6,
+            "top_others": [
+              "79.9 ampscansvc",
+              "74.6 syspolicyd",
+              "26.7 WindowServer",
+              "8.7 Code Helper"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "-",
+      "backend": "-",
+      "kind": "app_size",
+      "app": "AI Edge Gallery 1.0.25",
+      "sizes": {
+        "package": "com.google.ai.edge.gallery",
+        "apk_bytes": 101804156,
+        "native_lib_bytes_by_abi": {
+          "arm64-v8a": 95682808,
+          "x86_64": 107406496
+        },
+        "installed_bytes": 217567232,
+        "version": "1.0.25"
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "gallery_app",
+      "workaround": false,
+      "raw": {
+        "harness": "gallery_bench",
+        "app": "com.google.ai.edge.gallery 1.0.25",
+        "model": "Gemma-4-E4B-it",
+        "accelerator": "cpu",
+        "decode_tokens": 128,
+        "runs": 3,
+        "emulator_workaround": false,
+        "results": [
+          {
+            "status": "crashed",
+            "elapsed_s": 20.705559968948364,
+            "crash_log": [
+              "12-18 13:56:49.053 28159 28736 F libc    : Fatal signal 4 (SIGILL), code 1 (ILL_ILLOPC), fault addr 0x75b4e71470 in tid 28736 (DefaultDispatch), pid 28159 (ai.edge.gallery)",
+              "12-18 13:56:49.482 28888 28888 F DEBUG   : Cmdline: com.google.ai.edge.gallery",
+              "12-18 13:56:49.482 28888 28888 F DEBUG   : pid: 28159, tid: 28736, name: DefaultDispatch  >>> com.google.ai.edge.gallery <<<",
+              "12-18 13:56:49.482 28888 28888 F DEBUG   :       #00 pc 0000000000e71470  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (xnn_f32_qc8w_gemm_minmax_ukernel_6x8__sve2_lane_ld128+44) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 13:56:49.482 28888 28888 F DEBUG   :       #01 pc 0000000000d9db68  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (xnn_compute_hmp_grouped_gemm+488) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 13:56:49.482 28888 28888 F DEBUG   :       #02 pc 0000000000eb2338  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (thread_parallelize_3d_tile_2d_dynamic+516) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 13:56:49.482 28888 28888 F DEBUG   :       #03 pc 0000000000eb6d4c  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (thread_main+632) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 13:56:49.482 28888 28888 F DEBUG   :       #04 pc 000000000006c354  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+196) (BuildId: 1b9fecf834d610f77e641f026ca7269b)",
+              "12-18 13:56:49.482 28888 28888 F DEBUG   :       #05 pc 000000000005efc4  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+64) (BuildId: 1b9fecf834d610f77e641f026ca7269b)"
+            ],
+            "memory_peak": {
+              "resident": 882528256,
+              "hwm": 882528256,
+              "anon": 501415936,
+              "file": 381112320,
+              "samples": 112,
+              "note": "the app's /proc/<pid>/status every 100 ms on the device; anon includes RssShmem"
+            },
+            "requested_prefill_tokens": 128
+          }
+        ],
+        "storage": {
+          "apk_bytes": 101804156,
+          "installed_code_dir_kib": "212468",
+          "app_data_dir_kib": "2160252",
+          "benchmark_cache_dirs": [
+            "2158548",
+            "benchmark_1797623801236"
+          ],
+          "external_files_dir_kib": "6101356",
+          "model_file_bytes": 3659530240
+        },
+        "host_load": {
+          "before": {
+            "loadavg": [
+              8.27,
+              10.28,
+              9.36
+            ],
+            "others_pcpu": 284.4,
+            "top_others": [
+              "92.3 ampscansvc",
+              "80.9 syspolicyd",
+              "25.3 WindowServer",
+              "15.6 proactiveeventtrackerd"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              13.65,
+              11.4,
+              9.83
+            ],
+            "others_pcpu": 969.6,
+            "top_others": [
+              "129.0 Google Chrome",
+              "98.6 mds_stores",
+              "77.1 ampscansvc",
+              "58.0 mediaanalysisd"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "gallery_app",
+      "workaround": true,
+      "raw": {
+        "harness": "gallery_bench",
+        "app": "com.google.ai.edge.gallery 1.0.25",
+        "model": "Gemma-4-E4B-it",
+        "accelerator": "cpu",
+        "decode_tokens": 128,
+        "runs": 3,
+        "emulator_workaround": true,
+        "results": [
+          {
+            "basic_info": {
+              "start_ms": 1797623847341,
+              "end_ms": 1797623884217,
+              "model_name": "Gemma-4-E4B-it",
+              "accelerator": "CPU",
+              "prefill_tokens": 128,
+              "decode_tokens": 128,
+              "number_of_runs": 3,
+              "app_version": "1.0.25"
+            },
+            "stats": {
+              "prefill_speed_tps": {
+                "value": [
+                  141.8792422385296,
+                  139.29486949931078,
+                  136.9886957399174
+                ],
+                "min": 136.9886957399174,
+                "max": 141.8792422385296,
+                "avg": 139.3876024925859,
+                "median": 139.29486949931078,
+                "pct25": 138.1417826196141,
+                "pct75": 140.58705586892017
+              },
+              "decode_speed_tps": {
+                "value": [
+                  17.221574624791003,
+                  16.978192355523262,
+                  17.36732830276277
+                ],
+                "min": 16.978192355523262,
+                "max": 17.36732830276277,
+                "avg": 17.189031761025678,
+                "median": 17.221574624791003,
+                "pct25": 17.099883490157133,
+                "pct75": 17.294451463776888
+              },
+              "time_to_first_token_s": {
+                "value": [
+                  0.9602423664999999,
+                  0.9778130442499999,
+                  0.9919630479999999
+                ],
+                "min": 0.9602423664999999,
+                "max": 0.9919630479999999,
+                "avg": 0.9766728195833333,
+                "median": 0.9778130442499999,
+                "pct25": 0.9690277053749999,
+                "pct75": 0.9848880461249999
+              },
+              "first_init_time_ms": 10676.961672,
+              "non_first_init_time_ms": {
+                "value": [
+                  307.680208,
+                  336.32095899999996
+                ],
+                "min": 307.680208,
+                "max": 336.32095899999996,
+                "avg": 322.00058349999995,
+                "median": 322.00058349999995,
+                "pct25": 314.84039574999997,
+                "pct75": 329.16077125
+              }
+            },
+            "status": "ok",
+            "elapsed_s": 45.98841881752014,
+            "memory_peak": {
+              "resident": 3214938112,
+              "hwm": 3215200256,
+              "anon": 600346624,
+              "file": 2617294848,
+              "samples": 408,
+              "note": "the app's /proc/<pid>/status every 100 ms on the device; anon includes RssShmem"
+            },
+            "requested_prefill_tokens": 128
+          },
+          {
+            "basic_info": {
+              "start_ms": 1797623906083,
+              "end_ms": 1797623950339,
+              "model_name": "Gemma-4-E4B-it",
+              "accelerator": "CPU",
+              "prefill_tokens": 512,
+              "decode_tokens": 128,
+              "number_of_runs": 3,
+              "app_version": "1.0.25"
+            },
+            "stats": {
+              "prefill_speed_tps": {
+                "value": [
+                  145.16808757682242,
+                  148.51214466808418,
+                  149.1291581112635
+                ],
+                "min": 145.16808757682242,
+                "max": 149.1291581112635,
+                "avg": 147.60313011872339,
+                "median": 148.51214466808418,
+                "pct25": 146.8401161224533,
+                "pct75": 148.82065138967386
+              },
+              "decode_speed_tps": {
+                "value": [
+                  17.449936975367354,
+                  18.097874072141792,
+                  15.918057974253857
+                ],
+                "min": 15.918057974253857,
+                "max": 18.097874072141792,
+                "avg": 17.155289673921,
+                "median": 17.449936975367354,
+                "pct25": 16.683997474810607,
+                "pct75": 17.77390552375457
+              },
+              "time_to_first_token_s": {
+                "value": [
+                  3.584252757,
+                  3.50278460975,
+                  3.49608727675
+                ],
+                "min": 3.49608727675,
+                "max": 3.584252757,
+                "avg": 3.5277082145,
+                "median": 3.50278460975,
+                "pct25": 3.49943594325,
+                "pct75": 3.543518683375
+              },
+              "first_init_time_ms": 10236.220588,
+              "non_first_init_time_ms": {
+                "value": [
+                  295.397083,
+                  380.978083
+                ],
+                "min": 295.397083,
+                "max": 380.978083,
+                "avg": 338.187583,
+                "median": 338.187583,
+                "pct25": 316.792333,
+                "pct75": 359.58283300000005
+              }
+            },
+            "status": "ok",
+            "elapsed_s": 51.00967216491699,
+            "memory_peak": {
+              "resident": 3208130560,
+              "hwm": 3215200256,
+              "anon": 592019456,
+              "file": 2619785216,
+              "samples": 454,
+              "note": "the app's /proc/<pid>/status every 100 ms on the device; anon includes RssShmem"
+            },
+            "requested_prefill_tokens": 512
+          },
+          {
+            "basic_info": {
+              "start_ms": 1797623969828,
+              "end_ms": 1797624024803,
+              "model_name": "Gemma-4-E4B-it",
+              "accelerator": "CPU",
+              "prefill_tokens": 1024,
+              "decode_tokens": 128,
+              "number_of_runs": 3,
+              "app_version": "1.0.25"
+            },
+            "stats": {
+              "prefill_speed_tps": {
+                "value": [
+                  140.082715656166,
+                  136.75078526063547,
+                  133.83040883427492
+                ],
+                "min": 133.83040883427492,
+                "max": 140.082715656166,
+                "avg": 136.88796991702546,
+                "median": 136.75078526063547,
+                "pct25": 135.2905970474552,
+                "pct75": 138.4167504584007
+              },
+              "decode_speed_tps": {
+                "value": [
+                  17.141786824227747,
+                  17.645616188175527,
+                  17.165837419549064
+                ],
+                "min": 17.141786824227747,
+                "max": 17.645616188175527,
+                "avg": 17.317746810650778,
+                "median": 17.165837419549064,
+                "pct25": 17.153812121888407,
+                "pct75": 17.405726803862294
+              },
+              "time_to_first_token_s": {
+                "value": [
+                  7.3683037705,
+                  7.5447453025,
+                  7.709730036000001
+                ],
+                "min": 7.3683037705,
+                "max": 7.709730036000001,
+                "avg": 7.540926369666667,
+                "median": 7.5447453025,
+                "pct25": 7.4565245365,
+                "pct75": 7.62723766925
+              },
+              "first_init_time_ms": 9100.803129999998,
+              "non_first_init_time_ms": {
+                "value": [
+                  327.54008400000004,
+                  387.09129199999995
+                ],
+                "min": 327.54008400000004,
+                "max": 387.09129199999995,
+                "avg": 357.315688,
+                "median": 357.315688,
+                "pct25": 342.42788600000006,
+                "pct75": 372.20348999999993
+              }
+            },
+            "status": "ok",
+            "elapsed_s": 61.20551419258118,
+            "memory_peak": {
+              "resident": 3697430528,
+              "hwm": 3697430528,
+              "anon": 1082720256,
+              "file": 2618265600,
+              "samples": 546,
+              "note": "the app's /proc/<pid>/status every 100 ms on the device; anon includes RssShmem"
+            },
+            "requested_prefill_tokens": 1024
+          }
+        ],
+        "storage": {
+          "apk_bytes": 101804156,
+          "installed_code_dir_kib": "212468",
+          "app_data_dir_kib": "1712",
+          "benchmark_cache_dirs": [],
+          "external_files_dir_kib": "6101356",
+          "model_file_bytes": 3659530240
+        },
+        "host_load": {
+          "before": {
+            "loadavg": [
+              13.65,
+              11.4,
+              9.83
+            ],
+            "others_pcpu": 872.0,
+            "top_others": [
+              "146.1 Google Chrome",
+              "73.7 ampscansvc",
+              "62.4 mds_stores",
+              "60.4 mediaanalysisd"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              17.97,
+              14.6,
+              11.54
+            ],
+            "others_pcpu": 665.1,
+            "top_others": [
+              "126.5 Google Chrome",
+              "103.3 mediaanalysisd",
+              "77.5 ampscansvc",
+              "43.5 WindowServer"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "gallery_app",
+      "workaround": false,
+      "raw": {
+        "harness": "gallery_bench",
+        "app": "com.google.ai.edge.gallery 1.0.25",
+        "model": "Gemma-4-E4B-it",
+        "accelerator": "gpu",
+        "decode_tokens": 128,
+        "runs": 3,
+        "emulator_workaround": false,
+        "results": [
+          {
+            "status": "crashed",
+            "elapsed_s": 15.423969745635986,
+            "crash_log": [
+              "12-18 14:00:59.439  1832  1955 E AndroidRuntime: Process: com.google.ai.edge.gallery, PID: 1832",
+              "12-18 14:00:59.439  1832  1955 E AndroidRuntime: com.google.ai.edge.litertlm.LiteRtLmJniException: Failed to create engine: UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]"
+            ],
+            "memory_peak": {
+              "resident": 460845056,
+              "hwm": 511598592,
+              "anon": 259018752,
+              "file": 201826304,
+              "samples": 41,
+              "note": "the app's /proc/<pid>/status every 100 ms on the device; anon includes RssShmem"
+            },
+            "requested_prefill_tokens": 128
+          }
+        ],
+        "storage": {
+          "apk_bytes": 101804156,
+          "installed_code_dir_kib": "212468",
+          "app_data_dir_kib": "1736",
+          "benchmark_cache_dirs": [
+            "16",
+            "benchmark_1797624059108"
+          ],
+          "external_files_dir_kib": "6101356",
+          "model_file_bytes": 3659530240
+        },
+        "host_load": {
+          "before": {
+            "loadavg": [
+              17.97,
+              14.6,
+              11.54
+            ],
+            "others_pcpu": 641.6,
+            "top_others": [
+              "133.9 Google Chrome",
+              "97.8 mediaanalysisd",
+              "54.9 ampscansvc",
+              "45.9 WindowServer"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              16.72,
+              14.66,
+              11.7
+            ],
+            "others_pcpu": 755.2,
+            "top_others": [
+              "143.5 Google Chrome",
+              "114.1 mediaanalysisd",
+              "69.8 ampscansvc",
+              "44.6 generate"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "gallery_app",
+      "workaround": false,
+      "raw": {
+        "harness": "gallery_bench",
+        "app": "com.google.ai.edge.gallery 1.0.25",
+        "model": "Gemma-4-E2B-it",
+        "accelerator": "cpu",
+        "decode_tokens": 128,
+        "runs": 3,
+        "emulator_workaround": false,
+        "results": [
+          {
+            "status": "crashed",
+            "elapsed_s": 13.537913084030151,
+            "crash_log": [
+              "12-18 14:01:43.886  2796  3452 F libc    : Fatal signal 4 (SIGILL), code 1 (ILL_ILLOPC), fault addr 0x75bba71470 in tid 3452 (execution_threa), pid 2796 (ai.edge.gallery)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   : Cmdline: com.google.ai.edge.gallery",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   : pid: 2796, tid: 3452, name: execution_threa  >>> com.google.ai.edge.gallery <<<",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #00 pc 0000000000e71470  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (xnn_f32_qc8w_gemm_minmax_ukernel_6x8__sve2_lane_ld128+44) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #01 pc 0000000000d9db68  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (xnn_compute_hmp_grouped_gemm+488) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #02 pc 0000000000eb2338  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (thread_parallelize_3d_tile_2d_dynamic+516) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #03 pc 0000000000eb70ec  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (pthreadpool_parallelize+716) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #04 pc 0000000000eb2054  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (pthreadpool_parallelize_3d_tile_2d_dynamic+172) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #05 pc 0000000000da1550  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (xnn_run_operator_with_index+1456) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #06 pc 0000000000d884f0  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (xnn_invoke_runtime+176) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #07 pc 0000000000afeb90  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (tflite::xnnpack::(anonymous namespace)::SubgraphInvoke(TfLiteContext*, TfLiteNode*)+1592) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #08 pc 0000000000d6434c  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (tflite::Subgraph::InvokeImpl()+1732) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #09 pc 0000000000d63c5c  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (tflite::Subgraph::Invoke()+12) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #10 pc 0000000000d5b538  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (tflite::impl::SignatureRunner::Invoke()+40) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #11 pc 0000000000a806dc  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (LiteRtCompiledModelT::Run(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, std::__ndk1::vector<LiteRtTensorBufferT*, std::__ndk1::allocator<LiteRtTensorBufferT*>> const&, std::__ndk1::vector<LiteRtTensorBufferT*, std::__ndk1::allocator<LiteRtTensorBufferT*>> const&, bool&, LiteRtOptionsT*, LiteRtSchedulingInfo const*)+1984) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #12 pc 0000000000a80e60  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (LiteRtCompiledModelT::RunCApi(unsigned long, unsigned long, LiteRtTensorBufferT* const*, unsigned long, LiteRtTensorBufferT* const*, bool*, LiteRtOptionsT*, LiteRtSchedulingInfo const*)+204) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #13 pc 0000000000a80d88  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (LiteRtCompiledModelT::RunCApi(unsigned long, unsigned long, LiteRtTensorBufferT* const*, unsigned long, LiteRtTensorBufferT* const*, bool*, LiteRtOptionsT*)+12) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #14 pc 0000000000a76770  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (LiteRtRunCompiledModelWithOptions+64) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #15 pc 000000000059cec0  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::CompiledModel::RunCApiHelper(unsigned long, unsigned long, LiteRtTensorBufferT**, unsigned long, LiteRtTensorBufferT**, bool&, LiteRtOptionsT*, LiteRtSchedulingInfo const*) const+232) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #16 pc 00000000005f84e8  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::CompiledModel::RunMapWithIndexHelper(unsigned long, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, bool&, LiteRtOptionsT*, LiteRtSchedulingInfo const*) const+1000) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #17 pc 00000000005f8010  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::CompiledModel::RunMapHelper(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, bool&, LiteRtOptionsT*, LiteRtSchedulingInfo const*) const+96) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #18 pc 00000000005e8c7c  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::CompiledModel::Run(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, litert::Options*) const+332) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #19 pc 0000000000665a98  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LlmLiteRtCompiledModelExecutorBase::RunSignature(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, bool)+572) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #20 pc 0000000000665708  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LlmLiteRtCompiledModelExecutorBase::BindTensorsAndRunPrefill(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, bool)+688) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #21 pc 0000000000664a20  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LlmLiteRtCompiledModelExecutorBase::PrefillInternal(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, absl::Span<int const>, bool, litert::lm::ExecutorInputs const*)+2332) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #22 pc 000000000066c13c  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LlmLiteRtCompiledModelExecutorStatic::Prefill(litert::lm::ExecutorInputs const&, litert::lm::ExecutorPrefillParams const&)+1244) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #23 pc 00000000006a1214  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LockedLlmExecutor::Prefill(litert::lm::ExecutorInputs const&, litert::lm::ExecutorPrefillParams const&)+556) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #24 pc 0000000000651b84  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::Tasks::Prefill(litert::lm::LlmExecutorGoogle&, litert::lm::ExecutorInputs&, bool, std::__ndk1::optional<litert::lm::BenchmarkInfo>&, litert::lm::RandomState&, std::__ndk1::atomic<unsigned long>*)+448) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #25 pc 000000000064fd08  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (void absl::internal_any_invocable::RemoteInvoker<false, void, litert::lm::ThreadedExecutionManager::AddPrefillTask(int, int, std::__ndk1::vector<std::__ndk1::variant<litert::support::InputText, litert::support::InputImage, litert::support::InputAudio, litert::support::InputImageEnd, litert::support::InputAudioEnd>, std::__ndk1::allocator<std::__ndk1::variant<litert::support::InputText, litert::support::InputImage, litert::support::InputAudio, litert::support::InputImageEnd, litert::support::InputAudioEnd>>>, absl::flat_hash_set<int, absl::hash_internal::Hash<int>, std::__ndk1::equal_to<int>, std::__ndk1::allocator<int>>, std::__ndk1::shared_ptr<std::__ndk1::atomic<bool>>, absl::AnyInvocable<void (absl::StatusOr<litert::lm::Responses>)>)::$_1&>(absl::internal_any_invocable::TypeErasedState*)+1004) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 14:01:44.091  3458  3458 F DEBUG   :       #26 pc 000000000065d9a4  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::ThreadPool::RunWorker()+160) (BuildId: 3ca79da60d0219e74d738432fb602786)"
+            ],
+            "memory_peak": {
+              "resident": 682082304,
+              "hwm": 682082304,
+              "anon": 362565632,
+              "file": 319516672,
+              "samples": 82,
+              "note": "the app's /proc/<pid>/status every 100 ms on the device; anon includes RssShmem"
+            },
+            "requested_prefill_tokens": 128
+          }
+        ],
+        "storage": {
+          "apk_bytes": 101804156,
+          "installed_code_dir_kib": "212468",
+          "app_data_dir_kib": "771692",
+          "benchmark_cache_dirs": [
+            "769952",
+            "benchmark_1797624099185"
+          ],
+          "external_files_dir_kib": "6101356",
+          "model_file_bytes": 2588147712
+        },
+        "host_load": {
+          "before": {
+            "loadavg": [
+              16.72,
+              14.66,
+              11.7
+            ],
+            "others_pcpu": 719.5,
+            "top_others": [
+              "147.6 Google Chrome",
+              "114.1 mediaanalysisd",
+              "69.8 ampscansvc",
+              "44.2 ampdaemon"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              16.72,
+              14.84,
+              11.88
+            ],
+            "others_pcpu": 753.5,
+            "top_others": [
+              "135.1 Google Chrome",
+              "109.4 mediaanalysisd",
+              "79.9 ampscansvc",
+              "42.4 WindowServer"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "gallery_app",
+      "workaround": true,
+      "raw": {
+        "harness": "gallery_bench",
+        "app": "com.google.ai.edge.gallery 1.0.25",
+        "model": "Gemma-4-E2B-it",
+        "accelerator": "cpu",
+        "decode_tokens": 128,
+        "runs": 3,
+        "emulator_workaround": true,
+        "results": [
+          {
+            "basic_info": {
+              "start_ms": 1797624137911,
+              "end_ms": 1797624158048,
+              "model_name": "Gemma-4-E2B-it",
+              "accelerator": "CPU",
+              "prefill_tokens": 128,
+              "decode_tokens": 128,
+              "number_of_runs": 3,
+              "app_version": "1.0.25"
+            },
+            "stats": {
+              "prefill_speed_tps": {
+                "value": [
+                  318.81599709080405,
+                  322.2465620477259,
+                  356.4587080530079
+                ],
+                "min": 318.81599709080405,
+                "max": 356.4587080530079,
+                "avg": 332.50708906384597,
+                "median": 322.2465620477259,
+                "pct25": 320.53127956926494,
+                "pct75": 339.35263505036687
+              },
+              "decode_speed_tps": {
+                "value": [
+                  26.173490389279078,
+                  27.802116431074182,
+                  27.738600051154226
+                ],
+                "min": 26.173490389279078,
+                "max": 27.802116431074182,
+                "avg": 27.238068957169162,
+                "median": 27.738600051154226,
+                "pct25": 26.95604522021665,
+                "pct75": 27.770358241114202
+              },
+              "time_to_first_token_s": {
+                "value": [
+                  0.439692097,
+                  0.4331798595,
+                  0.395138721
+                ],
+                "min": 0.395138721,
+                "max": 0.439692097,
+                "avg": 0.4226702258333333,
+                "median": 0.4331798595,
+                "pct25": 0.41415929025,
+                "pct75": 0.43643597825
+              },
+              "first_init_time_ms": 3871.862169,
+              "non_first_init_time_ms": {
+                "value": [
+                  217.790334,
+                  175.848291
+                ],
+                "min": 175.848291,
+                "max": 217.790334,
+                "avg": 196.8193125,
+                "median": 196.8193125,
+                "pct25": 186.33380175,
+                "pct75": 207.30482325
+              }
+            },
+            "status": "ok",
+            "elapsed_s": 24.931803941726685,
+            "memory_peak": {
+              "resident": 1583894528,
+              "hwm": 1583923200,
+              "anon": 431063040,
+              "file": 1152942080,
+              "samples": 223,
+              "note": "the app's /proc/<pid>/status every 100 ms on the device; anon includes RssShmem"
+            },
+            "requested_prefill_tokens": 128
+          },
+          {
+            "basic_info": {
+              "start_ms": 1797624175356,
+              "end_ms": 1797624195888,
+              "model_name": "Gemma-4-E2B-it",
+              "accelerator": "CPU",
+              "prefill_tokens": 512,
+              "decode_tokens": 128,
+              "number_of_runs": 3,
+              "app_version": "1.0.25"
+            },
+            "stats": {
+              "prefill_speed_tps": {
+                "value": [
+                  371.85664917168526,
+                  345.8301043107823,
+                  462.68939752197804
+                ],
+                "min": 345.8301043107823,
+                "max": 462.68939752197804,
+                "avg": 393.45871700148183,
+                "median": 371.85664917168526,
+                "pct25": 358.8433767412338,
+                "pct75": 417.2730233468317
+              },
+              "decode_speed_tps": {
+                "value": [
+                  28.748026788782283,
+                  31.026147707742396,
+                  35.994554116198266
+                ],
+                "min": 28.748026788782283,
+                "max": 35.994554116198266,
+                "avg": 31.922909537574316,
+                "median": 31.026147707742396,
+                "pct25": 29.88708724826234,
+                "pct75": 33.510350911970335
+              },
+              "time_to_first_token_s": {
+                "value": [
+                  1.411659663,
+                  1.5127266295000001,
+                  1.1343558562499998
+                ],
+                "min": 1.1343558562499998,
+                "max": 1.5127266295000001,
+                "avg": 1.3529140495833334,
+                "median": 1.411659663,
+                "pct25": 1.273007759625,
+                "pct75": 1.4621931462500002
+              },
+              "first_init_time_ms": 3505.997168,
+              "non_first_init_time_ms": {
+                "value": [
+                  180.873333,
+                  160.4255
+                ],
+                "min": 160.4255,
+                "max": 180.873333,
+                "avg": 170.6494165,
+                "median": 170.6494165,
+                "pct25": 165.53745825,
+                "pct75": 175.76137475000002
+              }
+            },
+            "status": "ok",
+            "elapsed_s": 25.003154039382935,
+            "memory_peak": {
+              "resident": 1583886336,
+              "hwm": 1584328704,
+              "anon": 430784512,
+              "file": 1153101824,
+              "samples": 225,
+              "note": "the app's /proc/<pid>/status every 100 ms on the device; anon includes RssShmem"
+            },
+            "requested_prefill_tokens": 512
+          },
+          {
+            "basic_info": {
+              "start_ms": 1797624213484,
+              "end_ms": 1797624234322,
+              "model_name": "Gemma-4-E2B-it",
+              "accelerator": "CPU",
+              "prefill_tokens": 1024,
+              "decode_tokens": 128,
+              "number_of_runs": 3,
+              "app_version": "1.0.25"
+            },
+            "stats": {
+              "prefill_speed_tps": {
+                "value": [
+                  408.1377375009992,
+                  401.0215211810102,
+                  427.9255998890276
+                ],
+                "min": 401.0215211810102,
+                "max": 427.9255998890276,
+                "avg": 412.36161952367894,
+                "median": 408.1377375009992,
+                "pct25": 404.5796293410047,
+                "pct75": 418.0316686950134
+              },
+              "decode_speed_tps": {
+                "value": [
+                  39.4732682763811,
+                  38.40104593312819,
+                  38.0110128630497
+                ],
+                "min": 38.0110128630497,
+                "max": 39.4732682763811,
+                "avg": 38.62844235751967,
+                "median": 38.40104593312819,
+                "pct25": 38.206029398088944,
+                "pct75": 38.93715710475465
+              },
+              "time_to_first_token_s": {
+                "value": [
+                  2.53429051825,
+                  2.5795198752500004,
+                  2.419247499
+                ],
+                "min": 2.419247499,
+                "max": 2.5795198752500004,
+                "avg": 2.5110192975000003,
+                "median": 2.53429051825,
+                "pct25": 2.4767690086250003,
+                "pct75": 2.5569051967500003
+              },
+              "first_init_time_ms": 2656.5874599999997,
+              "non_first_init_time_ms": {
+                "value": [
+                  147.114375,
+                  153.620541
+                ],
+                "min": 147.114375,
+                "max": 153.620541,
+                "avg": 150.367458,
+                "median": 150.367458,
+                "pct25": 148.7409165,
+                "pct75": 151.9939995
+              }
+            },
+            "status": "ok",
+            "elapsed_s": 26.89134383201599,
+            "memory_peak": {
+              "resident": 2074292224,
+              "hwm": 2074292224,
+              "anon": 921563136,
+              "file": 1152729088,
+              "samples": 246,
+              "note": "the app's /proc/<pid>/status every 100 ms on the device; anon includes RssShmem"
+            },
+            "requested_prefill_tokens": 1024
+          }
+        ],
+        "storage": {
+          "apk_bytes": 101804156,
+          "installed_code_dir_kib": "212468",
+          "app_data_dir_kib": "1728",
+          "benchmark_cache_dirs": [],
+          "external_files_dir_kib": "6101356",
+          "model_file_bytes": 2588147712
+        },
+        "host_load": {
+          "before": {
+            "loadavg": [
+              16.72,
+              14.84,
+              11.88
+            ],
+            "others_pcpu": 730.2,
+            "top_others": [
+              "135.1 Google Chrome",
+              "106.3 mediaanalysisd",
+              "78.4 ampscansvc",
+              "43.3 WindowServer"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              13.2,
+              14.36,
+              12.13
+            ],
+            "others_pcpu": 526.0,
+            "top_others": [
+              "107.7 ampscansvc",
+              "105.1 mediaanalysisd",
+              "41.6 Google Chrome Helper (Aperitif Renderer)",
+              "37.3 WindowServer"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "gpu",
+      "kind": "gallery_app",
+      "workaround": false,
+      "raw": {
+        "harness": "gallery_bench",
+        "app": "com.google.ai.edge.gallery 1.0.25",
+        "model": "Gemma-4-E2B-it",
+        "accelerator": "gpu",
+        "decode_tokens": 128,
+        "runs": 3,
+        "emulator_workaround": false,
+        "results": [
+          {
+            "status": "crashed",
+            "elapsed_s": 15.613708972930908,
+            "crash_log": [
+              "12-18 14:04:28.177  6379  6568 E AndroidRuntime: Process: com.google.ai.edge.gallery, PID: 6379",
+              "12-18 14:04:28.177  6379  6568 E AndroidRuntime: com.google.ai.edge.litertlm.LiteRtLmJniException: Failed to create engine: UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]"
+            ],
+            "memory_peak": {
+              "resident": 405131264,
+              "hwm": 428130304,
+              "anon": 220774400,
+              "file": 184356864,
+              "samples": 40,
+              "note": "the app's /proc/<pid>/status every 100 ms on the device; anon includes RssShmem"
+            },
+            "requested_prefill_tokens": 128
+          }
+        ],
+        "storage": {
+          "apk_bytes": 101804156,
+          "installed_code_dir_kib": "212468",
+          "app_data_dir_kib": "1752",
+          "benchmark_cache_dirs": [
+            "16",
+            "benchmark_1797624267982"
+          ],
+          "external_files_dir_kib": "6101356",
+          "model_file_bytes": 2588147712
+        },
+        "host_load": {
+          "before": {
+            "loadavg": [
+              13.2,
+              14.36,
+              12.13
+            ],
+            "others_pcpu": 664.5,
+            "top_others": [
+              "94.5 mediaanalysisd",
+              "74.5 ampscansvc",
+              "69.0 Google Chrome Helper (Aperitif Renderer)",
+              "49.9 WindowServer"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              10.37,
+              13.49,
+              11.92
+            ],
+            "others_pcpu": 261.9,
+            "top_others": [
+              "89.5 ampscansvc",
+              "36.6 Google Chrome Helper (Aperitif Renderer)",
+              "28.1 ampdaemon",
+              "27.1 WindowServer"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "device": {
+    "serial": "emulator-5554",
+    "avd": "iag_api35",
+    "fingerprint": "google/sdk_gphone64_arm64/emu64a:15/AE3A.240806.043/12960925:userdebug/dev-keys",
+    "abi": "arm64-v8a",
+    "cpus": 8,
+    "mem_total_kib": 16357788,
+    "cpu_features": "Features\t: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 asimddp sha512 asimdfhm dit uscat ilrcpc flagm sb paca pacg dcpodp sve2 flagm2 frint svei8mm svebf16 bf16 afp smei16i64 smef64f64 smei8i32 smef16f32 smeb16f32 smef32f32 ebf16 sveebf16 sve2p1 sme2 sme2p1 smei16i32 smebi32i32 smeb16b16 smef16f16",
+    "gpu": {
+      "egl": "emulation",
+      "vulkan": "ranchu",
+      "opencl": "none (emulator)"
+    },
+    "workaround": "litert_bench runs with LD_PRELOAD=libhwcap_mask.so: the emulator advertises SVE2 hwcaps the Apple Silicon host cannot execute (SIGILL in XNNPACK sve2 kernels otherwise)"
+  },
+  "host_at_end": {
+    "model": "Mac17,8",
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      10.37,
+      13.49,
+      11.92
+    ],
+    "top_processes_pcpu": [
+      "134.0 qemu-system-aarch64",
+      "91.4 ampscansvc",
+      "29.4 WindowServer",
+      "28.9 ampdaemon",
+      "10.0 iTerm2",
+      "8.3 Google Chrome Helper (Aperitif Renderer)",
+      "7.7 fseventsd",
+      "6.6 mds_stores"
+    ]
+  },
+  "ended_at": "2026-12-18T14:04:41-06:00",
+  "load_note": "final run: declared quiet machine (no builds running)"
+}

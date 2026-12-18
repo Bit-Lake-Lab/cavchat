@@ -136,9 +136,22 @@ where two files measured the same thing.
 
 Details, flags and known limits are in [google/README.md](google/README.md) and
 [ours/README.md](ours/README.md). The final numbers are in
-[results/REPORT.md](results/REPORT.md). The earlier busy-machine runs, and their report
-and notes, are kept in [results/preliminary/](results/preliminary/). `report.py` does not
-read them.
+[results/REPORT.md](results/REPORT.md), and what they mean is in
+[../docs/COMPARISON.md](../docs/COMPARISON.md). The earlier busy-machine runs, and their
+report and notes, are kept in [results/preliminary/](results/preliminary/). `report.py`
+does not read them.
+
+The final run of 2026-12-18 had two passes:
+
+- **First pass, 11:45–13:04.** `run-all.sh --quiet-machine`. Google's E4B on the macOS GPU
+  decoded at half the speed it reached later, with no CPU load to explain it: something
+  else was using the GPU.
+- **Second pass, 13:08–15:20.** Every block was run again with the same scripts, block by
+  block, and some a third time where another job's build showed up in `host_load`.
+
+Every row of the report comes from the second pass: the first pass's files are still in
+`results/`, listed as "every entry replaced by a newer file". The blocks where a build
+still ran at some point are named in the report's host-load table.
 
 ## Result files
 
