@@ -56,7 +56,27 @@ import com.bitlakelab.iagallery.feature.chat.MessageRole
 import com.bitlakelab.iagallery.feature.chat.MessageStats
 import com.bitlakelab.iagallery.platform.rememberClipboard
 import com.bitlakelab.iagallery.platform.rememberTextSharer
-import com.mikepenz.markdown.m3.Markdown
+import com.mikepenz.markdown.compose.components.markdownComponents
+import com.mikepenz.markdown.m3.elements.MarkdownCheckBox
+import com.mikepenz.markdown.m3.markdownColor
+import com.mikepenz.markdown.m3.markdownTypography
+import com.mikepenz.markdown.model.markdownAnimations
+import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
+import org.intellij.markdown.parser.MarkdownParser
+import org.intellij.markdown.parser.CancellationToken
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
 @Composable
@@ -70,24 +90,86 @@ fun MessageList(
     extra: @Composable (ChatMessageRecord) -> Unit = {},
 ) {
     val state = rememberLazyListState()
+    val follow = rememberFollowBottom(state, messages)
     val last = messages.lastOrNull()
-    LaunchedEffect(messages.size, last?.text?.length) {
-        if (messages.isNotEmpty()) state.animateScrollToItem(messages.lastIndex)
-    }
-    LazyColumn(
-        state = state, modifier = modifier.fillMaxSize().testTag("messages"),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        items(messages, key = { it.id }) { m ->
-            when (m.role) {
-                MessageRole.User -> UserBubble(m, readMedia)
-                MessageRole.Assistant -> AssistantMessage(m, busy && m.id == last?.id, agentName, onSpeak, extra)
-                MessageRole.Tool -> ToolMessage(m, readMedia)
-                MessageRole.Info -> InfoMessage(m.text)
+    val scope = rememberCoroutineScope()
+    Box(modifier.fillMaxSize()) {
+        LazyColumn(
+            state = state, modifier = Modifier.fillMaxSize().nestedScroll(follow.connection).testTag("messages"),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(messages, key = { it.id }) { m ->
+                when (m.role) {
+                    MessageRole.User -> UserBubble(m, readMedia)
+                    MessageRole.Assistant -> AssistantMessage(m, busy && m.id == last?.id, agentName, onSpeak, extra)
+                    MessageRole.Tool -> ToolMessage(m, readMedia)
+                    MessageRole.Info -> InfoMessage(m.text)
+                }
             }
         }
+        AnimatedVisibility(
+            visible = !follow.following && state.canScrollForward,
+            enter = fadeIn(), exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+        ) {
+            SmallFloatingActionButton(
+                onClick = { follow.following = true; scope.launch { state.scrollToEnd() } },
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.testTag("scroll-to-bottom"),
+            ) { Icon(Icons.Outlined.KeyboardArrowDown, "Scroll to the bottom") }
+        }
     }
+}
+
+/** Whether a chat list keeps its newest line in view, and what stops it. */
+@Stable
+class FollowBottom {
+    /** True while the list sticks to its end; the user scrolling back stops it, reaching the end again resumes it. */
+    var following by mutableStateOf(true)
+
+    /** Notices the user's own scrolling (finger, wheel, fling), not the list's programmatic scrolls. */
+    val connection = object : NestedScrollConnection {
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (consumed.y > 0f) following = false // the list moved towards older messages
+            return Offset.Zero
+        }
+    }
+}
+
+/**
+ * Standard chat scrolling: while [FollowBottom.following], the list is kept at its end as the
+ * answer grows, without animation (a jump per token would fight the layout); when the user scrolls
+ * up it stays where they put it; a new message from the user follows again.
+ */
+@Composable
+fun rememberFollowBottom(state: LazyListState, messages: List<ChatMessageRecord>): FollowBottom {
+    val follow = remember { FollowBottom() }
+    // a message the user just sent brings the list back to the end
+    val lastUserId = messages.lastOrNull { it.role == MessageRole.User }?.id
+    LaunchedEffect(lastUserId) {
+        if (lastUserId != null) { follow.following = true; state.scrollToEnd() }
+    }
+    LaunchedEffect(state) {
+        // grew past the end while following: go to the new end (once per change, no animation)
+        launch {
+            snapshotFlow { follow.following && state.canScrollForward }
+                .collect { behind -> if (behind && !state.isScrollInProgress) state.scrollToEnd() }
+        }
+        // the user scrolled back to the end: follow again
+        launch {
+            snapshotFlow { state.canScrollForward }.collect { more -> if (!more) follow.following = true }
+        }
+    }
+    return follow
+}
+
+/** Puts the end of the last item at the bottom of the viewport. */
+suspend fun LazyListState.scrollToEnd() {
+    val n = layoutInfo.totalItemsCount
+    if (n == 0) return
+    // an offset past the item's end: the list stops at its real end
+    scrollToItem(n - 1, scrollOffset = Int.MAX_VALUE / 4)
 }
 
 @Composable
@@ -161,7 +243,7 @@ private fun AssistantMessage(
         }
         when {
             m.text.isEmpty() && streaming -> TypingDots()
-            m.text.isNotEmpty() -> Markdown(content = m.text, modifier = Modifier.fillMaxWidth())
+            m.text.isNotEmpty() -> ChatMarkdown(m.text, Modifier.fillMaxWidth())
         }
         m.toolCalls.forEach { call ->
             Text(
@@ -187,6 +269,23 @@ private fun AssistantMessage(
         }
         if (showStats) m.stats?.let { StatsCard(it) }
     }
+}
+
+/**
+ * Markdown that stays on screen while it streams: the last render is kept while the new text is
+ * parsed (no blank frame per token), and text blocks do not animate their size.
+ */
+@Composable
+fun ChatMarkdown(text: String, modifier: Modifier = Modifier) {
+    val flavour = remember { GFMFlavourDescriptor() }
+    val parser = remember(flavour) { MarkdownParser(flavour, cancellationToken = CancellationToken.NonCancellable) }
+    val animations = markdownAnimations(animateTextSize = { this })
+    com.mikepenz.markdown.compose.Markdown(
+        content = text, colors = markdownColor(), typography = markdownTypography(),
+        modifier = modifier, flavour = flavour, parser = parser, animations = animations,
+        components = markdownComponents(checkbox = { MarkdownCheckBox(it.content, it.node, it.typography.text) }),
+        retainState = true,
+    )
 }
 
 @Composable

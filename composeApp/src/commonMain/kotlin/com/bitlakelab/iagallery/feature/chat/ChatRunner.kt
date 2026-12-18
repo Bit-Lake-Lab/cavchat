@@ -80,19 +80,37 @@ sealed interface RunUpdate {
     data class Done(val response: ChatResponse, val stats: MessageStats) : RunUpdate
 }
 
-/** Streams one request and measures it from the app's side as well as the runtime's. */
-fun MeshClient.run(model: String, request: ChatRequest): Flow<RunUpdate> = flow {
+/** The shortest time between two [RunUpdate.Text]: about 30 updates a second, whatever the decode speed. */
+const val TEXT_UPDATE_MS = 33L
+
+/**
+ * Streams one request and measures it from the app's side as well as the runtime's. The text is
+ * handed on at most every [TEXT_UPDATE_MS] (the first piece at once, the rest before [RunUpdate.Done]),
+ * so a fast model does not redraw the screen for every token.
+ */
+fun MeshClient.run(model: String, request: ChatRequest, textUpdateMs: Long = TEXT_UPDATE_MS): Flow<RunUpdate> = flow {
     val start = TimeSource.Monotonic.markNow()
     var firstMs = -1L
     val text = StringBuilder()
+    var lastText: TimeSource.Monotonic.ValueTimeMark? = null
+    var pending = false
     chatStream(model, request).collect { ev ->
         when (ev) {
             is ChatEvent.Delta -> {
                 if (firstMs < 0) firstMs = start.elapsedNow().inWholeMilliseconds
                 text.append(ev.text)
-                emit(RunUpdate.Text(text.toString(), firstMs))
+                val last = lastText
+                if (last == null || last.elapsedNow().inWholeMilliseconds >= textUpdateMs) {
+                    emit(RunUpdate.Text(text.toString(), firstMs))
+                    lastText = TimeSource.Monotonic.markNow()
+                    pending = false
+                } else {
+                    pending = true
+                }
             }
             is ChatEvent.Done -> {
+                if (pending) emit(RunUpdate.Text(text.toString(), firstMs))
+                pending = false
                 val r = ev.response
                 val latency = start.elapsedNow().inWholeMilliseconds
                 val t = r.timings

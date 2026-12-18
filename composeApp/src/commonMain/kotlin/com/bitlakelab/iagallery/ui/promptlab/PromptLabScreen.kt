@@ -57,7 +57,6 @@ import com.bitlakelab.iagallery.ui.common.GalleryTopBar
 import com.bitlakelab.iagallery.ui.models.ModelGate
 import com.bitlakelab.iagallery.ui.models.ModelSelectorChip
 import com.bitlakelab.iagallery.feature.promptlab.PromptTemplates
-import com.mikepenz.markdown.m3.Markdown
 
 @Composable
 fun PromptLabScreen(vm: PromptLabViewModel, onBack: () -> Unit, onOpenModels: () -> Unit) {
@@ -174,7 +173,7 @@ private fun ResponsePanel(s: PromptLabViewModel.State) {
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 s.output.isEmpty() && s.running -> Text("…", style = MaterialTheme.typography.titleLarge)
-                else -> Markdown(content = s.output, modifier = Modifier.fillMaxWidth().testTag("response"))
+                else -> com.bitlakelab.iagallery.ui.chat.ChatMarkdown(s.output, Modifier.fillMaxWidth().testTag("response"))
             }
             s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             if (s.finishReason == "cancelled") Text("Stopped", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
