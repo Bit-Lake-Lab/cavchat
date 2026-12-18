@@ -56,6 +56,22 @@ starter prompts). Agent Skills extends `ChatViewModel.respond` with its tool loo
 - **Messages.** Markdown (multiplatform-markdown-renderer), collapsible thinking, copy, share
   (Android share sheet, iOS activity sheet, desktop clipboard) and a stats card per answer.
 
+### Ask Image and Audio Scribe
+
+Both are the chat screen with attachments. Ask Image takes photos from the gallery (Android
+photo picker, iOS PHPicker), the camera (Android and iOS) or a file (desktop), normalized to
+JPEG/PNG of at most 2048 px. Audio Scribe takes an audio file (decoded to 16-bit mono WAV:
+MediaCodec, AVAudioFile, Java Sound) or a recording from the microphone (`media/Audio.kt`:
+AudioRecord, AVAudioRecorder, a Java Sound line; 16 kHz mono, at most 30 s), with starter
+prompts to transcribe, translate or summarize. Clips play back in the conversation.
+
+**Gating.** A feature needs the model's catalog capability (`image`, `audio`); without it the
+screen says "not supported by this model yet". The catalog can list a capability the runtime
+does not run yet: `engine/RuntimeSupport` learns that from the runtime's answer to the first
+request with an image or a clip (`MESH-E-UNSUPPORTED`, or cavs-mesh 650b48c's
+`MESH-E-INVALID` "sequence, expected a string"), marks the model, shows the same banner and
+leaves the refused attachments out of the following requests.
+
 ### Prompt Lab
 
 `ui/promptlab` with the templates in `feature/promptlab/PromptTemplates.kt`: free form, rewrite

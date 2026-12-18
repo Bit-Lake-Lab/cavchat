@@ -68,6 +68,24 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
      */
     val acceptLicense: Boolean get() = flag("accept-license")
 
+    /**
+     * `--iag-attach=<path>[,<path>]`: files on this machine (desktop, the iOS simulator) attached to
+     * the launch prompt: images, or audio (WAV, or what the platform decodes).
+     */
+    fun attachments(): List<com.bitlakelab.iagallery.ui.chat.PendingAttachment> =
+        options.values["attach"].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull { path ->
+            val bytes = com.bitlakelab.iagallery.platform.Files.readBytes(path) ?: return@mapNotNull null
+            val name = path.substringAfterLast('/')
+            val ext = name.substringAfterLast('.').lowercase()
+            val image = mapOf("jpg" to "image/jpeg", "jpeg" to "image/jpeg", "png" to "image/png", "webp" to "image/webp")[ext]
+            if (image != null) {
+                com.bitlakelab.iagallery.ui.chat.PendingAttachment(com.bitlakelab.iagallery.ui.chat.PendingAttachment.Kind.Image, name, image, bytes)
+            } else {
+                val wav = com.bitlakelab.iagallery.media.AudioFiles.toWav(bytes, "audio/$ext") ?: return@mapNotNull null
+                com.bitlakelab.iagallery.ui.chat.PendingAttachment(com.bitlakelab.iagallery.ui.chat.PendingAttachment.Kind.Audio, name, "audio/wav", wav)
+            }
+        }
+
     private fun flag(key: String) = options.values[key]?.lowercase() in setOf("1", "true", "yes")
 
     /** The prompt, for the screen of [taskId] when the launch opened it; once. */

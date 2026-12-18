@@ -108,17 +108,23 @@ private fun ChatBody(
     val feature = vm.feature
     var text by rememberSaveable { mutableStateOf("") }
     val attachments = remember { mutableStateListOf<PendingAttachment>() }
-    val supported = feature.requires == null || entry.has(feature.requires)
-    val images = feature.images && entry.has(Capability.IMAGE)
-    val audio = feature.audio && entry.has(Capability.AUDIO)
+    val unsupported by vm.support.unsupported.collectAsStateWithLifecycle()
+    fun can(capability: String) = entry.has(capability) && capability !in unsupported[entry.id].orEmpty()
+    val supported = feature.requires == null || can(feature.requires)
+    val images = feature.images && can(Capability.IMAGE)
+    val audio = feature.audio && can(Capability.AUDIO)
     fun send(t: String) {
         vm.send(t, attachments.toList()); text = ""; attachments.clear()
     }
     Column(Modifier.fillMaxSize()) {
         if (!supported) {
+            val what = if (feature.requires == Capability.IMAGE) "images" else "audio"
             Banner(
-                "${entry.displayName} does not take ${if (feature.requires == Capability.IMAGE) "images" else "audio"} yet: " +
-                    "not supported by this model yet. Pick another model, or wait for the runtime to add it.",
+                if (entry.has(feature.requires!!)) {
+                    "${entry.displayName} takes $what, but this runtime does not run it yet: not supported by this model yet."
+                } else {
+                    "${entry.displayName} does not take $what: not supported by this model yet. Pick another model."
+                },
                 kind = BannerKind.Warning, modifier = Modifier.padding(12.dp),
             )
         } else if (!entry.runnable) {

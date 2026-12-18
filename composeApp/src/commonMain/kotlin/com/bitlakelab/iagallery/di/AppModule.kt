@@ -5,6 +5,7 @@ import com.bitlakelab.iagallery.LaunchOptions
 import com.bitlakelab.iagallery.LaunchRequests
 import com.bitlakelab.iagallery.catalog.CatalogRepository
 import com.bitlakelab.iagallery.engine.EngineManager
+import com.bitlakelab.iagallery.engine.RuntimeSupport
 import com.bitlakelab.iagallery.resources.Res
 import com.bitlakelab.iagallery.settings.SettingsRepository
 import com.bitlakelab.iagallery.feature.chat.ConversationStore
@@ -50,6 +51,7 @@ val appModule = module {
     }
     single { ModelManager(get(), get(), get(), get(), get(APP_SCOPE)) }
     single { ConversationStore(get()) }
+    single { RuntimeSupport() }
     single { LaunchRequests() }
     single { AppStartup(get(), get(), get(), get(APP_SCOPE)) }
     viewModel { HomeViewModel(get(), get()) }
@@ -57,7 +59,7 @@ val appModule = module {
     viewModel { p -> ModelsViewModel(p.getOrNull(), get(), get(), get(), get(), get()) }
     viewModel { p -> ModelInfoViewModel(p.get(), get(), get()) }
     viewModel { p -> PromptLabViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get()) }
-    viewModel { p -> ChatViewModel(p.get(), p.getOrNull(), get(), get(), get(), get(), get(), get()) }
+    viewModel { p -> ChatViewModel(p.get(), p.getOrNull(), get(), get(), get(), get(), get(), get(), get()) }
 }
 
 /** Starts Koin with the platform's module (which provides [com.bitlakelab.iagallery.platform.Platform]). */

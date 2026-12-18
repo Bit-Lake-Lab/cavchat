@@ -20,12 +20,18 @@ class TestPlatform(
 }
 
 /** The app's core wired the way Koin wires it, on the demo engine, in a scratch data dir. */
-class TestApp(scope: kotlinx.coroutines.CoroutineScope, catalogJson: String = DEFAULT_CATALOG, ramGb: Long = 8) {
+class TestApp(
+    scope: kotlinx.coroutines.CoroutineScope,
+    catalogJson: String = DEFAULT_CATALOG,
+    ramGb: Long = 8,
+    /** A runtime stand-in; without it the app runs on the demo engine. */
+    runtime: ((com.bitlakelab.cavs.mesh.MeshConfig) -> com.bitlakelab.iagallery.engine.MeshClient)? = null,
+) {
     val platform = TestPlatform(totalRamBytes = ramGb * 1024 * 1024 * 1024)
     val settings = com.bitlakelab.iagallery.settings.SettingsRepository(platform).also {
-        it.update { s -> s.copy(engineMode = com.bitlakelab.iagallery.settings.EngineMode.Demo) }
+        if (runtime == null) it.update { s -> s.copy(engineMode = com.bitlakelab.iagallery.settings.EngineMode.Demo) }
     }
-    val engines = com.bitlakelab.iagallery.engine.EngineManager(settings, platform, scope) { error("no runtime") }
+    val engines = com.bitlakelab.iagallery.engine.EngineManager(settings, platform, scope, runtime ?: { error("no runtime") })
     val catalog = com.bitlakelab.iagallery.catalog.CatalogRepository(
         settings, platform, engines,
         io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine { respond("", io.ktor.http.HttpStatusCode.NotFound) }),

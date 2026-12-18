@@ -57,6 +57,7 @@ the same everywhere:
 | `source` | the CAVS DB server URL (kept in the settings) |
 | `token`, `token-file` | the server's bearer token, or a file on this machine holding it (kept in the settings) |
 | `catalog` | a catalog URL, or a file path on this machine (desktop, iOS simulator), loaded at start |
+| `attach` | files on this machine (desktop, iOS simulator) attached to the launch prompt, comma-separated: images, or audio |
 
 ```sh
 # desktop
