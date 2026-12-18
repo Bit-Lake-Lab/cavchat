@@ -56,6 +56,15 @@ starter prompts). Agent Skills extends `ChatViewModel.respond` with its tool loo
 - **Messages.** Markdown (multiplatform-markdown-renderer), collapsible thinking, copy, share
   (Android share sheet, iOS activity sheet, desktop clipboard) and a stats card per answer.
 
+### Prompt Lab
+
+`ui/promptlab` with the templates in `feature/promptlab/PromptTemplates.kt`: free form, rewrite
+tone, summarize text and code snippet, each with its option (tone, style, language) and example
+inputs. Each run is one turn with no session, so nothing of an earlier run is reused; the
+answer streams with stop, copy, share and the same stats card as the chat. Inputs run before
+are kept in `<data>/prompt-lab/history.json`. Wide windows put the prompt and the answer side
+by side.
+
 ### Launch options
 
 `Launch.kt`: `--iag-route`, `--iag-prompt`, `--iag-download`, `--iag-engine`, `--iag-source`

@@ -113,7 +113,15 @@ data class ChatMessage(
     val parts: List<Part>,
     val toolCalls: List<ToolCall> = emptyList(),
     val toolCallId: String? = null,
-)
+) {
+    companion object {
+        fun system(text: String) = ChatMessage(Role.System, listOf(Part.Text(text)))
+        fun user(text: String) = ChatMessage(Role.User, listOf(Part.Text(text)))
+        fun assistant(text: String) = ChatMessage(Role.Assistant, listOf(Part.Text(text)))
+        fun tool(toolCallId: String, result: String) =
+            ChatMessage(Role.Tool, listOf(Part.Text(result)), toolCallId = toolCallId)
+    }
+}
 
 enum class Role { System, User, Assistant, Tool }
 
