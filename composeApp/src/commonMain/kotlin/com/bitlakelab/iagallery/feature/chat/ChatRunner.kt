@@ -20,6 +20,9 @@ object ChatRequests {
         history: List<ChatMessageRecord>,
         systemPrompt: String?,
         readMedia: (String) -> ByteArray?,
+        /** Off when the model cannot take them: earlier attachments are left out of the request. */
+        images: Boolean = true,
+        audio: Boolean = true,
     ): List<ChatMessage> = buildList {
         if (!systemPrompt.isNullOrBlank()) add(ChatMessage(Role.System, listOf(Part.Text(systemPrompt))))
         history.forEach { m ->
@@ -28,8 +31,8 @@ object ChatRequests {
                     ChatMessage(
                         Role.User,
                         buildList {
-                            m.images.forEach { p -> readMedia(p)?.let { add(Part.Image(it, mimeOf(p))) } }
-                            m.audio.forEach { p -> readMedia(p)?.let { add(Part.Audio(it)) } }
+                            if (images) m.images.forEach { p -> readMedia(p)?.let { add(Part.Image(it, mimeOf(p))) } }
+                            if (audio) m.audio.forEach { p -> readMedia(p)?.let { add(Part.Audio(it)) } }
                             if (m.text.isNotEmpty() || isEmpty()) add(Part.Text(m.text))
                         },
                     ),

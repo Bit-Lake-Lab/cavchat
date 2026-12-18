@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.bitlakelab.iagallery.LaunchRequests
 import com.bitlakelab.iagallery.catalog.CatalogEntry
 import com.bitlakelab.iagallery.catalog.CatalogRepository
+import com.bitlakelab.iagallery.catalog.Capability
 import com.bitlakelab.iagallery.engine.EngineManager
+import com.bitlakelab.iagallery.engine.RuntimeSupport
 import com.bitlakelab.iagallery.feature.chat.ChatFeature
 import com.bitlakelab.iagallery.feature.chat.ChatMessageRecord
 import com.bitlakelab.iagallery.feature.chat.ChatRequests
@@ -51,6 +53,7 @@ open class ChatViewModel(
     protected val settings: SettingsRepository,
     protected val store: ConversationStore,
     launch: LaunchRequests? = null,
+    val support: RuntimeSupport = RuntimeSupport(),
 ) : ViewModel() {
     val host = ModelHost(listOf(feature.modelTask), initialModelId, manager, catalog, settings, viewModelScope)
 
@@ -78,7 +81,7 @@ open class ChatViewModel(
                     }
                 }
                 host.readiness.first { it is ModelHost.Readiness.Ready }
-                send(prompt)
+                send(prompt, launch.attachments())
             }
         }
     }
@@ -143,7 +146,10 @@ open class ChatViewModel(
         val system = listOf(config.systemPrompt.ifBlank { feature.defaultSystemPrompt }, extraSystem.orEmpty())
             .filter { it.isNotBlank() }.joinToString("\n\n")
         val c = _conversation.value
-        val messages = ChatRequests.messages(c.messages, system, store::read)
+        val messages = ChatRequests.messages(
+            c.messages, system, store::read,
+            images = support.supports(entry, Capability.IMAGE), audio = support.supports(entry, Capability.AUDIO),
+        )
         val request = ChatRequests.request(
             messages, config, session = sessionId(entry), tools = tools,
             reasoning = config.thinking && entry.has(com.bitlakelab.iagallery.catalog.Capability.THINKING),
@@ -170,7 +176,18 @@ open class ChatViewModel(
             upsert(current.copy(finishReason = "cancelled"))
             throw e
         } catch (t: Throwable) {
-            upsert(current.copy(error = ModelManager.describe(t)))
+            val lastUser = c.messages.lastOrNull { it.role == MessageRole.User }
+            val media = buildList {
+                if (lastUser?.images?.isNotEmpty() == true) add(Capability.IMAGE)
+                if (lastUser?.audio?.isNotEmpty() == true) add(Capability.AUDIO)
+            }
+            if (media.isNotEmpty() && RuntimeSupport.isUnsupported(t)) {
+                media.forEach { support.markUnsupported(entry.id, it) }
+                val what = media.joinToString(" and ") { if (it == Capability.IMAGE) "images" else "audio" }
+                upsert(current.copy(error = "${entry.displayName} does not take $what on this runtime yet: not supported by this model yet. (${ModelManager.describe(t)})"))
+            } else {
+                upsert(current.copy(error = ModelManager.describe(t)))
+            }
             return null
         }
     }

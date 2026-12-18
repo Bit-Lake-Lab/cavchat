@@ -26,7 +26,9 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -99,15 +102,7 @@ private fun UserBubble(m: ChatMessageRecord, readMedia: (String) -> ByteArray?) 
                 )
             }
         }
-        m.audio.forEach { _ ->
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.padding(bottom = 4.dp)) {
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.GraphicEq, null)
-                    Spacer(Modifier.size(6.dp))
-                    Text("Audio clip", style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
+        m.audio.forEach { p -> AudioClip(p, readMedia) }
         if (m.text.isNotEmpty()) {
             Surface(
                 shape = RoundedCornerShape(20.dp, 4.dp, 20.dp, 20.dp), color = MaterialTheme.colorScheme.primaryContainer,
@@ -115,6 +110,24 @@ private fun UserBubble(m: ChatMessageRecord, readMedia: (String) -> ByteArray?) 
             ) {
                 Text(m.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
+        }
+    }
+}
+
+@Composable
+private fun AudioClip(path: String, readMedia: (String) -> ByteArray?) {
+    val player = com.bitlakelab.iagallery.media.rememberAudioPlayer()
+    val playing by player.playing.collectAsStateWithLifecycle()
+    val bytes = remember(path) { readMedia(path) }
+    val seconds = remember(bytes) { bytes?.let { com.bitlakelab.iagallery.media.Wav.info(it)?.durationMs }?.let { it / 1000.0 } }
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.padding(bottom = 4.dp)) {
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { if (playing) player.stop() else bytes?.let(player::play) }, enabled = bytes != null) {
+                Icon(if (playing) Icons.Outlined.Stop else Icons.Outlined.PlayArrow, if (playing) "Stop" else "Play")
+            }
+            Icon(Icons.Outlined.GraphicEq, null)
+            Spacer(Modifier.size(6.dp))
+            Text("Audio clip" + (seconds?.let { " · ${oneDecimal(it)} s" } ?: ""), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 12.dp))
         }
     }
 }

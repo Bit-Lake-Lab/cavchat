@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.FilledIconButton
@@ -30,7 +31,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,7 +89,10 @@ fun Composer(
                     IconButton(onClick = pickImage, enabled = enabled && !busy) { Icon(Icons.Outlined.Image, "Add an image") }
                     if (camera != null) IconButton(onClick = camera, enabled = enabled && !busy) { Icon(Icons.Outlined.PhotoCamera, "Take a photo") }
                 }
-                if (audio) IconButton(onClick = pickAudio, enabled = enabled && !busy) { Icon(Icons.Outlined.AudioFile, "Add an audio file") }
+                if (audio) {
+                    IconButton(onClick = pickAudio, enabled = enabled && !busy) { Icon(Icons.Outlined.AudioFile, "Add an audio file") }
+                    RecordButton(enabled = enabled && !busy) { wav -> onAttach(PendingAttachment(PendingAttachment.Kind.Audio, "Recording", "audio/wav", wav)) }
+                }
                 extraActions()
                 OutlinedTextField(
                     value = text, onValueChange = onText, modifier = Modifier.weight(1f).testTag("chat-input"),
@@ -97,6 +108,43 @@ fun Composer(
                 }
             }
         }
+    }
+}
+
+/** Tap to record, tap again to stop; stops by itself at [AudioFiles.MAX_SECONDS]. */
+@Composable
+private fun RecordButton(enabled: Boolean, onRecorded: (ByteArray) -> Unit) {
+    val recorder = com.bitlakelab.iagallery.media.rememberAudioRecorder()
+    val askMic = com.bitlakelab.iagallery.media.rememberMicPermission()
+    val recording by recorder.recording.collectAsStateWithLifecycle()
+    val level by recorder.level.collectAsStateWithLifecycle()
+    var seconds by remember { mutableIntStateOf(0) }
+    var failed by remember { mutableStateOf(false) }
+    fun finish() { recorder.stop()?.let(onRecorded) }
+    LaunchedEffect(recording) {
+        seconds = 0
+        while (recording) {
+            kotlinx.coroutines.delay(1000)
+            seconds++
+            if (seconds >= com.bitlakelab.iagallery.media.AudioFiles.MAX_SECONDS) finish()
+        }
+    }
+    if (recording) {
+        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.padding(end = 4.dp)) {
+            Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size((10 + 14 * level.coerceIn(0f, 1f)).dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.error),
+                )
+                Text(" 0:${seconds.toString().padStart(2, '0')}", style = MaterialTheme.typography.labelLarge)
+                IconButton(onClick = ::finish, modifier = Modifier.testTag("stop-recording")) { Icon(Icons.Outlined.Stop, "Stop recording") }
+            }
+        }
+    } else {
+        IconButton(
+            onClick = { askMic { granted -> failed = !(granted && recorder.start()) } },
+            enabled = enabled, modifier = Modifier.testTag("record"),
+        ) { Icon(Icons.Outlined.Mic, if (failed) "Record (microphone unavailable)" else "Record audio") }
     }
 }
 
