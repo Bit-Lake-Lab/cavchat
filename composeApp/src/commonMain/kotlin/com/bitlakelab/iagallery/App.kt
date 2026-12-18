@@ -1,0 +1,88 @@
+package com.bitlakelab.iagallery
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Construction
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import com.bitlakelab.iagallery.settings.SettingsRepository
+import com.bitlakelab.iagallery.tasks.Tasks
+import com.bitlakelab.iagallery.ui.common.EmptyState
+import com.bitlakelab.iagallery.ui.common.GalleryTopBar
+import com.bitlakelab.iagallery.ui.home.HomeScreen
+import com.bitlakelab.iagallery.ui.settings.SettingsScreen
+import com.bitlakelab.iagallery.ui.theme.IaGalleryTheme
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+
+/** Where the app starts: a route other than Home when launched for one feature (benchmarks, deep links). */
+class Navigator(start: List<Route> = listOf(Route.Home)) {
+    val backStack = mutableStateListOf<Route>().apply { addAll(start) }
+
+    fun go(route: Route) {
+        backStack.add(route)
+    }
+
+    fun back() {
+        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+    }
+
+    fun replaceAll(route: Route) {
+        backStack.clear(); backStack.add(route)
+    }
+}
+
+@Composable
+fun App(navigator: Navigator = remember { Navigator() }) {
+    val settingsRepo = koinInject<SettingsRepository>()
+    val settings by settingsRepo.settings.collectAsStateWithLifecycle()
+    IaGalleryTheme(settings.theme) {
+        NavDisplay(
+            backStack = navigator.backStack,
+            onBack = { navigator.back() },
+            entryDecorators = listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator(),
+            ),
+            entryProvider = { route -> NavEntry(route) { Screen(route, navigator) } },
+        )
+    }
+}
+
+@Composable
+private fun Screen(route: Route, nav: Navigator) {
+    when (route) {
+        Route.Home -> HomeScreen(
+            vm = koinViewModel(),
+            onOpenTask = { nav.go(Route.Task(it)) },
+            onOpenModels = { nav.go(Route.Models()) },
+            onOpenBenchmark = { nav.go(Route.Benchmark()) },
+            onOpenSettings = { nav.go(Route.Settings) },
+        )
+        Route.Settings -> SettingsScreen(vm = koinViewModel(), onBack = nav::back)
+        is Route.Task -> TaskScreen(route, nav)
+        is Route.Models, is Route.ModelInfo, is Route.Benchmark -> Placeholder("Coming next", nav)
+    }
+}
+
+@Composable
+private fun TaskScreen(route: Route.Task, nav: Navigator) {
+    val task = Tasks.byId(route.taskId)
+    Placeholder(task?.label ?: route.taskId, nav)
+}
+
+@Composable
+private fun Placeholder(title: String, nav: Navigator) {
+    Scaffold(topBar = { GalleryTopBar(title, onBack = nav::back) }) { p ->
+        EmptyState(Icons.Outlined.Construction, title, "This feature is being built.", Modifier.padding(p))
+    }
+}

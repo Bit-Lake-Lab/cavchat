@@ -1,0 +1,53 @@
+package com.bitlakelab.iagallery.di
+
+import com.bitlakelab.iagallery.AppStartup
+import com.bitlakelab.iagallery.catalog.CatalogRepository
+import com.bitlakelab.iagallery.engine.EngineManager
+import com.bitlakelab.iagallery.resources.Res
+import com.bitlakelab.iagallery.settings.SettingsRepository
+import com.bitlakelab.iagallery.ui.home.HomeViewModel
+import com.bitlakelab.iagallery.ui.settings.SettingsViewModel
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.koin.core.KoinApplication
+import org.koin.core.context.startKoin
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
+import org.koin.core.qualifier.named
+import org.koin.dsl.module
+
+val APP_SCOPE = named("appScope")
+
+val appModule = module {
+    single(APP_SCOPE) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+    single { SettingsRepository(get()) }
+    single { EngineManager(get(), get(), get(APP_SCOPE)) }
+    single {
+        HttpClient {
+            install(HttpTimeout) {
+                connectTimeoutMillis = 5_000
+                requestTimeoutMillis = 30_000
+            }
+        }
+    }
+    single {
+        CatalogRepository(
+            settings = get(), platform = get(), engines = get(), http = get(),
+            bundled = { Res.readBytes("files/catalog.json").decodeToString() },
+            scope = get(APP_SCOPE),
+        )
+    }
+    single { AppStartup(get(), get(APP_SCOPE)) }
+    viewModel { HomeViewModel(get(), get()) }
+    viewModel { SettingsViewModel(get(), get(), get(), get()) }
+}
+
+/** Starts Koin with the platform's module (which provides [com.bitlakelab.iagallery.platform.Platform]). */
+fun initKoin(platformModule: Module): KoinApplication {
+    val app = startKoin { modules(platformModule, appModule) }
+    app.koin.get<AppStartup>().start()
+    return app
+}

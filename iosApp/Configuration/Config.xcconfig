@@ -1,0 +1,9 @@
+// Set TEAM_ID to build for a device. Simulator builds need no signing:
+//   xcodebuild ... -destination 'id=<simulator udid>' CODE_SIGNING_ALLOWED=NO
+TEAM_ID=
+
+PRODUCT_NAME=IAGallery
+PRODUCT_BUNDLE_IDENTIFIER=com.bitlakelab.iagallery
+
+CURRENT_PROJECT_VERSION=1
+MARKETING_VERSION=0.1.0

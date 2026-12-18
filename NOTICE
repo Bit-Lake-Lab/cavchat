@@ -1,0 +1,10 @@
+IA Gallery
+Copyright 2026 BitLake Lab
+
+This product includes features, prompts, skills, game logic and other assets ported from
+Google AI Edge Gallery (https://github.com/google-ai-edge/gallery),
+Copyright 2025-2026 Google LLC, licensed under the Apache License, Version 2.0.
+A copy of that licence is in licenses/Apache-2.0.txt. Files ported from it say so in a header.
+
+Models listed in the catalog are not part of this product: each carries its own licence
+(Gemma Terms of Use, Apache 2.0, CC BY 4.0, ...), shown in the app before download.

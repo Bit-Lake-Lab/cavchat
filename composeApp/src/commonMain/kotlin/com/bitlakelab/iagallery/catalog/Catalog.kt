@@ -1,0 +1,91 @@
+package com.bitlakelab.iagallery.catalog
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/**
+ * The model catalog (cavs-kmp docs/API.md §3), plus the "status" field the models track adds.
+ * One entry per model a user can pick; `model` is the name the runtime resolves at the source.
+ */
+@Serializable
+data class Catalog(
+    val schema: Int = 1,
+    val source: String? = null,
+    val models: List<CatalogEntry> = emptyList(),
+)
+
+@Serializable
+data class CatalogEntry(
+    val id: String,
+    val displayName: String,
+    val description: String = "",
+    val model: String,
+    val bytes: Long = 0,
+    val minRamGb: Double? = null,
+    val tasks: List<String> = emptyList(),
+    val capabilities: List<String> = emptyList(),
+    val defaults: ModelDefaults = ModelDefaults(),
+    val license: License? = null,
+    val origin: Origin? = null,
+    /** Set by the models track: whether the model is in the repository yet ("ready", "pending", "unsupported", ...). */
+    val status: String? = null,
+    /** Added on this device from a local file rather than from the catalog. */
+    val imported: Boolean = false,
+) {
+    fun supports(task: String): Boolean = task in tasks
+    fun has(capability: String): Boolean = capability in capabilities
+
+    /** Whether the source is expected to serve this model now. */
+    val downloadable: Boolean get() = status == null || status.lowercase() in READY_STATUSES
+
+    companion object {
+        val READY_STATUSES = setOf("ready", "available", "published", "served", "ok")
+    }
+}
+
+@Serializable
+data class ModelDefaults(
+    val topK: Int? = null,
+    val topP: Float? = null,
+    val temperature: Float? = null,
+    val maxTokens: Int? = null,
+    val maxContext: Int? = null,
+    val devices: List<String> = emptyList(),
+)
+
+@Serializable
+data class License(
+    val id: String,
+    val url: String? = null,
+    val mustAccept: Boolean = false,
+)
+
+@Serializable
+data class Origin(
+    val repo: String? = null,
+    val revision: String? = null,
+)
+
+/** Capability names used in the catalog. */
+object Capability {
+    const val TEXT = "text"
+    const val IMAGE = "image"
+    const val AUDIO = "audio"
+    const val TOOLS = "tools"
+    const val THINKING = "thinking"
+    const val EMBED = "embed"
+    const val EMBED_IMAGE = "embed_image"
+    const val TRANSCRIBE = "transcribe"
+    const val SPEAK = "speak"
+    const val SEGMENT = "segment"
+}
+
+val CatalogJson = Json {
+    ignoreUnknownKeys = true
+    isLenient = true
+    explicitNulls = false
+    encodeDefaults = true
+    prettyPrint = true
+}
+
+fun parseCatalog(text: String): Catalog = CatalogJson.decodeFromString(Catalog.serializer(), text)

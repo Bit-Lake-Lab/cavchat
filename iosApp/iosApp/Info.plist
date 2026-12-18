@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<key>CFBundleDisplayName</key>
+	<string>IA Gallery</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<!-- Models come from a CAVS DB server, often on the local network over plain HTTP. -->
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>IA Gallery downloads models from a CAVS DB server on your network.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>IA Gallery records audio for Audio Scribe and voice input; it is processed on this device.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>IA Gallery takes photos for Ask Image and the language teacher; they are processed on this device.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>IA Gallery searches and reads the photos you pick, on this device.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>IA Gallery turns your voice into text for dictation.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Mobile Actions can add a contact when you ask it to.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Mobile Actions can add a calendar event when you ask it to.</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+</dict>
+</plist>
