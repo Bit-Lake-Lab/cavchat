@@ -48,4 +48,8 @@ data class AppSettings(
     val ttsEngine: String = "system",
     val readAloud: Boolean = false,
     val language: String = "en-US",
+    /** The voice model's voice (Kokoro: `af_heart`, ...); empty for its default. */
+    val ttsVoice: String = "",
+    /** Read-aloud speed, 1 = normal. */
+    val ttsSpeed: Float = 1f,
 )

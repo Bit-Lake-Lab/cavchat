@@ -106,6 +106,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             SectionHeader("Speech")
+            SpeechSettings(vm, s)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Read answers aloud", modifier = Modifier.weight(1f))
                 Switch(checked = s.readAloud, onCheckedChange = { v -> vm.update { it.copy(readAloud = v) } })

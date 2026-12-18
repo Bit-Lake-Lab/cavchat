@@ -87,7 +87,7 @@ private class IosRecorder : AudioRecorder {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private class IosPlayer : AudioPlayer {
+internal class IosPlayer : AudioPlayer {
     override val playing = MutableStateFlow(false)
     private var player: AVAudioPlayer? = null
     private var watch: Job? = null

@@ -58,7 +58,7 @@ private class DesktopRecorder : AudioRecorder {
     }
 }
 
-private class DesktopPlayer : AudioPlayer {
+internal class DesktopPlayer : AudioPlayer {
     override val playing = MutableStateFlow(false)
     private var clip: Clip? = null
 

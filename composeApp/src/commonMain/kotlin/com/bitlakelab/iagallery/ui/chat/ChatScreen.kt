@@ -23,6 +23,9 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import com.bitlakelab.iagallery.feature.chat.MessageRole
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -116,6 +119,19 @@ private fun ChatBody(
     fun send(t: String) {
         vm.send(t, attachments.toList()); text = ""; attachments.clear()
     }
+    val voice = org.koin.compose.koinInject<com.bitlakelab.iagallery.feature.voice.VoiceService>()
+    val voiceError by voice.error.collectAsStateWithLifecycle()
+    val readAloud by org.koin.compose.koinInject<com.bitlakelab.iagallery.settings.SettingsRepository>().settings
+        .collectAsStateWithLifecycle().let { s -> remember { derivedStateOf { s.value.readAloud } } }
+    // Settings › Speech › Read answers aloud: an answer that just finished is read
+    val launchDownload = org.koin.compose.koinInject<com.bitlakelab.iagallery.LaunchRequests>().autoDownload
+    var wasBusy by remember { mutableStateOf(busy) }
+    LaunchedEffect(busy) {
+        if (wasBusy && !busy && readAloud) {
+            messages.lastOrNull()?.takeIf { it.role == MessageRole.Assistant && it.text.isNotBlank() }?.let { voice.read(it.text, allowDownload = launchDownload) }
+        }
+        wasBusy = busy
+    }
     Column(Modifier.fillMaxSize()) {
         if (!supported) {
             val what = if (feature.requires == Capability.IMAGE) "images" else "audio"
@@ -144,8 +160,11 @@ private fun ChatBody(
                     if (attachments.isEmpty() && (feature.requires == Capability.IMAGE || feature.requires == Capability.AUDIO)) text = s else send(s)
                 }
             } else {
-                MessageList(messages, busy, vm::readMedia, agentName = extras.agentName, onSpeak = extras.onSpeak, extra = extras.messageExtra)
+                MessageList(messages, busy, vm::readMedia, agentName = extras.agentName, onSpeak = extras.onSpeak ?: { t: String -> voice.read(t) }, extra = extras.messageExtra)
             }
+        }
+        voiceError?.let { e ->
+            Banner(e, kind = BannerKind.Warning, action = "Dismiss", onAction = voice::clearError, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
         }
         Composer(
             text = text, onText = { text = it }, attachments = attachments,
@@ -157,7 +176,10 @@ private fun ChatBody(
             onRemove = { attachments.remove(it) },
             busy = busy, enabled = supported, onSend = { send(text) }, onStop = vm::stop,
             images = images, audio = audio, placeholder = feature.placeholder,
-            extraActions = { extras.composerActions(this, { send(it) }, { t -> text = if (text.isBlank()) t else "$text $t" }) },
+            extraActions = {
+                com.bitlakelab.iagallery.ui.voice.DictateButton(enabled = supported && !busy) { t -> text = if (text.isBlank()) t else "$text $t" }
+                extras.composerActions(this, { send(it) }, { t -> text = if (text.isBlank()) t else "$text $t" })
+            },
         )
     }
 }

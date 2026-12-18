@@ -157,6 +157,22 @@ and the last action appended, and plays each call on the board. Seed names are m
 loosely and a call without a seed plants the selected one, since FunctionGemma 270M on this
 runtime sometimes writes "da daisy" or leaves the seed out.
 
+### Voice
+
+`feature/voice/Voice.kt`'s `VoiceService` does dictation and read-aloud, with the engines
+chosen in Settings › Speech (`asrEngine`, `ttsEngine`, `ttsVoice`, `ttsSpeed`, `language`):
+
+| | platform engine (`system`) | model |
+|---|---|---|
+| dictation | Android: `RecognizerIntent` (the recognizer listens itself); iOS: the Speech framework on the recorded clip; desktop: none, so the first downloaded speech-to-text model | the runtime's `transcribe` on the recorded clip (Parakeet TDT 0.6B v3) |
+| read aloud | Android `TextToSpeech`, iOS `AVSpeechSynthesizer`, `say` on macOS, PowerShell's System.Speech on Windows, `spd-say`/`espeak` on Linux | the runtime's `speak`, sentence groups of up to 300 characters played one after another |
+
+Models are the catalog's `asr` and `tts` entries that are neither `system` nor marked
+pending; they are loaded on the CPU, the only device the runtime runs speech models on. The
+chat screen puts a dictation button in the composer, a read-aloud action under each answer,
+and reads a finished answer when "Read answers aloud" is on. Markdown is stripped before
+speaking. `--iag-dictate=<wav>` feeds a file to the dictation button for scripts.
+
 ### Benchmark
 
 `feature/benchmark/Benchmark.kt` holds the run: `BenchmarkSettings` (also parsed from the
