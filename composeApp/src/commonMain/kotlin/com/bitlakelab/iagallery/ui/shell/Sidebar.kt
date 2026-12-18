@@ -59,6 +59,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -335,10 +341,14 @@ private fun ChatRow(
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit, focusRequests: Int, hint: String?) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(focusRequests) { if (focusRequests > 0) runCatching { focus.requestFocus() } }
+    // The field takes focus only when asked (a tap, ⌘K): the drawer gives focus to the first text
+    // field inside it when it opens, which on a phone would pop the keyboard up every time.
+    var allowFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(focusRequests) { if (focusRequests > 0) { allowFocus = true; runCatching { focus.requestFocus() } } }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(38.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(38.dp)
+            .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); allowFocus = true } },
     ) {
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -349,7 +359,8 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, focusRequests:
                     query, onQuery, singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("chat-search")
+                    modifier = Modifier.fillMaxWidth().focusProperties { canFocus = allowFocus }.focusRequester(focus)
+                        .onFocusChanged { if (!it.isFocused && it.hasFocus.not()) allowFocus = false }.testTag("chat-search")
                         .onPreviewKeyEvent { e -> if (e.key == Key.Escape && query.isNotEmpty()) { onQuery(""); true } else false },
                 )
             }
