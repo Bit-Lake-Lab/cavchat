@@ -55,6 +55,11 @@ object Files {
 
     fun isDirectory(path: String): Boolean = SystemFileSystem.metadataOrNull(Path(path))?.isDirectory == true
 
+    /** Moves [from] over [to], replacing it in one step where the file system allows. */
+    fun move(from: String, to: String) {
+        SystemFileSystem.atomicMove(Path(from), Path(to))
+    }
+
     fun size(path: String): Long = SystemFileSystem.metadataOrNull(Path(path))?.size ?: 0L
 
     fun join(vararg parts: String): String = parts.joinToString("/") { it.trimEnd('/') }

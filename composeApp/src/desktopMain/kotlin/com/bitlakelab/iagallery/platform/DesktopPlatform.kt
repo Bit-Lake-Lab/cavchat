@@ -16,6 +16,16 @@ class DesktopPlatform : Platform {
     }
     override val defaultSourceUrl = "http://127.0.0.1:8787"
 
+    /** VmHWM on Linux; the JVM has no peak figure on macOS or Windows. */
+    override fun peakMemoryBytes(): Long? = runCatching {
+        File("/proc/self/status").takeIf { it.exists() }?.readLines()?.firstOrNull { it.startsWith("VmHWM:") }
+            ?.split(Regex("\\s+"))?.getOrNull(1)?.toLong()?.times(1024)
+    }.getOrNull()
+
+    override fun exit() {
+        kotlin.system.exitProcess(0)
+    }
+
     private fun defaultDir(): String {
         val home = System.getProperty("user.home")
         return when {

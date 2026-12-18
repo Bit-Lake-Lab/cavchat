@@ -89,7 +89,10 @@ private fun Screen(route: Route, nav: Navigator) {
             onBack = nav::back,
             onTry = { task, model -> nav.go(Route.Task(task, model)) },
         )
-        is Route.Benchmark -> Placeholder("Benchmark", nav)
+        is Route.Benchmark -> com.bitlakelab.iagallery.ui.benchmark.BenchmarkScreen(
+            koinViewModel(key = "benchmark-${route.modelId}") { parametersOf(route.modelId) },
+            onBack = nav::back,
+        )
     }
 }
 
