@@ -33,6 +33,7 @@ import java.io.File
  * Launch options (`--iag-route=...`, `--iag-prompt=...`, see Launch.kt) apply as in the app, and
  * `--wait=<seconds>` keeps each screen running that long before the picture (a download, an
  * answer): `... task:llm_chat:gemma-3-1b-it --iag-download=1 --iag-prompt=Hi --wait=120`.
+ * `--open=<conversation id>` opens a saved conversation in its chat screen (home, for AI Chat).
  */
 fun main(args: Array<String>) {
     val out = File(args.getOrElse(0) { "snapshots" }).apply { mkdirs() }
@@ -41,6 +42,7 @@ fun main(args: Array<String>) {
     val routes = rest.filterNot { it.startsWith("--") }.ifEmpty { listOf("home") }
     val waitSeconds = rest.firstOrNull { it.startsWith("--wait=") }?.substringAfter('=')?.toInt() ?: 0
     val options = LaunchOptions.parse(rest)
+    openArg = rest.firstOrNull { it.startsWith("--open=") }?.substringAfter('=')
     if (options.values.isNotEmpty()) println("launch: route=${options.route} prompt=${options.prompt} keys=${options.values.keys}")
     initKoin(desktopModule, options)
     Thread.sleep(1500) // the catalog loads in the background
@@ -55,8 +57,15 @@ private suspend fun render(out: File, w: Int, h: Int, routes: List<String>, wait
         val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
         override val lifecycle: Lifecycle get() = registry
     }
+    val openId = openArg
     for (name in routes) {
         val route = parse(name)
+        openId?.let { id ->
+            val store = org.koin.mp.KoinPlatform.getKoin().get<com.bitlakelab.iagallery.feature.chat.ConversationStore>()
+            store.listAll().firstOrNull { it.id == id }?.let { c ->
+                store.sessions.request(c.taskId, com.bitlakelab.iagallery.feature.chat.ChatRequest.Open(c.id))
+            } ?: println("no conversation $id")
+        }
         val nav = Navigator(Routes.backStack(route))
         // the screen takes the launch prompt when the launch "opened" it
         org.koin.mp.KoinPlatform.getKoin().get<LaunchRequests>().set(options.copy(route = route))
@@ -83,5 +92,7 @@ private suspend fun render(out: File, w: Int, h: Int, routes: List<String>, wait
         scene.close()
     }
 }
+
+private var openArg: String? = null
 
 private fun parse(name: String): Route = Routes.parse(name) ?: error("unknown route $name")

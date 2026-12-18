@@ -150,6 +150,89 @@ open class ChatViewModel(
         }
     }
 
+    /** Answers the last user message again: what came after it is dropped and the model runs anew. */
+    fun regenerate() {
+        val entry = host.selected.value ?: return
+        if (_busy.value) return
+        val c = _conversation.value
+        val lastUser = c.messages.indexOfLast { it.role == MessageRole.User }
+        if (lastUser < 0) return
+        _conversation.value = c.copy(messages = c.messages.take(lastUser + 1), updatedAt = nowMs())
+        restartTurn(entry)
+    }
+
+    /**
+     * Replaces the user message [messageId] (its attachments stay) with [text], drops everything
+     * after it and answers again.
+     */
+    fun editAndResend(messageId: String, text: String) {
+        val entry = host.selected.value ?: return
+        if (_busy.value || text.isBlank()) return
+        val c = _conversation.value
+        val i = c.messages.indexOfFirst { it.id == messageId && it.role == MessageRole.User }
+        if (i < 0) return
+        val old = c.messages[i]
+        val firstUser = c.messages.take(i).none { it.role == MessageRole.User }
+        // a title still made from the first message follows the edit; one the user chose stays
+        val title = if (firstUser && c.title == titleFrom(old.text)) titleFrom(text) else c.title
+        _conversation.value = c.copy(
+            title = title, updatedAt = nowMs(),
+            messages = c.messages.take(i) + old.copy(id = newId(), text = text.trim(), createdAt = nowMs()),
+        )
+        persist()
+        restartTurn(entry)
+    }
+
+    /** After a failure on the GPU: loads the model on the CPU and answers again. */
+    fun switchToCpuAndRetry() {
+        val e = host.selected.value ?: return
+        if (config(e).accelerator == Accelerator.Cpu) { regenerate(); return }
+        setConfig(e, config(e).copy(accelerator = Accelerator.Cpu))
+        viewModelScope.launch {
+            kotlinx.coroutines.withTimeoutOrNull(5_000) { host.readiness.first { it !is ModelHost.Readiness.Ready } }
+            val r = host.readiness.first { it is ModelHost.Readiness.Ready || it is ModelHost.Readiness.Failed }
+            if (r is ModelHost.Readiness.Ready) regenerate()
+        }
+    }
+
+    /** The conversation as Markdown, for export. */
+    fun exportMarkdown(): String = buildString {
+        val c = _conversation.value
+        append("# ").append(c.title).append("\n\n")
+        c.modelId?.let { append("_").append(host.models.value.firstOrNull { m -> m.id == it }?.displayName ?: it).append("_\n\n") }
+        for (m in c.messages) {
+            when (m.role) {
+                MessageRole.User -> append("**You:** ").append(m.text).append("\n\n")
+                MessageRole.Assistant -> if (m.text.isNotBlank()) append("**").append(feature.title.takeIf { feature.taskId != com.bitlakelab.iagallery.tasks.TaskId.LLM_CHAT } ?: "Assistant").append(":** ").append(m.text).append("\n\n")
+                MessageRole.Tool -> append("> Tool ").append(m.toolName ?: "result").append(": ").append(m.text.take(400).replace("\n", " ")).append("\n\n")
+                MessageRole.Info -> append("_").append(m.text).append("_\n\n")
+            }
+        }
+    }.trimEnd() + "\n"
+
+    /** Deletes the conversation on screen and starts a new one. */
+    fun deleteCurrent() {
+        val c = _conversation.value
+        stop()
+        if (c.messages.any { it.role == MessageRole.User }) store.delete(c.taskId, c.id)
+        _conversation.value = Conversation(taskId = feature.taskId)
+        refreshHistory()
+    }
+
+    private fun restartTurn(entry: CatalogEntry) {
+        job = viewModelScope.launch {
+            _busy.value = true
+            try {
+                // the runtime's cached turns no longer match the conversation
+                runCatching { engines.client.resetSession(sessionId(entry)) }
+                respond(entry)
+            } finally {
+                _busy.value = false
+                persist()
+            }
+        }
+    }
+
     /** Produces the answer(s) to the conversation as it stands. Agent Skills runs its tool loop here. */
     protected open suspend fun respond(entry: CatalogEntry) {
         stream(entry)
