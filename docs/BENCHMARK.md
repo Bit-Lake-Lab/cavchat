@@ -1,6 +1,6 @@
 # The Benchmark screen
 
-IA Gallery's Benchmark screen does what Gallery 1.0.25's does: pick a model, the accelerator,
+CavChat's Benchmark screen does what Gallery 1.0.25's does: pick a model, the accelerator,
 the prefill and decode token counts and the number of runs, then read prefill speed, decode
 speed, time to first token and load time (median, average, min, max). It runs on Android, iOS
 and desktop.
@@ -69,8 +69,8 @@ Each length's `summary` covers the measured runs only (warm-ups excluded). It gi
 
 ## Launch keys
 
-Keys are `--iag-<key>=<value>` on desktop and iOS, intent extras `iag-<key>` on Android, or
-query parameters of `iagallery://open?...` (without the `iag-` prefix).
+Keys are `--cavchat-<key>=<value>` on desktop and iOS, intent extras `cavchat-<key>` on Android, or
+query parameters of `cavchat://open?...` (without the `cavchat-` prefix).
 
 | key | default | meaning |
 |---|---|---|
@@ -112,13 +112,13 @@ warm-up.
 ### Android (emulator-5554)
 
 ```sh
-adb -s emulator-5554 shell "am start -S -n com.bitlakelab.iagallery/.MainActivity \
-  --es iag-route benchmark:gemma-4-e2b-it --es iag-bench-run 1 --es iag-bench-exit 1 \
-  --es iag-bench-id e2b-gpu-1 --es iag-bench-backend gpu --es iag-bench-prefill 128,512,1024 \
-  --es iag-bench-decode 128 --es iag-bench-runs 3 --es iag-bench-warmup 1 --es iag-bench-reload 0"
+adb -s emulator-5554 shell "am start -S -n com.bitlakelab.cavchat/.MainActivity \
+  --es cavchat-route benchmark:gemma-4-e2b-it --es cavchat-bench-run 1 --es cavchat-bench-exit 1 \
+  --es cavchat-bench-id e2b-gpu-1 --es cavchat-bench-backend gpu --es cavchat-bench-prefill 128,512,1024 \
+  --es cavchat-bench-decode 128 --es cavchat-bench-runs 3 --es cavchat-bench-warmup 1 --es cavchat-bench-reload 0"
 # or the deep link (single quotes on the device side, no backslashes before &)
 adb -s emulator-5554 shell "am start -a android.intent.action.VIEW -d \
-  'iagallery://open?route=benchmark:gemma-4-e2b-it&bench-run=1&bench-exit=1&bench-id=e2b-gpu-1'"
+  'cavchat://open?route=benchmark:gemma-4-e2b-it&bench-run=1&bench-exit=1&bench-id=e2b-gpu-1'"
 ```
 
 `-S` restarts the app, so the launch is a fresh process. On the emulator the app's default
@@ -126,33 +126,33 @@ source is `http://10.0.2.2:8787`, the host's server.
 
 The result is written to two places:
 - the app's external files, readable without root or `run-as`, on any build:
-  `adb -s emulator-5554 exec-out cat /sdcard/Android/data/com.bitlakelab.iagallery/files/benchmarks/<id>.json`;
+  `adb -s emulator-5554 exec-out cat /sdcard/Android/data/com.bitlakelab.cavchat/files/benchmarks/<id>.json`;
 - the app's own files (debug builds):
-  `adb -s emulator-5554 exec-out run-as com.bitlakelab.iagallery cat files/benchmarks/<id>.json`.
+  `adb -s emulator-5554 exec-out run-as com.bitlakelab.cavchat cat files/benchmarks/<id>.json`.
 
 ### iOS simulator (iag-iPhone)
 
 ```sh
-xcrun simctl launch --terminate-running-process iag-iPhone com.bitlakelab.iagallery \
-  --iag-route=benchmark:gemma-4-e2b-it --iag-bench-run=1 --iag-bench-exit=1 --iag-bench-id=e2b-gpu-1 \
-  --iag-bench-backend=gpu --iag-bench-prefill=128,512,1024 --iag-bench-warmup=1 --iag-bench-reload=0 \
-  --iag-bench-out=/abs/path/on/host/e2b-gpu-1.json
+xcrun simctl launch --terminate-running-process iag-iPhone com.bitlakelab.cavchat \
+  --cavchat-route=benchmark:gemma-4-e2b-it --cavchat-bench-run=1 --cavchat-bench-exit=1 --cavchat-bench-id=e2b-gpu-1 \
+  --cavchat-bench-backend=gpu --cavchat-bench-prefill=128,512,1024 --cavchat-bench-warmup=1 --cavchat-bench-reload=0 \
+  --cavchat-bench-out=/abs/path/on/host/e2b-gpu-1.json
 ```
 
 Results are in the app's Documents folder:
-`"$(xcrun simctl get_app_container iag-iPhone com.bitlakelab.iagallery data)/Documents/benchmarks/<id>.json"`.
+`"$(xcrun simctl get_app_container iag-iPhone com.bitlakelab.cavchat data)/Documents/benchmarks/<id>.json"`.
 The `bench-out` copy also works, since simulator apps can write host paths.
 
 ### Desktop
 
 ```sh
-IAG_DATA_DIR=/abs/data/dir ./gradlew :composeApp:run --args="--iag-route=benchmark:gemma-4-e2b-it \
-  --iag-bench-run=1 --iag-bench-exit=1 --iag-bench-id=e2b-gpu-1 --iag-bench-prefill=128,512,1024 \
-  --iag-bench-warmup=1 --iag-bench-reload=0 --iag-bench-out=/abs/path/e2b-gpu-1.json"
+CAVCHAT_DATA_DIR=/abs/data/dir ./gradlew :composeApp:run --args="--cavchat-route=benchmark:gemma-4-e2b-it \
+  --cavchat-bench-run=1 --cavchat-bench-exit=1 --cavchat-bench-id=e2b-gpu-1 --cavchat-bench-prefill=128,512,1024 \
+  --cavchat-bench-warmup=1 --cavchat-bench-reload=0 --cavchat-bench-out=/abs/path/e2b-gpu-1.json"
 ```
 
-Results are in `$IAG_DATA_DIR/benchmarks/<id>.json`. The default data folder is
-`~/Library/Application Support/IA Gallery` on macOS.
+Results are in `$CAVCHAT_DATA_DIR/benchmarks/<id>.json`. The default data folder is
+`~/Library/Application Support/CavChat` on macOS.
 
 On a machine with `llama-server` on the `PATH`, the benchmark is unaffected, because it always
 asks for the native engine.
@@ -165,18 +165,18 @@ asks for the native engine.
   over the old one, so a reader never sees half a file.
 - A driver polls until `status` is no longer `running`. With `bench-exit=1` it can also wait
   for the process to end.
-- The format is `iagallery-benchmark/1`, with snake_case keys. Example from the Android
+- The format is `cavchat-benchmark/1`, with snake_case keys. Example from the Android
   emulator, trimmed to one run and two summaries:
 
 ```json
 {
-  "format": "iagallery-benchmark/1",
+  "format": "cavchat-benchmark/1",
   "id": "and1",
   "status": "done",
   "error": null,
   "started_at": "2026-12-18T11:33:43.722033Z",
   "ended_at": "2026-12-18T11:34:40.535570Z",
-  "app": { "package_name": "com.bitlakelab.iagallery", "client": "cavs-mesh", "runtime": "0.6.0" },
+  "app": { "package_name": "com.bitlakelab.cavchat", "client": "cavs-mesh", "runtime": "0.6.0" },
   "platform": {
     "os": "android", "description": "Android 15 (API 35) · Google sdk_gphone64_arm64 · emulator",
     "emulator": true, "ram_bytes": 16750374912, "peak_rss_bytes": 2649223168,

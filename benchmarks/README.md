@@ -7,7 +7,7 @@ them side by side.
 | side | storage and delivery | runtime | SDK | app |
 |---|---|---|---|---|
 | Google | `.litertlm` files on Hugging Face | LiteRT-LM v0.21.0 | LiteRT-LM C API 1.2.0 (what the Kotlin and Swift SDKs wrap) | AI Edge Gallery 1.0.25 (Android) |
-| ours | CAVS DB (the repository `models/serve.sh` serves) | CAVS Mesh native engine | CAVS Mesh C ABI (what cavs-kmp wraps) | IA Gallery |
+| ours | CAVS DB (the repository `models/serve.sh` serves) | CAVS Mesh native engine | CAVS Mesh C ABI (what cavs-kmp wraps) | CavChat |
 
 Models: Gemma 4 E4B and E2B. Google's files are the ones Gallery 1.0.25 downloads
 (`litert-community/gemma-4-E{4,2}B-it-litert-lm` at the commits of its allowlist);
@@ -18,7 +18,7 @@ Both sides drive their runtime through its C API from a small C harness
 (`google/harness/litert_bench.c`, `ours/harness/mesh_bench.c`), the same way on every
 platform: a host process on macOS, `simctl spawn` on the iOS simulator, `adb shell` on
 the Android emulator. Each side also drives its app's own Benchmark screen: Gallery's
-on Android (Gallery has no Benchmark screen on the iOS simulator or macOS), IA Gallery's
+on Android (Gallery has no Benchmark screen on the iOS simulator or macOS), CavChat's
 on all three platforms.
 
 ## Layout
@@ -41,7 +41,7 @@ benchmarks/
     make_prompts.py    how the perf prompts were cut from source/passage.txt
   google/              Google's side: scripts, harness, Gallery driver, README
   ours/                our side: scripts, harness, README
-    app/               IA Gallery: build-app.sh (build, install), iag_bench.py (its Benchmark screen)
+    app/               CavChat: build-app.sh (build, install), iag_bench.py (its Benchmark screen)
   results/
     REPORT.md                            the side-by-side report (report.py)
     google/<platform>/<timestamp>.json   raw results, one file per platform run
@@ -101,7 +101,7 @@ These rules hold for both sides.
 - **App level** (`gallery_app`, `iag_app` entries): each app's own Benchmark screen,
   driven by a script. Both load the model again before every run, no warm-up, 3 runs,
   prefill 128/512/1024, decode 128. Gallery feeds synthetic tokens without a template;
-  IA Gallery sends the real prompt through the template (N + 9 tokens). App memory on
+  CavChat sends the real prompt through the template (N + 9 tokens). App memory on
   Android comes from the same on-device sampler for both apps. App sizes are in
   `app_size` entries.
 - **Download and storage** (ours, `pull` and `data_dir` entries): bytes fetched from
@@ -127,7 +127,7 @@ benchmarks/run-all.sh --quiet-machine             # both sides, then results/REP
 ```
 
 `run-all.sh` fetches Google's files, builds both harnesses and CAVS Mesh's library, and
-builds and installs IA Gallery (`ours/app/build-app.sh`; `NO_APP=1` skips both apps).
+builds and installs CavChat (`ours/app/build-app.sh`; `NO_APP=1` skips both apps).
 Then it runs Google's side and ours on macOS, then on the iOS simulator, then on the
 Android emulator (with the Gallery app). Each side also runs alone
 (`benchmarks/google/run-all.sh`, `benchmarks/ours/run-all.sh`), and
@@ -155,6 +155,12 @@ still ran at some point are named in the report's host-load table.
 
 ## Result files
 
+The runs of 2026-12-18 and before were made when the app was called IA Gallery: their
+files name it that way, with the package `com.bitlakelab.iagallery`, launch keys
+`--iag-*` and the result format `iagallery-benchmark/1`. The app is now CavChat
+(`com.bitlakelab.cavchat`, `--cavchat-*`, `cavchat-benchmark/1`); the scripts drive the new
+names, and the `iag_app` entry kind and the `IAG_*` variables of the scripts keep theirs.
+
 Both runners write the same top-level keys (`side`, `platform`, `started_at`,
 `runtime`, `models`, `method`, `host`, `host_at_end`, `load_note`, `entries`). Entries
 carry `model`, `backend` and `kind`:
@@ -165,7 +171,7 @@ carry `model`, `backend` and `kind`:
 | `prompt` | both | warm load, 1 warm-up + 3 runs of one prompt, median |
 | `synthetic` | Google | LiteRT-LM's benchmark mode (what Gallery's Benchmark screen runs) |
 | `gallery_app` | Google | Gallery's Benchmark screen, driven over adb |
-| `iag_app` | ours | IA Gallery's Benchmark screen, driven by launch keys (`ours/app/iag_bench.py`) |
+| `iag_app` | ours | CavChat's Benchmark screen, driven by launch keys (`ours/app/iag_bench.py`) |
 | `app_size` | both | the app's package size, native libraries per ABI, installed size |
 | `quality`, `tools`, `media` | both | `answers[]` with each output (and the tool-call message) |
 | `cache_dir` | Google | LiteRT-LM's cache directory after the runs |

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds IA Gallery from this repository (the app the benchmarks sit in) and installs it
+# Builds CavChat from this repository (the app the benchmarks sit in) and installs it
 # where the app-level benchmark runs: the debug APK on emulator-5554, the debug simulator
 # app on iag-iPhone, and the desktop app's classes for macOS. The release APK is built
 # too, unsigned, only to measure its size.
@@ -25,19 +25,19 @@ for t in "${targets[@]}"; do
     android)
       ./gradlew -q :composeApp:assembleDebug :composeApp:assembleRelease
       "$ADB" -s "$SERIAL" install -r composeApp/build/outputs/apk/debug/composeApp-debug.apk >/dev/null
-      echo "ok   IA Gallery debug installed on $SERIAL"
+      echo "ok   CavChat debug installed on $SERIAL"
       ;;
     iossim)
       xcodebuild -quiet -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
         -destination "id=$SIM" -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
-      xcrun simctl install "$SIM" build/ios/Build/Products/Debug-iphonesimulator/IAGallery.app
-      echo "ok   IA Gallery debug installed on the simulator $SIM"
+      xcrun simctl install "$SIM" build/ios/Build/Products/Debug-iphonesimulator/CavChat.app
+      echo "ok   CavChat debug installed on the simulator $SIM"
       ;;
     macos)
       # The benchmark runs the desktop app through `:composeApp:run`: createDistributable
       # does not package on macOS while the app's version is 0.x (jpackage refuses it).
       ./gradlew -q :composeApp:desktopJar
-      echo "ok   IA Gallery desktop classes built (run with :composeApp:run)"
+      echo "ok   CavChat desktop classes built (run with :composeApp:run)"
       ;;
     *) echo "unknown target $t" >&2; exit 2 ;;
   esac

@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		7F9328C0166324AA31CE9980 /* IAGallery.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IAGallery.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7F9328C0166324AA31CE9980 /* CavChat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CavChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -53,7 +53,7 @@
 		24255BFD5C05FD455A996392 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				7F9328C0166324AA31CE9980 /* IAGallery.app */,
+				7F9328C0166324AA31CE9980 /* CavChat.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -88,7 +88,7 @@
 			);
 			name = iosApp;
 			productName = iosApp;
-			productReference = 7F9328C0166324AA31CE9980 /* IAGallery.app */;
+			productReference = 7F9328C0166324AA31CE9980 /* CavChat.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */

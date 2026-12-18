@@ -1,4 +1,4 @@
-rootProject.name = "IAGallery"
+rootProject.name = "CavChat"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
@@ -16,9 +16,9 @@ pluginManagement {
 }
 
 // The cavs-kmp SDK: built from source next to this repository, or taken from a Maven repository.
-val sdkMode = providers.gradleProperty("iag.sdk").getOrElse("shim")
+val sdkMode = providers.gradleProperty("cavchat.sdk").getOrElse("shim")
 if (sdkMode == "composite") {
-    val path = providers.gradleProperty("iag.sdk.path").getOrElse("../cavs/cavs-kmp")
+    val path = providers.gradleProperty("cavchat.sdk.path").getOrElse("../cavs/cavs-kmp")
     includeBuild(path)
 }
 

@@ -1,8 +1,9 @@
-# IA Gallery
+# CavChat
 
 On-device AI for Android, iOS and desktop, with the features of Google AI Edge Gallery, built
 on BitLake Lab's stack: models stored and delivered by CAVS DB, run by the CAVS Mesh runtime,
-reached through the cavs-kmp SDK.
+reached through the cavs-kmp SDK. Everything runs on the device: conversations, models and
+inference never leave it. (The app was called IA Gallery until December 2026.)
 
 Status: in development. The plan, the feature map and the comparison method are in
 [docs/PLAN.md](docs/PLAN.md); how the app is put together is in
@@ -43,7 +44,7 @@ the current interface are the `00-ui-*` files in [docs/screenshots](docs/screens
 | path | what |
 |---|---|
 | `composeApp/` | the Compose Multiplatform app: `commonMain` (all features), `androidMain`, `iosMain`, `desktopMain` (thin platform code) |
-| `composeApp/src/sdkShim/` | the SDK's types without a runtime, compiled in when `iag.sdk=shim` |
+| `composeApp/src/sdkShim/` | the SDK's types without a runtime, compiled in when `cavchat.sdk=shim` |
 | `composeApp/catalog/dev-catalog.json` | the catalog bundled when `models/catalog.json` is absent |
 | `iosApp/` | the Xcode project that hosts the Compose framework |
 | `models/` | the model catalog and the CAVS DB repository scripts (models track) |
@@ -59,18 +60,24 @@ Requirements: JDK 21, Android SDK (API 37.1), Xcode 27 for iOS.
 ./gradlew :composeApp:installDebug           # Android (adb -s <device> ...)
 xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
   -destination 'id=<simulator udid>' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
-xcrun simctl install <udid> build/ios/Build/Products/Debug-iphonesimulator/IAGallery.app
-xcrun simctl launch <udid> com.bitlakelab.iagallery
+xcrun simctl install <udid> build/ios/Build/Products/Debug-iphonesimulator/CavChat.app
+xcrun simctl launch <udid> com.bitlakelab.cavchat
 ```
 
+The desktop app keeps its data in `~/Library/Application Support/CavChat` (macOS),
+`%APPDATA%\CavChat` (Windows) or `~/.local/share/cavchat` (Linux), or in `CAVCHAT_DATA_DIR`
+(`IAG_DATA_DIR`, the former name, still works). On the first start, a folder left there by
+IA Gallery is renamed to CavChat's (one rename on the same volume, nothing copied); if that
+fails, the old folder stays in use.
+
 Desktop screens can be rendered without a window:
-`IAG_DATA_DIR=/tmp/iag ./gradlew :composeApp:snapshot --args="/tmp/shots 1100x820 home settings"`
+`CAVCHAT_DATA_DIR=/tmp/cavchat ./gradlew :composeApp:snapshot --args="/tmp/shots 1100x820 home settings"`
 (`--open=<conversation id>` opens a saved chat; below 1260 px wide, 840 dp at the tool's density of 1.5, it renders the phone layout).
 With launch options and `--wait=<seconds>` it runs a feature first, with the real runtime:
 
 ```sh
-IAG_DATA_DIR=/tmp/iag ./gradlew :composeApp:snapshot --args="/tmp/shots 1100x820 task:llm_chat:gemma-3-1b-it \
-  --iag-download=1 --iag-accept-license=1 '--iag-prompt=Explain how a rainbow forms.' --wait=120"
+CAVCHAT_DATA_DIR=/tmp/cavchat ./gradlew :composeApp:snapshot --args="/tmp/shots 1100x820 task:llm_chat:gemma-3-1b-it \
+  --cavchat-download=1 --cavchat-accept-license=1 '--cavchat-prompt=Explain how a rainbow forms.' --wait=120"
 ```
 
 ### Launch options
@@ -95,17 +102,17 @@ the same everywhere:
 
 ```sh
 # desktop
-./gradlew :composeApp:run --args="--iag-route=task:llm_chat --iag-prompt='Hello'"
+./gradlew :composeApp:run --args="--cavchat-route=task:llm_chat --cavchat-prompt='Hello'"
 # iOS simulator
-xcrun simctl launch <udid> com.bitlakelab.iagallery --iag-route=task:llm_chat:smollm2-135m-instruct --iag-download=1 --iag-prompt="Hello"
+xcrun simctl launch <udid> com.bitlakelab.cavchat --cavchat-route=task:llm_chat:smollm2-135m-instruct --cavchat-download=1 --cavchat-prompt="Hello"
 # Android: intent extras, or a deep link
-adb -s <device> shell "am start -n com.bitlakelab.iagallery/.MainActivity --es iag-route task:llm_chat --es iag-prompt 'Hello'"
-adb -s <device> shell "am start -a android.intent.action.VIEW -d 'iagallery://open?route=settings'"
+adb -s <device> shell "am start -n com.bitlakelab.cavchat/.MainActivity --es cavchat-route task:llm_chat --es cavchat-prompt 'Hello'"
+adb -s <device> shell "am start -a android.intent.action.VIEW -d 'cavchat://open?route=settings'"
 ```
 
 ### SDK modes
 
-`gradle.properties` `iag.sdk` says where the cavs-kmp SDK comes from (override with `-Piag.sdk=…`).
+`gradle.properties` `cavchat.sdk` says where the cavs-kmp SDK comes from (override with `-Pcavchat.sdk=…`).
 The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.7` and `:models:0.1.7` (CAVS Mesh
 838b588: Gemma 4 with its vision and audio towers, the vision tower on the GPU, Metal weights
 read from the model files rather than copied, Android GPUs whose faults no longer bring the
@@ -117,8 +124,8 @@ library in the klib).
 | mode | SDK | engine at run time |
 |---|---|---|
 | `shim` | the API types compiled into the app (`composeApp/src/sdkShim`) | demo engine only |
-| `composite` | built from source: `includeBuild(iag.sdk.path)`, default `../cavs/cavs-kmp` | CAVS Mesh |
-| `maven` | `com.bitlakelab.cavs:*:<iag.sdk.version>` from mavenLocal or GitHub Packages | CAVS Mesh |
+| `composite` | built from source: `includeBuild(cavchat.sdk.path)`, default `../cavs/cavs-kmp` | CAVS Mesh |
+| `maven` | `com.bitlakelab.cavs:*:<cavchat.sdk.version>` from mavenLocal or GitHub Packages | CAVS Mesh |
 
 GitHub Packages needs `gpr.user` / `gpr.key` in `~/.gradle/gradle.properties` (a token with
 `read:packages`), or `GITHUB_ACTOR` / `GITHUB_TOKEN`.

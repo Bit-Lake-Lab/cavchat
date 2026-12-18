@@ -1,4 +1,4 @@
-"""Google side of the IA Gallery comparison: LiteRT-LM v0.21.0 (and the Gallery 1.0.25
+"""Google side of the CavChat comparison: LiteRT-LM v0.21.0 (and the Gallery 1.0.25
 app on Android) with Gemma 4 E4B and E2B, on the Android emulator, the iOS simulator and
 macOS. Writes one JSON file per platform run to benchmarks/results/google/<platform>/.
 
@@ -89,12 +89,12 @@ def host_info() -> dict:
 
 # Programs that are the benchmark's own: this runner's descendants (harnesses, adb, xcrun,
 # time), the benchmark's emulator (AVD iag_api35, emulator-5554; any other emulator counts
-# as other load), the simulator's processes and the apps under test (a desktop IA Gallery
+# as other load), the simulator's processes and the apps under test (a desktop CavChat
 # without benchmark launch keys counts as other load). Their CPU is not "other load".
 BENCH_AVD = os.environ.get("IAG_AVD", "iag_api35")
 # The harnesses by name too: on the simulator `simctl spawn` makes them children of
 # launchd_sim, not of this runner.
-BENCH_NAMES = ("mesh_bench", "litert_bench", "IAGallery", "IA Gallery", "SimRenderServer", "launchd_sim",
+BENCH_NAMES = ("mesh_bench", "litert_bench", "CavChat", "SimRenderServer", "launchd_sim",
                "simdiskimaged")
 
 
@@ -119,7 +119,7 @@ def load_probe() -> dict:
         name = os.path.basename(exe)
         bench = (pid in mine or "CoreSimulator" in exe or any(b in name for b in BENCH_NAMES)
                  or (name.startswith("qemu-system") and f"-avd {BENCH_AVD}" in cmd)
-                 or (name == "java" and "--iag-bench-run" in cmd))
+                 or (name == "java" and "--cavchat-bench-run" in cmd))
         if v > 0 and not bench:
             others.append((v, name))
     others.sort(reverse=True)

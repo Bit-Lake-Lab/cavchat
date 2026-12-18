@@ -2,8 +2,8 @@
 //   xcodebuild ... -destination 'id=<simulator udid>' CODE_SIGNING_ALLOWED=NO
 TEAM_ID=
 
-PRODUCT_NAME=IAGallery
-PRODUCT_BUNDLE_IDENTIFIER=com.bitlakelab.iagallery
+PRODUCT_NAME=CavChat
+PRODUCT_BUNDLE_IDENTIFIER=com.bitlakelab.cavchat
 
 CURRENT_PROJECT_VERSION=1
 MARKETING_VERSION=0.1.0

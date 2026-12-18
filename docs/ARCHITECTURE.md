@@ -1,4 +1,4 @@
-# IA Gallery — architecture
+# CavChat — architecture
 
 ## Layers
 
@@ -17,7 +17,7 @@
 - **One door to models.** Screens never touch the SDK directly; they get a `MeshClient` from
   `EngineManager`, which opens `CavsMesh` on the configured source and falls back to the demo
   engine (with the reason shown on the home screen) when the runtime is missing or fails.
-- **The SDK switch is one place.** `iag.sdk` in `gradle.properties` selects the shim, a
+- **The SDK switch is one place.** `cavchat.sdk` in `gradle.properties` selects the shim, a
   composite build of `../cavs/cavs-kmp`, or the published artifacts (`composeApp/build.gradle.kts`);
   the published cavs-kmp 0.1.7 is the default. Model references are bare names (`gemma-3-1b-it`):
   the source has no `latest` tag. Models are always ensured with the `native` engine (with
@@ -189,7 +189,7 @@ Phonon refuse any but 1, so the slider is hidden for them), and Kokoro reads Eng
 its voices are narrowed to the English ones (`a*_`, `b*_`); its others read phonemes. The
 chat screen puts a dictation button in the composer, a read-aloud action under each answer,
 and reads a finished answer when "Read answers aloud" is on. Markdown is stripped before
-speaking. `--iag-dictate=<wav>` feeds a file to the dictation button for scripts.
+speaking. `--cavchat-dictate=<wav>` feeds a file to the dictation button for scripts.
 
 ### Benchmark
 
@@ -226,16 +226,16 @@ Video stills come from `VideoFrames`: `MediaMetadataRetriever` on Android,
 
 ### Launch options
 
-`Launch.kt`: `--iag-route`, `--iag-prompt`, `--iag-download`, `--iag-engine`, `--iag-source`
-as launch arguments (desktop, iOS) or intent extras / `iagallery://open?...` (Android). They
+`Launch.kt`: `--cavchat-route`, `--cavchat-prompt`, `--cavchat-download`, `--cavchat-engine`, `--cavchat-source`
+as launch arguments (desktop, iOS) or intent extras / `cavchat://open?...` (Android). They
 set the first back stack and hand the prompt, once, to the screen the route opened. With
-`--iag-catalog`, a launch download waits until that catalog is loaded
+`--cavchat-catalog`, a launch download waits until that catalog is loaded
 (`LaunchRequests.catalogReady`), so it fetches the model that catalog names.
 
 ## Platforms
 
 | | Android | iOS | desktop |
 |---|---|---|---|
-| entry | `MainActivity` / `IaGalleryApplication` | `iosApp` (SwiftUI) → `MainViewController()` | `main.kt` |
+| entry | `MainActivity` / `CavChatApplication` | `iosApp` (SwiftUI) → `MainViewController()` | `main.kt` |
 | default source | `http://10.0.2.2:8787` | `http://127.0.0.1:8787` | `http://127.0.0.1:8787` |
-| data dir | `filesDir` | `Documents` | `IAG_DATA_DIR` or the OS app-data folder |
+| data dir | `filesDir` | `Documents` | `CAVCHAT_DATA_DIR` (or `IAG_DATA_DIR`) or the OS app-data folder, `CavChat` |

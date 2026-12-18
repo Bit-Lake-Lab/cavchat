@@ -47,7 +47,7 @@ Options shared with Google's runner: `--models`, `--backends`, `--lengths`, `--r
 `--warmup`, `--max-tokens`, `--threads`, `--no-prompts`, `--no-quality`, `--no-tools`,
 `--no-media`, `--quiet-machine`, `--keep-device-files`, `--out-dir`. Its own:
 `--only-pull` (download and storage only, for example after a new CAVS Mesh),
-`--hwcap-mask auto|on|off` (Android, below), and `--app` / `--app-only` (IA Gallery's own
+`--hwcap-mask auto|on|off` (Android, below), and `--app` / `--app-only` (CavChat's own
 Benchmark screen, below).
 
 ## What a run does
@@ -131,7 +131,7 @@ peaks (`kernel_peak`). Each comes after the load, at the end, and at the peak.
 
 ## The app's Benchmark screen
 
-IA Gallery has a scriptable Benchmark screen (`docs/BENCHMARK.md`). `ours/app/` drives it
+CavChat has a scriptable Benchmark screen (`docs/BENCHMARK.md`). `ours/app/` drives it
 the way `google/android/gallery_bench.py` drives Gallery's, so the two apps can be
 compared, and the app's numbers can be checked against the SDK-level ones above.
 
@@ -141,13 +141,13 @@ compared, and the app's numbers can be checked against the SDK-level ones above.
   measure its size, and the desktop classes.
 - `ours/app/iag_bench.py --platform android|iossim|macos --model E4B|E2B --backend cpu|gpu`
   runs one launch of the screen with launch keys, no UI automation. It waits for the
-  `iagallery-benchmark/1` file and stores it:
-  - Android: `am start -S` with `--es iag-…` extras, the file read from the app's
+  `cavchat-benchmark/1` file and stores it:
+  - Android: `am start -S` with `--es cavchat-…` extras, the file read from the app's
     external files. The app's memory comes from `/proc/<pid>/status` every 100 ms on the
     device (`common/procmem.py`, shared with Gallery's driver).
-  - iOS simulator: `simctl launch` with `--iag-bench-out` to a host path. RSS (`ps`) and
+  - iOS simulator: `simctl launch` with `--cavchat-bench-out` to a host path. RSS (`ps`) and
     `footprint` every second.
-  - macOS: `./gradlew :composeApp:run` with its own `IAG_DATA_DIR`. `createDistributable`
+  - macOS: `./gradlew :composeApp:run` with its own `CAVCHAT_DATA_DIR`. `createDistributable`
     does not package on macOS while the app's version starts at 0: jpackage refuses
     `0.1.0`. RSS and footprint of the app's JVM every second.
 - `bench_ours.py --app` (or `--app-only`) runs it for every model and device after the SDK
@@ -163,7 +163,7 @@ compared, and the app's numbers can be checked against the SDK-level ones above.
   deleted afterwards.
 
 One difference from Gallery's screen: Gallery feeds N synthetic tokens with no chat
-template. IA Gallery sends the real prompt of N tokens through the template, which comes
+template. CavChat sends the real prompt of N tokens through the template, which comes
 to N + 9 tokens.
 
 The preliminary (busy-machine) results of the first version of this runner are in

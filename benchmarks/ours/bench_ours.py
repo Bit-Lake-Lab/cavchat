@@ -1,4 +1,4 @@
-"""Our side of the IA Gallery comparison: Gemma 4 E4B and E2B from CAVS DB (the
+"""Our side of the CavChat comparison: Gemma 4 E4B and E2B from CAVS DB (the
 repository `models/serve.sh` serves), run by CAVS Mesh's native engine through its C ABI,
 on the Android emulator, the iOS simulator and macOS. Writes one JSON file per platform
 run to benchmarks/results/ours/<platform>/, in the layout of Google's side.
@@ -187,11 +187,11 @@ def summarize(e: dict) -> dict:
 
 
 REPO = os.path.dirname(BENCH)
-APP_PKG = "com.bitlakelab.iagallery"
+APP_PKG = "com.bitlakelab.cavchat"
 APP_BUILDS = {
     "apk_debug": os.path.join(REPO, "composeApp", "build", "outputs", "apk", "debug", "composeApp-debug.apk"),
     "apk_release_unsigned": os.path.join(REPO, "composeApp", "build", "outputs", "apk", "release", "composeApp-release-unsigned.apk"),
-    "ios_simulator_app_debug": os.path.join(REPO, "build", "ios", "Build", "Products", "Debug-iphonesimulator", "IAGallery.app"),
+    "ios_simulator_app_debug": os.path.join(REPO, "build", "ios", "Build", "Products", "Debug-iphonesimulator", "CavChat.app"),
 }
 
 
@@ -219,15 +219,15 @@ def app_size(platform: str) -> dict:
 
 
 def app_block(args, doc: dict, workdir: str) -> None:
-    """IA Gallery's Benchmark screen for every model and device, Gallery's way by default
+    """CavChat's Benchmark screen for every model and device, Gallery's way by default
     (a load before every run, no warm-up), plus the app's size."""
     sys.path.insert(0, os.path.join(HERE, "app"))
     import iag_bench  # noqa: E402
 
-    doc["entries"].append({"model": "-", "backend": "-", "kind": "app_size", "app": "IA Gallery", "sizes": app_size(args.platform)})
+    doc["entries"].append({"model": "-", "backend": "-", "kind": "app_size", "app": "CavChat", "sizes": app_size(args.platform)})
     for short in args.models:
         had = iag_bench.app_has_model(args.platform, short) if args.platform != "macos" else False
-        log(f"IA Gallery app {short}: model already in the app: {had}")
+        log(f"CavChat app {short}: model already in the app: {had}")
         for backend in args.backends:
             out = os.path.join(workdir, f"app-{short}-{backend}.json")
             cmd = [sys.executable, os.path.join(HERE, "app", "iag_bench.py"), "--platform", args.platform,
@@ -236,7 +236,7 @@ def app_block(args, doc: dict, workdir: str) -> None:
                    "--download", "--workdir", workdir, "--timeout", str(args.timeout), "--out", out]
             if args.threads > 0:
                 cmd += ["--threads", str(args.threads)]
-            log(f"IA Gallery app {short} {backend}")
+            log(f"CavChat app {short} {backend}")
             before = g.load_probe()
             p = g.run(cmd, timeout=args.timeout * 2, check=False)
             res = json.load(open(out)) if os.path.exists(out) else {"error": p.stderr[-2000:]}
@@ -246,7 +246,7 @@ def app_block(args, doc: dict, workdir: str) -> None:
             log(f"  -> {r.get('status')} {res.get('error') or ''}")
         if args.platform != "macos" and had is False:
             rm = iag_bench.app_remove_model(args.platform, short)
-            log(f"IA Gallery app {short}: downloaded for the benchmark, removed again: {rm}")
+            log(f"CavChat app {short}: downloaded for the benchmark, removed again: {rm}")
             doc.setdefault("app_cleanup", []).append({"model": short, "result": rm})
     if args.platform == "macos":
         shutil.rmtree(os.path.join(workdir, "app-data"), ignore_errors=True)
@@ -300,7 +300,7 @@ def main() -> None:
     ap.add_argument("--quiet-machine", action="store_true", help="declare that no other jobs are running")
     ap.add_argument("--keep-device-files", action="store_true")
     ap.add_argument("--app", action="store_true",
-                    help="also drive IA Gallery's own Benchmark screen (ours/app/iag_bench.py), as Gallery's")
+                    help="also drive CavChat's own Benchmark screen (ours/app/iag_bench.py), as Gallery's")
     ap.add_argument("--app-only", action="store_true", help="only the app's Benchmark screen (and the app's size)")
     ap.add_argument("--timeout", type=float, default=3600)
     ap.add_argument("--out-dir", default=os.path.join(BENCH, "results", "ours"))
