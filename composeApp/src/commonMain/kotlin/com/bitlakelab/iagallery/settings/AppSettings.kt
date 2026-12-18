@@ -33,6 +33,8 @@ data class ModelConfig(
 data class AppSettings(
     /** The CAVS DB server models come from. Empty: the platform default. */
     val sourceUrl: String = "",
+    /** Bearer token for the source, when it asks for one (`cavsdb serve` with a token). */
+    val sourceToken: String = "",
     /** Where the catalog is refreshed from. Empty: `<source>/catalog.json`. */
     val catalogUrl: String = "",
     val engineMode: EngineMode = EngineMode.Auto,

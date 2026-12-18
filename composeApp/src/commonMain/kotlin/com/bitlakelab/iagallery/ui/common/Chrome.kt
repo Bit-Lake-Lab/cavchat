@@ -39,6 +39,8 @@ fun GalleryTopBar(
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    /** Under the title: the model selector of a feature screen. */
+    below: (@Composable () -> Unit)? = null,
 ) {
     TopAppBar(
         title = {
@@ -51,6 +53,7 @@ fun GalleryTopBar(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                below?.invoke()
             }
         },
         navigationIcon = {

@@ -36,6 +36,29 @@ xcrun simctl launch <udid> com.bitlakelab.iagallery
 Desktop screens can be rendered without a window:
 `IAG_DATA_DIR=/tmp/iag ./gradlew :composeApp:snapshot --args="/tmp/shots 1100x820 home settings"`.
 
+### Launch options
+
+Scripts open a screen, send a prompt and pick the engine without touching the UI. The keys are
+the same everywhere:
+
+| key | value |
+|---|---|
+| `route` | `home`, `settings`, `models[:<task>]`, `info:<model>`, `task:<task>[:<model>]`, `benchmark[:<model>]` |
+| `prompt` | sent once to the chat-shaped screen `route` opens, when its model is ready |
+| `download` | `1`: download the model of that screen first (only models that need no licence acceptance) |
+| `engine` | `mesh` or `demo` (kept in the settings) |
+| `source` | the CAVS DB server URL (kept in the settings) |
+
+```sh
+# desktop
+./gradlew :composeApp:run --args="--iag-route=task:llm_chat --iag-prompt='Hello'"
+# iOS simulator
+xcrun simctl launch <udid> com.bitlakelab.iagallery --iag-route=task:llm_chat:smollm2-135m-instruct --iag-download=1 --iag-prompt="Hello"
+# Android: intent extras, or a deep link
+adb -s <device> shell "am start -n com.bitlakelab.iagallery/.MainActivity --es iag-route task:llm_chat --es iag-prompt 'Hello'"
+adb -s <device> shell "am start -a android.intent.action.VIEW -d 'iagallery://open?route=settings'"
+```
+
 ### SDK modes
 
 `gradle.properties` `iag.sdk` says where the cavs-kmp SDK comes from (override with `-Piag.sdk=…`):

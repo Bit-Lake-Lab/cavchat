@@ -45,14 +45,13 @@ class EngineManager(
 
     val meshDir: String = Files.join(platform.dataDir, "mesh")
 
-    private var openedMode: EngineMode? = null
-    private fun modeChanged() = openedMode != settings.settings.value.engineMode
+    private var openedKey: Triple<EngineMode, String, String>? = null
 
     init {
         open()
         scope.launch {
-            settings.settings.map { it.engineMode to settings.sourceUrl }.distinctUntilChanged().collect { (_, _) ->
-                if (_state.value.source != settings.sourceUrl || modeChanged()) open()
+            settings.settings.map { Triple(it.engineMode, settings.sourceUrl, it.sourceToken) }.distinctUntilChanged().collect { key ->
+                if (key != openedKey) open()
             }
         }
     }
@@ -62,6 +61,7 @@ class EngineManager(
     private fun open() {
         val mode = settings.settings.value.engineMode
         val source = settings.sourceUrl
+        val token = settings.settings.value.sourceToken
         val previous = current
         var reason: String? = null
         val next: MeshClient = if (mode == EngineMode.Demo) {
@@ -69,14 +69,14 @@ class EngineManager(
         } else {
             try {
                 Files.mkdirs(meshDir)
-                openRuntime(MeshConfig(dataDir = meshDir, source = source))
+                openRuntime(MeshConfig(dataDir = meshDir, source = source, token = token.ifBlank { null }))
             } catch (t: Throwable) {
                 reason = t.message ?: t::class.simpleName ?: "the runtime could not be opened"
                 demo()
             }
         }
         current = next
-        openedMode = mode
+        openedKey = Triple(mode, source, token)
         _state.value = State(next.kind, next.runtimeVersion, source, reason, _state.value.generation + 1)
         if (previous !== next) runCatching { previous.close() }
     }

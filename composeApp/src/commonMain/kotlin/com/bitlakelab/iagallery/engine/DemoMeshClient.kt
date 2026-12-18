@@ -4,7 +4,9 @@ import com.bitlakelab.cavs.mesh.ChatEvent
 import com.bitlakelab.cavs.mesh.ChatMessage
 import com.bitlakelab.cavs.mesh.ChatRequest
 import com.bitlakelab.cavs.mesh.ChatResponse
+import com.bitlakelab.cavs.mesh.CpuInfo
 import com.bitlakelab.cavs.mesh.DeviceInfo
+import com.bitlakelab.cavs.mesh.MemoryInfo
 import com.bitlakelab.cavs.mesh.EnsureEvent
 import com.bitlakelab.cavs.mesh.EnsureOptions
 import com.bitlakelab.cavs.mesh.InstalledModel
@@ -80,7 +82,7 @@ class DemoMeshClient(
             loaded += model
             persist()
         }
-        emit(EnsureEvent.Ready(model, "demo-" + model.hashCode().toUInt().toString(16), fetched, already, "demo"))
+        emit(EnsureEvent.Ready(model, "demo-" + model.hashCode().toUInt().toString(16), fetched, already, "demo", "cpu", stepDelayMs))
     }
 
     override suspend fun installed(): List<InstalledModel> = lock.withLock {
@@ -203,8 +205,8 @@ class DemoMeshClient(
     override suspend fun resetSession(session: String) {}
 
     override suspend fun deviceInfo() = DeviceInfo(
-        version = "demo", engines = listOf("demo"), cpuArch = "unknown", cpuCores = 0,
-        cpuFeatures = emptyList(), gpus = emptyList(), memoryTotal = 0, memoryAvailable = 0,
+        version = "demo", engines = listOf("demo"), cpu = CpuInfo("unknown", 0, emptyList()),
+        gpus = emptyList(), memory = MemoryInfo(0, 0), rawJson = "{}",
     )
 
     override fun close() {}
