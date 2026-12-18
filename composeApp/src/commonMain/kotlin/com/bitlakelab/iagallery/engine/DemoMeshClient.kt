@@ -202,6 +202,11 @@ class DemoMeshClient(
         return Mask(w, h, alpha)
     }
 
+    override suspend fun segmentStrokes(model: String, image: Part.Image, strokes: List<com.bitlakelab.cavs.mesh.Stroke>): Mask =
+        segment(model, image, strokes.filter { it.brush != com.bitlakelab.cavs.mesh.Brush.Negative }.flatMap { it.points }.ifEmpty { listOf(Point(0.5f, 0.5f)) }.let { pts ->
+            listOf(Point(pts.map { it.x }.average().toFloat(), pts.map { it.y }.average().toFloat()))
+        })
+
     override suspend fun resetSession(session: String) {}
 
     override suspend fun deviceInfo() = DeviceInfo(

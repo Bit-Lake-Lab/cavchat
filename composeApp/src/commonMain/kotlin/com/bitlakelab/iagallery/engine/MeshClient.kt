@@ -38,6 +38,9 @@ interface MeshClient : AutoCloseable {
     suspend fun transcribe(model: String, wav: ByteArray, language: String? = null, timestamps: Boolean = false): Transcript
     suspend fun speak(model: String, text: String, voice: String? = null, speed: Float = 1f): Speech
     suspend fun segment(model: String, image: Part.Image, points: List<Point>): Mask
+
+    /** Magic touch's brushes: positive and negative strokes, or a lasso. */
+    suspend fun segmentStrokes(model: String, image: Part.Image, strokes: List<com.bitlakelab.cavs.mesh.Stroke>): Mask
     suspend fun resetSession(session: String)
     suspend fun deviceInfo(): DeviceInfo
 }
@@ -62,6 +65,8 @@ class SdkMeshClient(private val mesh: CavsMesh) : MeshClient {
         mesh.speak(model, text, voice, speed)
     override suspend fun segment(model: String, image: Part.Image, points: List<Point>) =
         mesh.segment(model, image, points)
+    override suspend fun segmentStrokes(model: String, image: Part.Image, strokes: List<com.bitlakelab.cavs.mesh.Stroke>) =
+        mesh.segment(model, image, strokes)
     override suspend fun resetSession(session: String) = mesh.resetSession(session)
     override suspend fun deviceInfo() = mesh.deviceInfo()
     override fun close() = mesh.close()
