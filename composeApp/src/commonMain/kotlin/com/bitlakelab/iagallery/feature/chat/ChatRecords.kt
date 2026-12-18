@@ -73,6 +73,8 @@ data class Conversation(
     val createdAt: Long = nowMs(),
     val updatedAt: Long = nowMs(),
     val messages: List<ChatMessageRecord> = emptyList(),
+    /** Kept at the top of the chat history. */
+    val pinned: Boolean = false,
 )
 
 @Serializable
@@ -83,6 +85,10 @@ data class ConversationSummary(
     val updatedAt: Long,
     val messages: Int,
     val modelId: String? = null,
+    val pinned: Boolean = false,
+    val createdAt: Long = updatedAt,
+    /** The conversation's text, lower-cased and cut short, for the history search. */
+    val searchText: String = "",
 )
 
 fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
