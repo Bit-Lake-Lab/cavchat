@@ -7,7 +7,7 @@
       "displayName": "Gemma 4 E2B",
       "description": "Gemma 4 E2B, instruction-tuned: text, image and audio input, thinking, tool calls, up to 32K context.",
       "model": "gemma-4-e2b-it",
-      "bytes": 2165771453,
+      "bytes": 2687580471,
       "minRamGb": 8,
       "tasks": [
         "llm_chat",
@@ -50,7 +50,7 @@
       "displayName": "Gemma 4 E4B",
       "description": "Gemma 4 E4B, instruction-tuned: text, image and audio input, thinking, tool calls, up to 32K context.",
       "model": "gemma-4-e4b-it",
-      "bytes": 3770268888,
+      "bytes": 4295293727,
       "minRamGb": 12,
       "tasks": [
         "llm_chat",
@@ -93,7 +93,7 @@
       "displayName": "EmbeddingGemma 2",
       "description": "EmbeddingGemma 2 (740M): multimodal embeddings of text, images, audio and video, for search, retrieval and decisions.",
       "model": "embeddinggemma-2",
-      "bytes": 308825352,
+      "bytes": 308825804,
       "minRamGb": 4,
       "tasks": [
         "smart_album",
@@ -306,8 +306,8 @@
       "id": "magic-touch",
       "displayName": "Magic touch",
       "description": "Interactive segmentation: the object at a point of an image (a MobileNetV3-like network with its own decoder).",
-      "model": "files:magic-touch/interactive_segmentation.task",
-      "bytes": 30525312,
+      "model": "magic-touch",
+      "bytes": 34395983,
       "minRamGb": 2,
       "tasks": [
         "mp_scrapbook"
@@ -329,7 +329,7 @@
         "repo": "litert-community/MediaPipe-InteractiveSegmenter-MagicTouch",
         "revision": "61de3ef0dcf18e1ad21636bb206439dff5cf516d"
       },
-      "status": "runtime-pending"
+      "status": "ready"
     },
     {
       "id": "system-tts",
@@ -474,7 +474,7 @@
       "displayName": "Parakeet TDT 0.6B",
       "description": "NVIDIA Parakeet TDT 0.6B v3 speech recognition, 25 European languages.",
       "model": "parakeet-tdt-0.6b-v3",
-      "bytes": 891388683,
+      "bytes": 669229675,
       "minRamGb": 4,
       "tasks": [
         "asr"
@@ -497,7 +497,7 @@
         "repo": "nvidia/parakeet-tdt-0.6b-v3",
         "revision": "541d1f99c6b0c3cd0b11a95167540bb8edefd82b"
       },
-      "status": "runtime-pending"
+      "status": "ready"
     }
   ]
 }
