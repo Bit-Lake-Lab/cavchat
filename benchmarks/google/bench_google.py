@@ -133,15 +133,24 @@ def short_proc(line: str) -> str:
     return f"{pcpu} {os.path.basename(cmd.strip())}"
 
 
+# Process names in the load probes that would only name the operator's own tools.
+PRIVATE_PROCS = {"claude": "agent-cli"}
+
+
 def sanitize(o):
-    """Paths inside the repository become repository-relative; the rest is unchanged."""
+    """Paths inside the repository become repository-relative, and the operator's own tools
+    in process lists ("<cpu> <name>") get a generic name; the rest is unchanged."""
     root = os.path.dirname(BENCH) + os.sep
     if isinstance(o, dict):
         return {k: sanitize(v) for k, v in o.items()}
     if isinstance(o, list):
         return [sanitize(v) for v in o]
-    if isinstance(o, str) and root in o:
-        return o.replace(root, "")
+    if isinstance(o, str):
+        m = re.fullmatch(r"(\d+(?:\.\d+)?) (\S+)", o)
+        if m and m.group(2) in PRIVATE_PROCS:
+            return f"{m.group(1)} {PRIVATE_PROCS[m.group(2)]}"
+        if root in o:
+            return o.replace(root, "")
     return o
 
 
