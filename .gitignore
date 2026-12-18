@@ -22,3 +22,5 @@ iosApp/Pods/
 *.onnx
 /models/work/
 /benchmarks/raw/**/*.bin
+__pycache__/
+*.pyc

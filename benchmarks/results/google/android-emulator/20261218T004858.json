@@ -1,0 +1,760 @@
+{
+  "side": "google",
+  "platform": "android-emulator",
+  "started_at": "2026-12-18T00:48:58-06:00",
+  "runtime": {
+    "litert_lm": "v0.21.0 (C API 1.2.0), Google's prebuilt release binaries",
+    "library": "liblitert-lm.so android_arm64 from litert_lm_c_api-1.2.0.zip",
+    "harness": "benchmarks/google/harness/litert_bench.c"
+  },
+  "models": {
+    "E4B": {
+      "file": "gemma-4-E4B-it.litertlm",
+      "sha256": "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0",
+      "bytes": 3659530240
+    },
+    "E2B": {
+      "file": "gemma-4-E2B-it.litertlm",
+      "sha256": "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c",
+      "bytes": 2588147712
+    }
+  },
+  "method": {
+    "sampler": "greedy",
+    "max_tokens": 128,
+    "runs": 2,
+    "warmup_runs": 1,
+    "aggregate": "median",
+    "prompts": [
+      {
+        "file": "perf/p128.txt",
+        "tokens": 128,
+        "characters": 608,
+        "sha256": "97df735fab2cb078814643bd0c872cc3a63059c92218e697e0b9fbd7e244aab6"
+      },
+      {
+        "file": "perf/p512.txt",
+        "tokens": 512,
+        "characters": 2386,
+        "sha256": "88552e0d3aa5f2335be1bd45048b122c01eb0aa75341dcaf22b17226853ae15a"
+      },
+      {
+        "file": "perf/p1024.txt",
+        "tokens": 1024,
+        "characters": 4836,
+        "sha256": "07fbe52596ef9289668d8f40a75d731d0e07d1f30d6440825506472c10c4e8ec"
+      }
+    ],
+    "speculative_decoding": "default",
+    "threads": "library default",
+    "chat_template": "model's own (Conversation API), thinking off"
+  },
+  "host": {
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      25.36,
+      28.7,
+      35.29
+    ],
+    "top_processes_pcpu": [
+      "223.6 corespotlightd",
+      "98.1 tract-bench",
+      "85.4 java",
+      "70.0 build_script_build",
+      "42.9 ampscansvc",
+      "41.6 clippy-driver",
+      "34.7 com.cisco.endpoint.svc.securityextension",
+      "32.4 clippy-driver"
+    ],
+    "model": "Mac17,8"
+  },
+  "entries": [
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "gallery_app",
+      "workaround": false,
+      "raw": {
+        "harness": "gallery_bench",
+        "app": "com.google.ai.edge.gallery 1.0.25",
+        "model": "Gemma-4-E4B-it",
+        "accelerator": "cpu",
+        "decode_tokens": 128,
+        "runs": 2,
+        "emulator_workaround": false,
+        "results": [
+          {
+            "status": "crashed",
+            "elapsed_s": 26.78858184814453,
+            "crash_log": [
+              "12-18 00:50:09.104 13983 14434 F libc    : Fatal signal 4 (SIGILL), code 1 (ILL_ILLOPC), fault addr 0x75ae271470 in tid 14434 (execution_threa), pid 13983 (ai.edge.gallery)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   : Cmdline: com.google.ai.edge.gallery",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   : pid: 13983, tid: 14434, name: execution_threa  >>> com.google.ai.edge.gallery <<<",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #00 pc 0000000000e71470  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (xnn_f32_qc8w_gemm_minmax_ukernel_6x8__sve2_lane_ld128+44) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #01 pc 0000000000d9db68  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (xnn_compute_hmp_grouped_gemm+488) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #02 pc 0000000000eb2338  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (thread_parallelize_3d_tile_2d_dynamic+516) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #03 pc 0000000000eb70ec  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (pthreadpool_parallelize+716) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #04 pc 0000000000eb2054  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (pthreadpool_parallelize_3d_tile_2d_dynamic+172) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #05 pc 0000000000da1550  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (xnn_run_operator_with_index+1456) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #06 pc 0000000000d884f0  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (xnn_invoke_runtime+176) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #07 pc 0000000000afeb90  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (tflite::xnnpack::(anonymous namespace)::SubgraphInvoke(TfLiteContext*, TfLiteNode*)+1592) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #08 pc 0000000000d6434c  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (tflite::Subgraph::InvokeImpl()+1732) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #09 pc 0000000000d63c5c  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (tflite::Subgraph::Invoke()+12) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #10 pc 0000000000d5b538  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (tflite::impl::SignatureRunner::Invoke()+40) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #11 pc 0000000000a806dc  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (LiteRtCompiledModelT::Run(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, std::__ndk1::vector<LiteRtTensorBufferT*, std::__ndk1::allocator<LiteRtTensorBufferT*>> const&, std::__ndk1::vector<LiteRtTensorBufferT*, std::__ndk1::allocator<LiteRtTensorBufferT*>> const&, bool&, LiteRtOptionsT*, LiteRtSchedulingInfo const*)+1984) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #12 pc 0000000000a80e60  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (LiteRtCompiledModelT::RunCApi(unsigned long, unsigned long, LiteRtTensorBufferT* const*, unsigned long, LiteRtTensorBufferT* const*, bool*, LiteRtOptionsT*, LiteRtSchedulingInfo const*)+204) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #13 pc 0000000000a80d88  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (LiteRtCompiledModelT::RunCApi(unsigned long, unsigned long, LiteRtTensorBufferT* const*, unsigned long, LiteRtTensorBufferT* const*, bool*, LiteRtOptionsT*)+12) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #14 pc 0000000000a76770  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (LiteRtRunCompiledModelWithOptions+64) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #15 pc 000000000059cec0  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::CompiledModel::RunCApiHelper(unsigned long, unsigned long, LiteRtTensorBufferT**, unsigned long, LiteRtTensorBufferT**, bool&, LiteRtOptionsT*, LiteRtSchedulingInfo const*) const+232) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #16 pc 00000000005f84e8  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::CompiledModel::RunMapWithIndexHelper(unsigned long, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, bool&, LiteRtOptionsT*, LiteRtSchedulingInfo const*) const+1000) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #17 pc 00000000005f8010  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::CompiledModel::RunMapHelper(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, bool&, LiteRtOptionsT*, LiteRtSchedulingInfo const*) const+96) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #18 pc 00000000005e8c7c  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::CompiledModel::Run(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, litert::Options*) const+332) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #19 pc 0000000000665a98  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LlmLiteRtCompiledModelExecutorBase::RunSignature(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, bool)+572) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #20 pc 0000000000665708  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LlmLiteRtCompiledModelExecutorBase::BindTensorsAndRunPrefill(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, bool)+688) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #21 pc 0000000000664a20  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LlmLiteRtCompiledModelExecutorBase::PrefillInternal(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, absl::Span<int const>, bool, litert::lm::ExecutorInputs const*)+2332) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #22 pc 000000000066c13c  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LlmLiteRtCompiledModelExecutorStatic::Prefill(litert::lm::ExecutorInputs const&, litert::lm::ExecutorPrefillParams const&)+1244) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #23 pc 00000000006a1214  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LockedLlmExecutor::Prefill(litert::lm::ExecutorInputs const&, litert::lm::ExecutorPrefillParams const&)+556) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #24 pc 0000000000651b84  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::Tasks::Prefill(litert::lm::LlmExecutorGoogle&, litert::lm::ExecutorInputs&, bool, std::__ndk1::optional<litert::lm::BenchmarkInfo>&, litert::lm::RandomState&, std::__ndk1::atomic<unsigned long>*)+448) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #25 pc 000000000064fd08  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (void absl::internal_any_invocable::RemoteInvoker<false, void, litert::lm::ThreadedExecutionManager::AddPrefillTask(int, int, std::__ndk1::vector<std::__ndk1::variant<litert::support::InputText, litert::support::InputImage, litert::support::InputAudio, litert::support::InputImageEnd, litert::support::InputAudioEnd>, std::__ndk1::allocator<std::__ndk1::variant<litert::support::InputText, litert::support::InputImage, litert::support::InputAudio, litert::support::InputImageEnd, litert::support::InputAudioEnd>>>, absl::flat_hash_set<int, absl::hash_internal::Hash<int>, std::__ndk1::equal_to<int>, std::__ndk1::allocator<int>>, std::__ndk1::shared_ptr<std::__ndk1::atomic<bool>>, absl::AnyInvocable<void (absl::StatusOr<litert::lm::Responses>)>)::$_1&>(absl::internal_any_invocable::TypeErasedState*)+1004) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:50:09.427 14437 14437 F DEBUG   :       #26 pc 000000000065d9a4  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::ThreadPool::RunWorker()+160) (BuildId: 3ca79da60d0219e74d738432fb602786)"
+            ],
+            "requested_prefill_tokens": 128
+          }
+        ],
+        "storage": {
+          "apk_bytes": 101804156,
+          "installed_code_dir_kib": "212468",
+          "app_data_dir_kib": "5858576",
+          "external_files_dir_kib": "6101356",
+          "model_file_bytes": 3659530240
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "gallery_app",
+      "workaround": true,
+      "raw": {
+        "harness": "gallery_bench",
+        "app": "com.google.ai.edge.gallery 1.0.25",
+        "model": "Gemma-4-E4B-it",
+        "accelerator": "cpu",
+        "decode_tokens": 128,
+        "runs": 2,
+        "emulator_workaround": true,
+        "results": [
+          {
+            "basic_info": {
+              "start_ms": 1797576657628,
+              "end_ms": 1797576703557,
+              "model_name": "Gemma-4-E4B-it",
+              "accelerator": "CPU",
+              "prefill_tokens": 128,
+              "decode_tokens": 128,
+              "number_of_runs": 2,
+              "app_version": "1.0.25"
+            },
+            "stats": {
+              "prefill_speed_tps": {
+                "value": [
+                  90.00641643085584,
+                  107.94694359483523
+                ],
+                "min": 90.00641643085584,
+                "max": 107.94694359483523,
+                "avg": 98.97668001284553,
+                "median": 98.97668001284553,
+                "pct25": 94.49154822185068,
+                "pct75": 103.46181180384038
+              },
+              "decode_speed_tps": {
+                "value": [
+                  12.309375174450532,
+                  11.466719809920184
+                ],
+                "min": 11.466719809920184,
+                "max": 12.309375174450532,
+                "avg": 11.888047492185358,
+                "median": 11.888047492185358,
+                "pct25": 11.67738365105277,
+                "pct75": 12.098711333317945
+              },
+              "time_to_first_token_s": {
+                "value": [
+                  1.50335972575,
+                  1.2729766070000001
+                ],
+                "min": 1.2729766070000001,
+                "max": 1.50335972575,
+                "avg": 1.388168166375,
+                "median": 1.388168166375,
+                "pct25": 1.3305723866875,
+                "pct75": 1.4457639460625
+              },
+              "first_init_time_ms": 20064.889343000003,
+              "non_first_init_time_ms": {
+                "value": [
+                  576.0527079999999
+                ],
+                "min": 576.0527079999999,
+                "max": 576.0527079999999,
+                "avg": 576.0527079999999,
+                "median": 576.0527079999999,
+                "pct25": 576.0527079999999,
+                "pct75": 576.0527079999999
+              }
+            },
+            "status": "ok",
+            "elapsed_s": 51.4556360244751,
+            "requested_prefill_tokens": 128
+          },
+          {
+            "basic_info": {
+              "start_ms": 1797576723676,
+              "end_ms": 1797576773568,
+              "model_name": "Gemma-4-E4B-it",
+              "accelerator": "CPU",
+              "prefill_tokens": 512,
+              "decode_tokens": 128,
+              "number_of_runs": 2,
+              "app_version": "1.0.25"
+            },
+            "stats": {
+              "prefill_speed_tps": {
+                "value": [
+                  132.47075405452557,
+                  62.311615154428644
+                ],
+                "min": 62.311615154428644,
+                "max": 132.47075405452557,
+                "avg": 97.3911846044771,
+                "median": 97.3911846044771,
+                "pct25": 79.85139987945288,
+                "pct75": 114.93096932950134
+              },
+              "decode_speed_tps": {
+                "value": [
+                  7.820294456077184,
+                  11.202494375683987
+                ],
+                "min": 7.820294456077184,
+                "max": 11.202494375683987,
+                "avg": 9.511394415880584,
+                "median": 9.511394415880584,
+                "pct25": 8.665844435978883,
+                "pct75": 10.356944395782287
+              },
+              "time_to_first_token_s": {
+                "value": [
+                  3.9928764657499998,
+                  8.306032462500001
+                ],
+                "min": 3.9928764657499998,
+                "max": 8.306032462500001,
+                "avg": 6.149454464125,
+                "median": 6.149454464125,
+                "pct25": 5.071165464937501,
+                "pct75": 7.2277434633125015
+              },
+              "first_init_time_ms": 9066.959963000001,
+              "non_first_init_time_ms": {
+                "value": [
+                  613.450959
+                ],
+                "min": 613.450959,
+                "max": 613.450959,
+                "avg": 613.450959,
+                "median": 613.450959,
+                "pct25": 613.450959,
+                "pct75": 613.450959
+              }
+            },
+            "status": "ok",
+            "elapsed_s": 55.156420946121216,
+            "requested_prefill_tokens": 512
+          },
+          {
+            "basic_info": {
+              "start_ms": 1797576793660,
+              "end_ms": 1797576856105,
+              "model_name": "Gemma-4-E4B-it",
+              "accelerator": "CPU",
+              "prefill_tokens": 1024,
+              "decode_tokens": 128,
+              "number_of_runs": 2,
+              "app_version": "1.0.25"
+            },
+            "stats": {
+              "prefill_speed_tps": {
+                "value": [
+                  88.46172888551068,
+                  80.64534569821166
+                ],
+                "min": 80.64534569821166,
+                "max": 88.46172888551068,
+                "avg": 84.55353729186118,
+                "median": 84.55353729186118,
+                "pct25": 82.59944149503642,
+                "pct75": 86.50763308868592
+              },
+              "decode_speed_tps": {
+                "value": [
+                  12.577565023007292,
+                  10.644280815398384
+                ],
+                "min": 10.644280815398384,
+                "max": 12.577565023007292,
+                "avg": 11.610922919202839,
+                "median": 11.610922919202839,
+                "pct25": 11.127601867300612,
+                "pct75": 12.094243971105064
+              },
+              "time_to_first_token_s": {
+                "value": [
+                  11.655133901000001,
+                  12.79151812925
+                ],
+                "min": 11.655133901000001,
+                "max": 12.79151812925,
+                "avg": 12.223326015125,
+                "median": 12.223326015125,
+                "pct25": 11.939229958062501,
+                "pct75": 12.5074220721875
+              },
+              "first_init_time_ms": 15089.711549,
+              "non_first_init_time_ms": {
+                "value": [
+                  454.022583
+                ],
+                "min": 454.022583,
+                "max": 454.022583,
+                "avg": 454.022583,
+                "median": 454.022583,
+                "pct25": 454.022583,
+                "pct75": 454.022583
+              }
+            },
+            "status": "ok",
+            "elapsed_s": 73.06529521942139,
+            "requested_prefill_tokens": 1024
+          }
+        ],
+        "storage": {
+          "apk_bytes": 101804156,
+          "installed_code_dir_kib": "212468",
+          "app_data_dir_kib": "5858584",
+          "external_files_dir_kib": "6101356",
+          "model_file_bytes": 3659530240
+        }
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "gallery_app",
+      "workaround": false,
+      "raw": {
+        "harness": "gallery_bench",
+        "app": "com.google.ai.edge.gallery 1.0.25",
+        "model": "Gemma-4-E4B-it",
+        "accelerator": "gpu",
+        "decode_tokens": 128,
+        "runs": 2,
+        "emulator_workaround": false,
+        "results": [],
+        "error": "RuntimeError: fields are [], wanted [128, 128, 2]",
+        "screen": [
+          "Google AI Edge Gallery",
+          "Discover the power of on-device AI models from the LiteRT community, featuring the all-new Gemma 4.",
+          "Explore the latest demos",
+          "Try out our latest demos featuring MedGemma 2 and MediaPipe.",
+          "Biosafety Docs Demo task with 2 models, Illustrative RAG over CDC/NIH BMBL",
+          "Biosafety Docs Demo",
+          "New",
+          "Illustrative RAG over CDC/NIH BMBL",
+          "Decision Lab task with 1 models, Zero-token structured decisions",
+          "Decision Lab",
+          "New",
+          "Zero-token structured decisions",
+          "Explore other use cases",
+          "AI Chat task with 5 models, Chat with an on-device LLM",
+          "5 Models",
+          "AI Chat",
+          "Chat with an on-device LLM",
+          "Agent Skills task with 2 models, Complete agentic tasks with chat",
+          "2 Models",
+          "Agent Skills",
+          "Complete agentic tasks with chat",
+          "XR Language Teacher task with 2 models, Learn languages with your camera",
+          "2 Models",
+          "XR Language Teacher",
+          "Learn languages with your camera",
+          "Instant Media Search task with 1 models, Organize and search photos locally",
+          "1 Model",
+          "Instant Media Search",
+          "Organize and search photos locally",
+          "Menu",
+          "Google AI Edge Gallery"
+        ],
+        "focus": "mCurrentFocus=Window{a25eb36 u0 com.google.ai.edge.gallery/com.google.ai.edge.gallery.MainActivity}"
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "gallery_app",
+      "workaround": false,
+      "raw": {
+        "harness": "gallery_bench",
+        "app": "com.google.ai.edge.gallery 1.0.25",
+        "model": "Gemma-4-E2B-it",
+        "accelerator": "cpu",
+        "decode_tokens": 128,
+        "runs": 2,
+        "emulator_workaround": false,
+        "results": [
+          {
+            "status": "crashed",
+            "elapsed_s": 30.024807929992676,
+            "crash_log": [
+              "12-18 00:56:13.285 16453 16982 F libc    : Fatal signal 4 (SIGILL), code 1 (ILL_ILLOPC), fault addr 0x75b2271470 in tid 16982 (execution_threa), pid 16453 (ai.edge.gallery)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   : Cmdline: com.google.ai.edge.gallery",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   : pid: 16453, tid: 16982, name: execution_threa  >>> com.google.ai.edge.gallery <<<",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #00 pc 0000000000e71470  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (xnn_f32_qc8w_gemm_minmax_ukernel_6x8__sve2_lane_ld128+44) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #01 pc 0000000000d9db68  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (xnn_compute_hmp_grouped_gemm+488) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #02 pc 0000000000eb2338  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (thread_parallelize_3d_tile_2d_dynamic+516) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #03 pc 0000000000eb70ec  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (pthreadpool_parallelize+716) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #04 pc 0000000000eb2054  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (pthreadpool_parallelize_3d_tile_2d_dynamic+172) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #05 pc 0000000000da1550  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (xnn_run_operator_with_index+1456) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #06 pc 0000000000d884f0  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (xnn_invoke_runtime+176) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #07 pc 0000000000afeb90  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (tflite::xnnpack::(anonymous namespace)::SubgraphInvoke(TfLiteContext*, TfLiteNode*)+1592) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #08 pc 0000000000d6434c  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (tflite::Subgraph::InvokeImpl()+1732) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #09 pc 0000000000d63c5c  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (tflite::Subgraph::Invoke()+12) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #10 pc 0000000000d5b538  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (tflite::impl::SignatureRunner::Invoke()+40) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #11 pc 0000000000a806dc  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (LiteRtCompiledModelT::Run(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, std::__ndk1::vector<LiteRtTensorBufferT*, std::__ndk1::allocator<LiteRtTensorBufferT*>> const&, std::__ndk1::vector<LiteRtTensorBufferT*, std::__ndk1::allocator<LiteRtTensorBufferT*>> const&, bool&, LiteRtOptionsT*, LiteRtSchedulingInfo const*)+1984) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #12 pc 0000000000a80e60  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (LiteRtCompiledModelT::RunCApi(unsigned long, unsigned long, LiteRtTensorBufferT* const*, unsigned long, LiteRtTensorBufferT* const*, bool*, LiteRtOptionsT*, LiteRtSchedulingInfo const*)+204) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #13 pc 0000000000a80d88  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (LiteRtCompiledModelT::RunCApi(unsigned long, unsigned long, LiteRtTensorBufferT* const*, unsigned long, LiteRtTensorBufferT* const*, bool*, LiteRtOptionsT*)+12) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #14 pc 0000000000a76770  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (LiteRtRunCompiledModelWithOptions+64) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #15 pc 000000000059cec0  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::CompiledModel::RunCApiHelper(unsigned long, unsigned long, LiteRtTensorBufferT**, unsigned long, LiteRtTensorBufferT**, bool&, LiteRtOptionsT*, LiteRtSchedulingInfo const*) const+232) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #16 pc 00000000005f84e8  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::CompiledModel::RunMapWithIndexHelper(unsigned long, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, bool&, LiteRtOptionsT*, LiteRtSchedulingInfo const*) const+1000) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #17 pc 00000000005f8010  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::CompiledModel::RunMapHelper(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, bool&, LiteRtOptionsT*, LiteRtSchedulingInfo const*) const+96) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #18 pc 00000000005e8c7c  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::CompiledModel::Run(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>> const&, litert::Options*) const+332) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #19 pc 0000000000665a98  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LlmLiteRtCompiledModelExecutorBase::RunSignature(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, bool)+572) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #20 pc 0000000000665708  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LlmLiteRtCompiledModelExecutorBase::BindTensorsAndRunPrefill(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, bool)+688) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #21 pc 0000000000664a20  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LlmLiteRtCompiledModelExecutorBase::PrefillInternal(std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, absl::flat_hash_map<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>>, litert::TensorBuffer, absl::container_internal::StringHash, absl::container_internal::StringEq, std::__ndk1::allocator<std::__ndk1::pair<std::__ndk1::basic_string_view<char, std::__ndk1::char_traits<char>> const, litert::TensorBuffer>>>&, absl::Span<int const>, bool, litert::lm::ExecutorInputs const*)+2332) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #22 pc 000000000066c13c  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LlmLiteRtCompiledModelExecutorStatic::Prefill(litert::lm::ExecutorInputs const&, litert::lm::ExecutorPrefillParams const&)+1244) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #23 pc 00000000006a1214  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::LockedLlmExecutor::Prefill(litert::lm::ExecutorInputs const&, litert::lm::ExecutorPrefillParams const&)+556) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #24 pc 0000000000651b84  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::Tasks::Prefill(litert::lm::LlmExecutorGoogle&, litert::lm::ExecutorInputs&, bool, std::__ndk1::optional<litert::lm::BenchmarkInfo>&, litert::lm::RandomState&, std::__ndk1::atomic<unsigned long>*)+448) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #25 pc 000000000064fd08  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (void absl::internal_any_invocable::RemoteInvoker<false, void, litert::lm::ThreadedExecutionManager::AddPrefillTask(int, int, std::__ndk1::vector<std::__ndk1::variant<litert::support::InputText, litert::support::InputImage, litert::support::InputAudio, litert::support::InputImageEnd, litert::support::InputAudioEnd>, std::__ndk1::allocator<std::__ndk1::variant<litert::support::InputText, litert::support::InputImage, litert::support::InputAudio, litert::support::InputImageEnd, litert::support::InputAudioEnd>>>, absl::flat_hash_set<int, absl::hash_internal::Hash<int>, std::__ndk1::equal_to<int>, std::__ndk1::allocator<int>>, std::__ndk1::shared_ptr<std::__ndk1::atomic<bool>>, absl::AnyInvocable<void (absl::StatusOr<litert::lm::Responses>)>)::$_1&>(absl::internal_any_invocable::TypeErasedState*)+1004) (BuildId: 3ca79da60d0219e74d738432fb602786)",
+              "12-18 00:56:13.706 16985 16985 F DEBUG   :       #26 pc 000000000065d9a4  /data/app/~~pfB13lLU3uZFB5Y1ekb6pQ==/com.google.ai.edge.gallery-56XBVaaA6ddoSE9S34D6VQ==/lib/arm64/liblitertlm_jni.so (litert::lm::ThreadPool::RunWorker()+160) (BuildId: 3ca79da60d0219e74d738432fb602786)"
+            ],
+            "requested_prefill_tokens": 128
+          }
+        ],
+        "storage": {
+          "apk_bytes": 101804156,
+          "installed_code_dir_kib": "212468",
+          "app_data_dir_kib": "6628552",
+          "external_files_dir_kib": "6101356",
+          "model_file_bytes": 2588147712
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "gallery_app",
+      "workaround": true,
+      "raw": {
+        "harness": "gallery_bench",
+        "app": "com.google.ai.edge.gallery 1.0.25",
+        "model": "Gemma-4-E2B-it",
+        "accelerator": "cpu",
+        "decode_tokens": 128,
+        "runs": 2,
+        "emulator_workaround": true,
+        "results": [
+          {
+            "basic_info": {
+              "start_ms": 1797577015192,
+              "end_ms": 1797577024261,
+              "model_name": "Gemma-4-E2B-it",
+              "accelerator": "CPU",
+              "prefill_tokens": 128,
+              "decode_tokens": 128,
+              "number_of_runs": 2,
+              "app_version": "1.0.25"
+            },
+            "stats": {
+              "prefill_speed_tps": {
+                "value": [
+                  483.7169115855767,
+                  501.74319894835565
+                ],
+                "min": 483.7169115855767,
+                "max": 501.74319894835565,
+                "avg": 492.7300552669662,
+                "median": 492.7300552669662,
+                "pct25": 488.22348342627146,
+                "pct75": 497.2366271076609
+              },
+              "decode_speed_tps": {
+                "value": [
+                  45.406590483668886,
+                  44.90174451528138
+                ],
+                "min": 44.90174451528138,
+                "max": 45.406590483668886,
+                "avg": 45.154167499475136,
+                "median": 45.154167499475136,
+                "pct25": 45.02795600737825,
+                "pct75": 45.28037899157201
+              },
+              "time_to_first_token_s": {
+                "value": [
+                  0.2866408175,
+                  0.2773814325
+                ],
+                "min": 0.2773814325,
+                "max": 0.2866408175,
+                "avg": 0.28201112500000003,
+                "median": 0.28201112500000003,
+                "pct25": 0.27969627875,
+                "pct75": 0.28432597125000003
+              },
+              "first_init_time_ms": 2381.298959,
+              "non_first_init_time_ms": {
+                "value": [
+                  166.49466600000002
+                ],
+                "min": 166.49466600000002,
+                "max": 166.49466600000002,
+                "avg": 166.49466600000002,
+                "median": 166.49466600000002,
+                "pct25": 166.49466600000002,
+                "pct75": 166.49466600000002
+              }
+            },
+            "status": "ok",
+            "elapsed_s": 15.127023935317993,
+            "requested_prefill_tokens": 128
+          },
+          {
+            "basic_info": {
+              "start_ms": 1797577050394,
+              "end_ms": 1797577067216,
+              "model_name": "Gemma-4-E2B-it",
+              "accelerator": "CPU",
+              "prefill_tokens": 512,
+              "decode_tokens": 128,
+              "number_of_runs": 2,
+              "app_version": "1.0.25"
+            },
+            "stats": {
+              "prefill_speed_tps": {
+                "value": [
+                  382.3330755820965,
+                  195.17602003497703
+                ],
+                "min": 195.17602003497703,
+                "max": 382.3330755820965,
+                "avg": 288.75454780853676,
+                "median": 288.75454780853676,
+                "pct25": 241.9652839217569,
+                "pct75": 335.5438116953166
+              },
+              "decode_speed_tps": {
+                "value": [
+                  34.57801892966028,
+                  21.07463066839412
+                ],
+                "min": 21.07463066839412,
+                "max": 34.57801892966028,
+                "avg": 27.8263247990272,
+                "median": 27.8263247990272,
+                "pct25": 24.450477733710663,
+                "pct75": 31.20217186434374
+              },
+              "time_to_first_token_s": {
+                "value": [
+                  1.36806660675,
+                  2.67072350025
+                ],
+                "min": 1.36806660675,
+                "max": 2.67072350025,
+                "avg": 2.0193950535,
+                "median": 2.0193950535,
+                "pct25": 1.6937308301249998,
+                "pct75": 2.345059276875
+              },
+              "first_init_time_ms": 2377.569834,
+              "non_first_init_time_ms": {
+                "value": [
+                  176.783917
+                ],
+                "min": 176.783917,
+                "max": 176.783917,
+                "avg": 176.783917,
+                "median": 176.783917,
+                "pct25": 176.783917,
+                "pct75": 176.783917
+              }
+            },
+            "status": "ok",
+            "elapsed_s": 25.57344627380371,
+            "requested_prefill_tokens": 512
+          },
+          {
+            "basic_info": {
+              "start_ms": 1797577090926,
+              "end_ms": 1797577142402,
+              "model_name": "Gemma-4-E2B-it",
+              "accelerator": "CPU",
+              "prefill_tokens": 1024,
+              "decode_tokens": 128,
+              "number_of_runs": 2,
+              "app_version": "1.0.25"
+            },
+            "stats": {
+              "prefill_speed_tps": {
+                "value": [
+                  191.8824764084894,
+                  77.43202799901117
+                ],
+                "min": 77.43202799901117,
+                "max": 191.8824764084894,
+                "avg": 134.6572522037503,
+                "median": 134.6572522037503,
+                "pct25": 106.04464010138074,
+                "pct75": 163.26986430611984
+              },
+              "decode_speed_tps": {
+                "value": [
+                  12.16592163783901,
+                  8.498044161957518
+                ],
+                "min": 8.498044161957518,
+                "max": 12.16592163783901,
+                "avg": 10.331982899898264,
+                "median": 10.331982899898264,
+                "pct25": 9.41501353092789,
+                "pct75": 11.248952268868637
+              },
+              "time_to_first_token_s": {
+                "value": [
+                  5.418796691000001,
+                  13.34217601725
+                ],
+                "min": 5.418796691000001,
+                "max": 13.34217601725,
+                "avg": 9.380486354125,
+                "median": 9.380486354125,
+                "pct25": 7.399641522562501,
+                "pct75": 11.3613311856875
+              },
+              "first_init_time_ms": 5923.274877,
+              "non_first_init_time_ms": {
+                "value": [
+                  640.4693339999999
+                ],
+                "min": 640.4693339999999,
+                "max": 640.4693339999999,
+                "avg": 640.4693339999999,
+                "median": 640.4693339999999,
+                "pct25": 640.4693339999999,
+                "pct75": 640.4693339999999
+              }
+            },
+            "status": "ok",
+            "elapsed_s": 58.396198749542236,
+            "requested_prefill_tokens": 1024
+          }
+        ],
+        "storage": {
+          "apk_bytes": 101804156,
+          "installed_code_dir_kib": "212468",
+          "app_data_dir_kib": "6628560",
+          "external_files_dir_kib": "6101356",
+          "model_file_bytes": 2588147712
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "gpu",
+      "kind": "gallery_app",
+      "workaround": false,
+      "raw": {
+        "harness": "gallery_bench",
+        "app": "com.google.ai.edge.gallery 1.0.25",
+        "model": "Gemma-4-E2B-it",
+        "accelerator": "gpu",
+        "decode_tokens": 128,
+        "runs": 2,
+        "emulator_workaround": false,
+        "results": [
+          {
+            "status": "crashed",
+            "elapsed_s": 17.898335933685303,
+            "crash_log": [
+              "12-18 00:59:51.804 18413 18483 E AndroidRuntime: Process: com.google.ai.edge.gallery, PID: 18413",
+              "12-18 00:59:51.804 18413 18483 E AndroidRuntime: com.google.ai.edge.litertlm.LiteRtLmJniException: Failed to create engine: UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]"
+            ],
+            "requested_prefill_tokens": 128
+          }
+        ],
+        "storage": {
+          "apk_bytes": 101804156,
+          "installed_code_dir_kib": "212468",
+          "app_data_dir_kib": "6628584",
+          "external_files_dir_kib": "6101356",
+          "model_file_bytes": 2588147712
+        }
+      }
+    }
+  ],
+  "device": {
+    "serial": "emulator-5554",
+    "avd": "iag_api35",
+    "fingerprint": "google/sdk_gphone64_arm64/emu64a:15/AE3A.240806.043/12960925:userdebug/dev-keys",
+    "abi": "arm64-v8a",
+    "cpus": 8,
+    "mem_total_kib": 16357788,
+    "cpu_features": "Features\t: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 asimddp sha512 asimdfhm dit uscat ilrcpc flagm sb paca pacg dcpodp sve2 flagm2 frint svei8mm svebf16 bf16 afp smei16i64 smef64f64 smei8i32 smef16f32 smeb16f32 smef32f32 ebf16 sveebf16 sve2p1 sme2 sme2p1 smei16i32 smebi32i32 smeb16b16 smef16f16",
+    "gpu": {
+      "egl": "emulation",
+      "vulkan": "ranchu",
+      "opencl": "none (emulator)"
+    },
+    "workaround": "litert_bench runs with LD_PRELOAD=libhwcap_mask.so: the emulator advertises SVE2 hwcaps the Apple Silicon host cannot execute (SIGILL in XNNPACK sve2 kernels otherwise)"
+  },
+  "host_at_end": {
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      86.92,
+      54.04,
+      43.31
+    ],
+    "top_processes_pcpu": [
+      "234.7 rustc",
+      "170.5 rustc",
+      "88.2 rustc",
+      "87.9 rustc",
+      "87.0 rustc",
+      "82.3 rustc",
+      "74.5 rustc",
+      "73.9 rustc"
+    ],
+    "model": "Mac17,8"
+  },
+  "ended_at": "2026-12-18T01:00:11-06:00",
+  "load_note": "PRELIMINARY: taken while other jobs (Rust/Gradle builds, other agents) were running on the host; load average 25.36 at start, 86.92 at end. Do not compare these numbers with a quiet-machine run.",
+  "note": "Gallery-only pass (--gallery-only). The E4B GPU entry failed in the driver (BACK pressed with no keyboard up, fixed since); it was re-run in 20261218T010125.json."
+}

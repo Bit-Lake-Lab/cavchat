@@ -1,0 +1,12 @@
+{"id": "q01-capital", "prompt": "What is the capital of Australia? Answer in one word.", "expect": "Canberra"}
+{"id": "q02-arithmetic", "prompt": "A shop sells pencils at 3 for 45 cents. How much do 12 pencils cost, in dollars? Give only the number.", "expect": "1.80"}
+{"id": "q03-reasoning", "prompt": "Ana is taller than Ben. Ben is taller than Carla. Who is the shortest? Answer with the name only.", "expect": "Carla"}
+{"id": "q04-units", "prompt": "How many seconds are there in three hours? Give only the number.", "expect": "10800"}
+{"id": "q05-code", "prompt": "Write a Python function is_palindrome(s) that returns True if the string s reads the same backwards, ignoring case. Only the code.", "expect": null}
+{"id": "q06-spanish", "prompt": "Traduce al inglés: \"La biblioteca abre a las nueve de la mañana.\"", "expect": "The library opens at nine in the morning."}
+{"id": "q07-json", "prompt": "Return a JSON object with the keys \"city\" and \"country\" for the city of Lyon. Only the JSON.", "expect": "{\"city\": \"Lyon\", \"country\": \"France\"}"}
+{"id": "q08-summary", "prompt": "Summarize in one sentence: The volunteers repaired the lighthouse wall with lime mortar instead of cement, because cement is harder than the old stone and would make the stone crack.", "expect": null}
+{"id": "q09-list", "prompt": "List the first five prime numbers, separated by commas.", "expect": "2, 3, 5, 7, 11"}
+{"id": "q10-science", "prompt": "Why does ice float on water? Answer in two sentences.", "expect": null}
+{"id": "q11-date", "prompt": "If today is Monday, what day of the week will it be in 10 days? Answer with the day only.", "expect": "Thursday"}
+{"id": "q12-instruction", "prompt": "Write exactly three words that describe the sea.", "expect": null}
