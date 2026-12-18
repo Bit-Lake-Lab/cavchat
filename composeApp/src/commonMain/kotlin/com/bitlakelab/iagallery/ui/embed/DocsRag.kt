@@ -23,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -345,8 +344,9 @@ fun DocsRagScreen(vm: DocsRagViewModel, onBack: () -> Unit, onOpenModels: () -> 
                             OutlinedButton(onClick = { download(e) }) { Text("Download") }
                         }
                     }
-                    OutlinedTextField(
-                        s.question, vm::setQuestion, label = { Text("Ask the documents") },
+                    com.bitlakelab.iagallery.ui.common.EnterSendTextField(
+                        s.question, vm::setQuestion, onSend = vm::ask, canSend = !s.answering && s.working == null && s.docs.isNotEmpty(),
+                        label = { Text("Ask the documents") },
                         placeholder = { Text("How long should biological waste be autoclaved?") }, minLines = 2, modifier = Modifier.fillMaxWidth(),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

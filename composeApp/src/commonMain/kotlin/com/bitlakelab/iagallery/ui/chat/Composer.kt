@@ -27,7 +27,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +45,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.bitlakelab.iagallery.platform.PickKind
+import com.bitlakelab.iagallery.ui.common.EnterSendTextField
 import com.bitlakelab.iagallery.platform.PickedFile
 import com.bitlakelab.iagallery.platform.rememberCameraCapture
 import com.bitlakelab.iagallery.platform.rememberFilePicker
@@ -101,8 +101,10 @@ fun Composer(
             if (stacked) Row(verticalAlignment = Alignment.CenterVertically, content = actions)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!stacked) actions()
-                OutlinedTextField(
-                    value = text, onValueChange = onText, modifier = Modifier.weight(1f).testTag("chat-input"),
+                val canSend = enabled && !busy && (text.isNotBlank() || attachments.isNotEmpty())
+                EnterSendTextField(
+                    value = text, onValueChange = onText, onSend = onSend, canSend = canSend,
+                    modifier = Modifier.weight(1f).testTag("chat-input"),
                     placeholder = { Text(placeholder) }, maxLines = 6, shape = RoundedCornerShape(24.dp), enabled = enabled,
                 )
                 if (busy) {
