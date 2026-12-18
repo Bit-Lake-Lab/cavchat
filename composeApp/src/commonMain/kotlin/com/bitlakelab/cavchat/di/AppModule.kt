@@ -62,6 +62,33 @@ val appModule = module {
     single { SkillRepository(get(), get()) { Res.readBytes(it) } }
     single { AgentToolbox(get(), get(), get(), get(), get<Platform>().dataDir) }
     single { LaunchRequests() }
+    // the optional account: nothing here reaches the network until the user signs in
+    single {
+        val p = get<com.bitlakelab.cavchat.account.AccountPlatform>()
+        com.bitlakelab.cavchat.account.AccountEndpoints.resolve(p.allowsEndpointOverride, get<LaunchRequests>().options.values)
+    }
+    single {
+        val p = get<com.bitlakelab.cavchat.account.AccountPlatform>()
+        val endpoints = get<com.bitlakelab.cavchat.account.AccountEndpoints>()
+        val http = get<HttpClient>()
+        val settings = get<SettingsRepository>()
+        val actions = get<com.bitlakelab.cavchat.platform.PlatformActions>()
+        val store = p.secureStore
+        // An account without this installation's id is a previous install's (iOS keeps the
+        // Keychain when the app is removed, not its settings): forget it.
+        if (settings.settings.value.installationId.isBlank()) runCatching { if (store.read() != null) store.clear() }
+        com.bitlakelab.cavchat.account.AccountManager(
+            cloud = com.bitlakelab.cavchat.account.CloudApi(http, endpoints.api, p.client, com.bitlakelab.cavchat.AppInfo.VERSION),
+            auth = com.bitlakelab.cavchat.account.FirebaseAuthRest(
+                http, p.firebaseApiKey, endpoints.identityToolkit, endpoints.secureToken, p.firebaseHeaders,
+            ),
+            store = store,
+            device = { p.device(settings.installationId(), com.bitlakelab.cavchat.AppInfo.VERSION) },
+            openUrl = actions::openUrl,
+            scope = get(APP_SCOPE),
+            appVersion = com.bitlakelab.cavchat.AppInfo.VERSION,
+        )
+    }
     single { com.bitlakelab.cavchat.feature.voice.VoiceService(get(), get(), get(), get(), get(), get(), get(APP_SCOPE)) }
     // the catalog (and with it the engine) made after the launch options are in the settings
     single { AppStartup({ get<CatalogRepository>() }, get(), get(), get(APP_SCOPE)) }

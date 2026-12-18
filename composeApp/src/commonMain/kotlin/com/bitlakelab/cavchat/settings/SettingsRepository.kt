@@ -27,6 +27,14 @@ class SettingsRepository(private val platform: Platform) {
         save(state.value)
     }
 
+    /** The installation id, made once (see [AppSettings.installationId]). */
+    fun installationId(): String {
+        state.value.installationId.takeIf { it.isNotBlank() }?.let { return it }
+        val id = com.bitlakelab.cavchat.account.newInstallationId()
+        update { if (it.installationId.isBlank()) it.copy(installationId = id) else it }
+        return state.value.installationId
+    }
+
     fun modelConfig(entry: CatalogEntry): ModelConfig =
         state.value.modelConfigs[entry.id] ?: defaultConfig(entry)
 

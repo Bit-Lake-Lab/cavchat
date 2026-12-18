@@ -181,3 +181,11 @@ tasks.register<JavaExec>("snapshot") {
     classpath = files(desktop.output.allOutputs, desktop.runtimeDependencyFiles)
     mainClass.set("com.bitlakelab.cavchat.tools.SnapshotKt")
 }
+
+// A stand-in for CavChat Cloud and Firebase Auth to sign in against: ./gradlew :composeApp:mockCloudServer --args=8790
+tasks.register<JavaExec>("mockCloudServer") {
+    val tests = kotlin.targets.getByName("desktop").compilations.getByName("test")
+    dependsOn(tests.compileTaskProvider)
+    classpath = files(tests.output.allOutputs, tests.runtimeDependencyFiles)
+    mainClass.set("com.bitlakelab.cavchat.account.MockCloudServerKt")
+}

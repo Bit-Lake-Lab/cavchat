@@ -52,4 +52,9 @@ data class AppSettings(
     val ttsVoice: String = "",
     /** Read-aloud speed, 1 = normal. */
     val ttsSpeed: Float = 1f,
+    /**
+     * This installation's id for the optional account (the device object's `installation_id`):
+     * a random UUID made the first time the user signs in, kept from then on.
+     */
+    val installationId: String = "",
 )
