@@ -538,7 +538,7 @@ fun rememberFollowBottom(state: LazyListState, messages: List<ChatMessageRecord>
         // grew past the end while following: go to the new end (once per change, no animation)
         launch {
             snapshotFlow { follow.following && state.canScrollForward }
-                .collect { behind -> if (behind && !state.isScrollInProgress) state.scrollToEnd() }
+                .collect { behind -> if (behind && !state.isScrollInProgress) state.scrollToEnd { follow.following && !state.isScrollInProgress } }
         }
         // the user scrolled back to the end: follow again
         launch {
@@ -548,8 +548,15 @@ fun rememberFollowBottom(state: LazyListState, messages: List<ChatMessageRecord>
     return follow
 }
 
-/** Puts the end of the last item at the bottom of the viewport. */
-suspend fun LazyListState.scrollToEnd() {
+/**
+ * Puts the end of the last item at the bottom of the viewport, at the next frame: a change seen
+ * during a layout pass (the list grew) must not scroll inside that pass, which throws
+ * "performMeasureAndLayout called during measure layout" and stops the screen's effects.
+ * [stillWanted] is asked again after waiting.
+ */
+suspend fun LazyListState.scrollToEnd(stillWanted: () -> Boolean = { true }) {
+    androidx.compose.runtime.withFrameNanos { }
+    if (!stillWanted()) return
     val n = layoutInfo.totalItemsCount
     if (n == 0) return
     // an offset past the item's end: the list stops at its real end
