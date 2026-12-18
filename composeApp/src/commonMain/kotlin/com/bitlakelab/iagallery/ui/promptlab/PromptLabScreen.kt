@@ -173,7 +173,9 @@ private fun ResponsePanel(s: PromptLabViewModel.State) {
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 s.output.isEmpty() && s.running -> Text("…", style = MaterialTheme.typography.titleLarge)
-                else -> com.bitlakelab.iagallery.ui.chat.ChatMarkdown(s.output, Modifier.fillMaxWidth().testTag("response"))
+                else -> androidx.compose.foundation.text.selection.SelectionContainer {
+                    com.bitlakelab.iagallery.ui.markdown.MarkdownView(s.output, Modifier.fillMaxWidth().testTag("response"), streaming = s.running)
+                }
             }
             s.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             if (s.finishReason == "cancelled") Text("Stopped", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)

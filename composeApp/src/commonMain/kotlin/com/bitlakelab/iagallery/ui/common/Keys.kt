@@ -3,6 +3,7 @@ package com.bitlakelab.iagallery.ui.common
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,9 @@ expect fun KeyEvent.fromHardwareKeyboard(): Boolean
 
 /** Shortcuts take ⌘ on Apple platforms and Ctrl elsewhere. */
 expect val shortcutUsesMeta: Boolean
+
+/** A phone or tablet: no hover, so actions that appear on hover elsewhere stay visible. */
+expect val touchFirst: Boolean
 
 /** What a key press does in a chat composer. */
 enum class EnterAction { Send, NewLine, None }
@@ -68,10 +72,52 @@ object ComposerKeys {
 }
 
 /**
- * A multi-line text field where a physical keyboard's Enter calls [onSend] (when [canSend]) and
- * Shift+Enter inserts a line break. Enter never adds a line break of its own, even when there is
- * nothing to send. Soft keyboards keep their Enter.
+ * The text of a chat input and what its keys do: a physical keyboard's Enter calls send (when
+ * there is something to send) and Shift+Enter inserts a line break at the cursor. Enter never adds a
+ * line break of its own. Soft keyboards keep their Enter.
  */
+@Stable
+class EnterSendState(initial: String) {
+    /** A TextFieldValue so Shift+Enter can put the line break at the cursor. */
+    var field by mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
+        private set
+
+    // set when Enter was taken: a platform that still types the line break for it is ignored once
+    private var enterTaken = false
+
+    /** Follows a text changed from outside (cleared after sending, a dictation appended). */
+    fun sync(value: String) {
+        if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
+    }
+
+    fun onValueChange(new: TextFieldValue, onText: (String) -> Unit) {
+        val drop = enterTaken && ComposerKeys.isTypedNewLine(field, new)
+        enterTaken = false
+        if (drop) return
+        val changed = new.text != field.text
+        field = new
+        if (changed) onText(new.text)
+    }
+
+    fun onKey(e: KeyEvent, canSend: Boolean, send: () -> Unit, onText: (String) -> Unit): Boolean =
+        when (ComposerKeys.enterAction(e)) {
+            EnterAction.Send -> { enterTaken = true; if (canSend) send(); true }
+            EnterAction.NewLine -> { field = ComposerKeys.insertNewLine(field); onText(field.text); true }
+            EnterAction.None -> {
+                if (e.type == KeyEventType.KeyDown && e.key != Key.Enter && e.key != Key.NumPadEnter) enterTaken = false
+                false
+            }
+        }
+}
+
+@Composable
+fun rememberEnterSendState(value: String): EnterSendState {
+    val state = remember { EnterSendState(value) }
+    state.sync(value)
+    return state
+}
+
+/** An outlined multi-line field with [EnterSendState]'s keys: Enter sends, Shift+Enter breaks the line. */
 @Composable
 fun EnterSendTextField(
     value: String,
@@ -86,29 +132,14 @@ fun EnterSendTextField(
     maxLines: Int = 6,
     shape: Shape = OutlinedTextFieldDefaults.shape,
 ) {
-    // A TextFieldValue so Shift+Enter can put the line break at the cursor.
-    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
-    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
+    val state = rememberEnterSendState(value)
     val send by rememberUpdatedState(onSend)
     val sendable by rememberUpdatedState(canSend)
-    // set when Enter was taken: a platform that still types the line break for it is ignored once
-    var enterTaken by remember { mutableStateOf(false) }
+    val onText by rememberUpdatedState(onValueChange)
     OutlinedTextField(
-        value = field,
-        onValueChange = {
-            val drop = enterTaken && ComposerKeys.isTypedNewLine(field, it)
-            enterTaken = false
-            if (!drop) { field = it; if (it.text != value) onValueChange(it.text) }
-        },
-        modifier = modifier.onPreviewKeyEvent { e ->
-            when (ComposerKeys.enterAction(e)) {
-                EnterAction.Send -> { enterTaken = true; if (sendable) send(); true }
-                EnterAction.NewLine -> {
-                    field = ComposerKeys.insertNewLine(field); onValueChange(field.text); true
-                }
-                EnterAction.None -> { if (e.type == KeyEventType.KeyDown && e.key != Key.Enter && e.key != Key.NumPadEnter) enterTaken = false; false }
-            }
-        },
+        value = state.field,
+        onValueChange = { state.onValueChange(it, onText) },
+        modifier = modifier.onPreviewKeyEvent { e -> state.onKey(e, sendable, send, onText) },
         enabled = enabled, placeholder = placeholder, label = label,
         minLines = minLines, maxLines = maxLines, shape = shape,
     )

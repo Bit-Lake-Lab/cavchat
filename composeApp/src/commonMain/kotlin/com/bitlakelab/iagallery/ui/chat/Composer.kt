@@ -1,21 +1,29 @@
 package com.bitlakelab.iagallery.ui.chat
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -23,9 +31,12 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,25 +46,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.background
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitlakelab.iagallery.platform.PickKind
-import com.bitlakelab.iagallery.ui.common.EnterSendTextField
 import com.bitlakelab.iagallery.platform.PickedFile
 import com.bitlakelab.iagallery.platform.rememberCameraCapture
 import com.bitlakelab.iagallery.platform.rememberFilePicker
+import com.bitlakelab.iagallery.ui.common.rememberEnterSendState
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
+/** The widest the conversation and its composer get on a wide window. */
+val ConversationMaxWidth = 760.dp
+
 /**
- * Text input with send / stop, and attachment buttons when [images] / [audio] are on.
- * [extraActions] holds feature buttons (the microphone, a recorder…).
+ * The chat input, docked under the conversation: a rounded box that grows to about eight lines,
+ * "+" for attachments when the model takes them (images from the gallery, the camera or a file;
+ * an audio file or a recording), feature buttons ([extraActions]: dictation…), and send, which
+ * turns into stop while an answer is written. Enter sends and Shift+Enter breaks the line on a
+ * physical keyboard. When [enabled] is false the box says why ([placeholder]).
  */
 @Composable
 fun Composer(
@@ -70,6 +89,7 @@ fun Composer(
     audio: Boolean,
     placeholder: String,
     modifier: Modifier = Modifier,
+    footnote: String? = null,
     extraActions: @Composable RowScope.() -> Unit = {},
 ) {
     val pickImage = rememberFilePicker(PickKind.Image) { f -> onAttach(f.asAttachment(PendingAttachment.Kind.Image)) }
@@ -77,83 +97,144 @@ fun Composer(
     val pickAudio = rememberFilePicker(PickKind.Audio) { f ->
         onAttach(PendingAttachment(PendingAttachment.Kind.Audio, f.name, "audio/wav", com.bitlakelab.iagallery.media.AudioFiles.toWav(f.bytes, f.mime) ?: f.bytes))
     }
-    Surface(tonalElevation = 2.dp, modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.imePadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
-            if (attachments.isNotEmpty()) {
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    attachments.forEach { a -> AttachmentChip(a) { onRemove(a) } }
+    val recorder = com.bitlakelab.iagallery.media.rememberAudioRecorder()
+    val askMic = com.bitlakelab.iagallery.media.rememberMicPermission()
+    val recording by recorder.recording.collectAsStateWithLifecycle()
+    val canSend = enabled && !busy && (text.isNotBlank() || attachments.isNotEmpty())
+    val state = rememberEnterSendState(text)
+    val send by rememberUpdatedState(onSend)
+    val sendable by rememberUpdatedState(canSend)
+    val textChanged by rememberUpdatedState(onText)
+    val colors = MaterialTheme.colorScheme
+
+    Column(
+        modifier.fillMaxWidth().imePadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(26.dp), color = colors.surfaceContainer,
+            border = BorderStroke(1.dp, colors.outlineVariant),
+            modifier = Modifier.widthIn(max = ConversationMaxWidth).fillMaxWidth().testTag("composer"),
+        ) {
+            Column(Modifier.padding(6.dp)) {
+                if (attachments.isNotEmpty()) {
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(start = 6.dp, top = 6.dp, end = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) { attachments.forEach { a -> AttachmentChip(a) { onRemove(a) } } }
                 }
-            }
-            val actions: @Composable RowScope.() -> Unit = {
-                if (images) {
-                    IconButton(onClick = pickImage, enabled = enabled && !busy) { Icon(Icons.Outlined.Image, "Add an image") }
-                    if (camera != null) IconButton(onClick = camera, enabled = enabled && !busy) { Icon(Icons.Outlined.PhotoCamera, "Take a photo") }
-                }
-                if (audio) {
-                    IconButton(onClick = pickAudio, enabled = enabled && !busy) { Icon(Icons.Outlined.AudioFile, "Add an audio file") }
-                    RecordButton(enabled = enabled && !busy) { wav -> onAttach(PendingAttachment(PendingAttachment.Kind.Audio, "Recording", "audio/wav", wav)) }
-                }
-                extraActions()
-            }
-            // on a phone, the attachment buttons get their own row so the text keeps its width
-            val stacked = (images || audio) && androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width <
-                with(androidx.compose.ui.platform.LocalDensity.current) { 600.dp.roundToPx() }
-            if (stacked) Row(verticalAlignment = Alignment.CenterVertically, content = actions)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!stacked) actions()
-                val canSend = enabled && !busy && (text.isNotBlank() || attachments.isNotEmpty())
-                EnterSendTextField(
-                    value = text, onValueChange = onText, onSend = onSend, canSend = canSend,
-                    modifier = Modifier.weight(1f).testTag("chat-input"),
-                    placeholder = { Text(placeholder) }, maxLines = 6, shape = RoundedCornerShape(24.dp), enabled = enabled,
+                BasicTextField(
+                    value = state.field,
+                    onValueChange = { state.onValueChange(it, textChanged) },
+                    enabled = enabled,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+                    cursorBrush = SolidColor(colors.primary),
+                    minLines = 1, maxLines = 8,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+                        .onPreviewKeyEvent { e -> state.onKey(e, sendable, send, textChanged) }
+                        .testTag("chat-input"),
+                    decorationBox = { inner ->
+                        Box {
+                            if (state.field.text.isEmpty()) {
+                                Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant, maxLines = 2)
+                            }
+                            inner()
+                        }
+                    },
                 )
-                if (busy) {
-                    FilledIconButton(onClick = onStop, modifier = Modifier.padding(start = 6.dp).testTag("stop")) { Icon(Icons.Outlined.Stop, "Stop") }
-                } else {
-                    FilledIconButton(
-                        onClick = onSend, enabled = enabled && (text.isNotBlank() || attachments.isNotEmpty()),
-                        modifier = Modifier.padding(start = 6.dp).testTag("send"),
-                    ) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (images || audio) {
+                        AttachMenu(
+                            enabled = enabled && !busy && !recording,
+                            onImage = pickImage.takeIf { images }, onCamera = camera.takeIf { images },
+                            onAudioFile = pickAudio.takeIf { audio },
+                            onRecord = if (audio) ({ askMic { granted -> if (granted) recorder.start() } }) else null,
+                        )
+                    }
+                    if (recording) {
+                        RecordingPill(recorder) { wav -> onAttach(PendingAttachment(PendingAttachment.Kind.Audio, "Recording", "audio/wav", wav)) }
+                    }
+                    extraActions()
+                    Spacer(Modifier.weight(1f))
+                    if (busy) {
+                        FilledIconButton(
+                            onClick = onStop, modifier = Modifier.size(36.dp).testTag("stop"),
+                            colors = IconButtonDefaults.filledIconButtonColors(containerColor = colors.onSurface, contentColor = colors.surface),
+                        ) { Icon(Icons.Filled.Stop, "Stop", Modifier.size(18.dp)) }
+                    } else {
+                        FilledIconButton(
+                            onClick = onSend, enabled = canSend, modifier = Modifier.size(36.dp).testTag("send"),
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = colors.onSurface, contentColor = colors.surface,
+                                disabledContainerColor = colors.onSurface.copy(alpha = 0.12f), disabledContentColor = colors.onSurface.copy(alpha = 0.38f),
+                            ),
+                        ) { Icon(Icons.Filled.ArrowUpward, "Send", Modifier.size(20.dp)) }
+                    }
+                    Spacer(Modifier.width(2.dp))
                 }
+            }
+        }
+        if (footnote != null) {
+            Text(
+                footnote, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AttachMenu(
+    enabled: Boolean,
+    onImage: (() -> Unit)?,
+    onCamera: (() -> Unit)?,
+    onAudioFile: (() -> Unit)?,
+    onRecord: (() -> Unit)?,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.testTag("attach")) {
+            Icon(Icons.Outlined.Add, "Add photos or audio")
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            onImage?.let { f ->
+                DropdownMenuItem(text = { Text("Photo or image") }, leadingIcon = { Icon(Icons.Outlined.Image, null) }, onClick = { open = false; f() })
+            }
+            onCamera?.let { f ->
+                DropdownMenuItem(text = { Text("Take a photo") }, leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null) }, onClick = { open = false; f() })
+            }
+            onAudioFile?.let { f ->
+                DropdownMenuItem(text = { Text("Audio file") }, leadingIcon = { Icon(Icons.Outlined.AudioFile, null) }, onClick = { open = false; f() })
+            }
+            onRecord?.let { f ->
+                DropdownMenuItem(
+                    text = { Text("Record audio") }, leadingIcon = { Icon(Icons.Outlined.Mic, null) },
+                    onClick = { open = false; f() }, modifier = Modifier.testTag("record"),
+                )
             }
         }
     }
 }
 
-/** Tap to record, tap again to stop; stops by itself at [AudioFiles.MAX_SECONDS]. */
+/** A recording in progress: its level and time, and stop; stops by itself at [AudioFiles.MAX_SECONDS]. */
 @Composable
-private fun RecordButton(enabled: Boolean, onRecorded: (ByteArray) -> Unit) {
-    val recorder = com.bitlakelab.iagallery.media.rememberAudioRecorder()
-    val askMic = com.bitlakelab.iagallery.media.rememberMicPermission()
-    val recording by recorder.recording.collectAsStateWithLifecycle()
+private fun RecordingPill(recorder: com.bitlakelab.iagallery.media.AudioRecorder, onRecorded: (ByteArray) -> Unit) {
     val level by recorder.level.collectAsStateWithLifecycle()
     var seconds by remember { mutableIntStateOf(0) }
-    var failed by remember { mutableStateOf(false) }
     fun finish() { recorder.stop()?.let(onRecorded) }
-    LaunchedEffect(recording) {
-        seconds = 0
-        while (recording) {
+    LaunchedEffect(Unit) {
+        while (true) {
             kotlinx.coroutines.delay(1000)
             seconds++
-            if (seconds >= com.bitlakelab.iagallery.media.AudioFiles.MAX_SECONDS) finish()
+            if (seconds >= com.bitlakelab.iagallery.media.AudioFiles.MAX_SECONDS) { finish(); break }
         }
     }
-    if (recording) {
-        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.padding(end = 4.dp)) {
-            Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size((10 + 14 * level.coerceIn(0f, 1f)).dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.error),
-                )
-                Text(" 0:${seconds.toString().padStart(2, '0')}", style = MaterialTheme.typography.labelLarge)
-                IconButton(onClick = ::finish, modifier = Modifier.testTag("stop-recording")) { Icon(Icons.Outlined.Stop, "Stop recording") }
-            }
+    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.padding(horizontal = 4.dp)) {
+        Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size((8 + 10 * level.coerceIn(0f, 1f)).dp).clip(CircleShape).background(MaterialTheme.colorScheme.error))
+            Text(" 0:${seconds.toString().padStart(2, '0')}", style = MaterialTheme.typography.labelLarge)
+            IconButton(onClick = ::finish, modifier = Modifier.size(36.dp).testTag("stop-recording")) { Icon(Icons.Outlined.Stop, "Stop recording", Modifier.size(18.dp)) }
         }
-    } else {
-        IconButton(
-            onClick = { askMic { granted -> failed = !(granted && recorder.start()) } },
-            enabled = enabled, modifier = Modifier.testTag("record"),
-        ) { Icon(Icons.Outlined.Mic, if (failed) "Record (microphone unavailable)" else "Record audio") }
     }
 }
 
@@ -170,8 +251,10 @@ private fun AttachmentChip(a: PendingAttachment, onRemove: () -> Unit) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.GraphicEq, a.name) }
             }
         }
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, modifier = Modifier.align(Alignment.TopEnd).size(20.dp)) {
-            IconButton(onClick = onRemove, modifier = Modifier.size(20.dp)) { Icon(Icons.Outlined.Close, "Remove", Modifier.size(14.dp)) }
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.inverseSurface, modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).size(20.dp)) {
+            IconButton(onClick = onRemove, modifier = Modifier.size(20.dp)) {
+                Icon(Icons.Outlined.Close, "Remove", Modifier.size(12.dp), tint = MaterialTheme.colorScheme.inverseOnSurface)
+            }
         }
     }
 }

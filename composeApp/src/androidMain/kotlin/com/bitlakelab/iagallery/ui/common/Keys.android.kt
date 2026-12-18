@@ -9,4 +9,6 @@ actual fun KeyEvent.fromHardwareKeyboard(): Boolean {
     return e.flags and android.view.KeyEvent.FLAG_SOFT_KEYBOARD == 0 && e.deviceId != KeyCharacterMap.VIRTUAL_KEYBOARD
 }
 
+actual val touchFirst: Boolean = true
+
 actual val shortcutUsesMeta: Boolean = false

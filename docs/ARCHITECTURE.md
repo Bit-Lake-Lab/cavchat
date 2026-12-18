@@ -56,8 +56,12 @@ starter prompts). Agent Skills extends `ChatViewModel.respond` with its tool loo
 - **Per-model settings.** The configuration dialog (max tokens, top-K, top-P, temperature,
   accelerator, thinking when the model has the `thinking` capability, system prompt) writes
   `ModelConfig` per model id into the settings; changing the accelerator reloads the model.
-- **Messages.** Markdown (multiplatform-markdown-renderer), collapsible thinking, copy, share
-  (Android share sheet, iOS activity sheet, desktop clipboard) and a stats card per answer.
+- **Messages.** The app's own Markdown parser and renderer (`ui/markdown`: headings, lists,
+  emphasis, links, inline and fenced code with a copy button, tables, quotes; an unclosed marker
+  in a streaming answer styles the rest instead of showing), collapsible thinking, tool calls as
+  expandable chips, and under each answer copy, regenerate, read aloud, share (Android share
+  sheet, iOS activity sheet) and a stats popover. The last user message can be edited and sent
+  again; an error offers Retry and, off the CPU, Switch to CPU.
 
 ### Ask Image and Audio Scribe
 
