@@ -89,8 +89,8 @@ def host_info() -> dict:
 
 # Programs that are the benchmark's own: this runner's descendants (harnesses, adb, xcrun,
 # time), the benchmark's emulator (AVD iag_api35, emulator-5554; any other emulator counts
-# as other load), the simulator's processes and the apps under test. Their CPU is not
-# "other load".
+# as other load), the simulator's processes and the apps under test (a desktop IA Gallery
+# without benchmark launch keys counts as other load). Their CPU is not "other load".
 BENCH_AVD = os.environ.get("IAG_AVD", "iag_api35")
 BENCH_NAMES = ("IAGallery", "IA Gallery", "SimRenderServer", "launchd_sim", "simdiskimaged")
 
@@ -116,7 +116,7 @@ def load_probe() -> dict:
         name = os.path.basename(exe)
         bench = (pid in mine or "CoreSimulator" in exe or any(b in name for b in BENCH_NAMES)
                  or (name.startswith("qemu-system") and f"-avd {BENCH_AVD}" in cmd)
-                 or (name == "java" and ("GradleDaemon" in cmd or "iagallery" in cmd)))
+                 or (name == "java" and "--iag-bench-run" in cmd))
         if v > 0 and not bench:
             others.append((v, name))
     others.sort(reverse=True)
