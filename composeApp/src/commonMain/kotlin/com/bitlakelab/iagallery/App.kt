@@ -25,7 +25,14 @@ import com.bitlakelab.iagallery.ui.agent.AgentScreen
 import com.bitlakelab.iagallery.ui.promptlab.PromptLabScreen
 import com.bitlakelab.iagallery.ui.common.EmptyState
 import com.bitlakelab.iagallery.ui.common.GalleryTopBar
-import com.bitlakelab.iagallery.ui.home.HomeScreen
+import com.bitlakelab.iagallery.ui.home.ExploreScreen
+import com.bitlakelab.iagallery.ui.shell.AppShell
+import com.bitlakelab.iagallery.ui.shell.LocalEntryDepth
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import com.bitlakelab.iagallery.ui.settings.SettingsScreen
 import com.bitlakelab.iagallery.ui.theme.IaGalleryTheme
 import org.koin.compose.koinInject
@@ -49,6 +56,18 @@ class Navigator(start: List<Route> = listOf(Route.Home)) {
     fun replaceAll(route: Route) {
         backStack.clear(); backStack.add(route)
     }
+
+    /**
+     * Shows [route] as picked in the sidebar: the chat home alone, or the home with [route] over
+     * it. Screens already in place (the home) keep their state.
+     */
+    fun showRoot(route: Route) {
+        val target = if (route == Route.Home) listOf(Route.Home) else listOf(Route.Home, route)
+        var same = 0
+        while (same < backStack.size && same < target.size && backStack[same] == target[same]) same++
+        while (backStack.size > same) backStack.removeAt(backStack.lastIndex)
+        for (i in same until target.size) backStack.add(target[i])
+    }
 }
 
 @Composable
@@ -56,29 +75,42 @@ fun App(navigator: Navigator = remember { Navigator(Routes.backStack(org.koin.mp
     val settingsRepo = koinInject<SettingsRepository>()
     val settings by settingsRepo.settings.collectAsStateWithLifecycle()
     IaGalleryTheme(settings.theme) {
-        NavDisplay(
-            // shortcuts from a keyboard attached to a phone or tablet (the desktop window takes them first)
-            modifier = Modifier.onPreviewKeyEvent(Shortcuts::dispatch),
-            backStack = navigator.backStack,
-            onBack = { navigator.back() },
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
-                rememberViewModelStoreNavEntryDecorator(),
-            ),
-            entryProvider = { route -> NavEntry(route) { Screen(route, navigator) } },
-        )
+        // shortcuts from a keyboard attached to a phone or tablet (the desktop window takes them first)
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).onPreviewKeyEvent(Shortcuts::dispatch)) {
+            AppShell(navigator) {
+                NavDisplay(
+                    backStack = navigator.backStack,
+                    onBack = { navigator.back() },
+                    entryDecorators = listOf(
+                        rememberSaveableStateHolderNavEntryDecorator(),
+                        rememberViewModelStoreNavEntryDecorator(),
+                    ),
+                    entryProvider = { route ->
+                        NavEntry(route) {
+                            CompositionLocalProvider(LocalEntryDepth provides navigator.backStack.indexOf(route).coerceAtLeast(0)) {
+                                Screen(route, navigator)
+                            }
+                        }
+                    },
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun Screen(route: Route, nav: Navigator) {
     when (route) {
-        Route.Home -> HomeScreen(
+        // the chat is the home screen, as in the big chat apps
+        Route.Home -> ChatScreen(
+            koinViewModel(key = "home-chat") { parametersOf(ChatFeatures.aiChat, null) }, nav::back,
+            onOpenModels = { nav.go(Route.Models(TaskId.LLM_CHAT)) },
+        )
+        Route.Explore -> ExploreScreen(
             vm = koinViewModel(),
-            onOpenTask = { nav.go(Route.Task(it)) },
-            onOpenModels = { nav.go(Route.Models()) },
-            onOpenBenchmark = { nav.go(Route.Benchmark()) },
+            onOpen = { nav.go(it) },
             onOpenSettings = { nav.go(Route.Settings) },
+            onBack = nav::back,
         )
         Route.Settings -> SettingsScreen(vm = koinViewModel(), onBack = nav::back)
         is Route.Task -> TaskScreen(route, nav)

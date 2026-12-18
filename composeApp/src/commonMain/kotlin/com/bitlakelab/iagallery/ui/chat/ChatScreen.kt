@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddComment
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,26 +68,31 @@ fun ChatScreen(
     val feature = vm.feature
     val conversation by vm.conversation.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
-    val history by vm.history.collectAsStateWithLifecycle()
     val selected by vm.host.selected.collectAsStateWithLifecycle()
     val readiness by vm.host.readiness.collectAsStateWithLifecycle()
-    var showHistory by remember { mutableStateOf(false) }
     var showConfig by remember { mutableStateOf(false) }
     ShortcutHandler { k ->
         when (k) {
             Shortcut.NewChat -> { vm.newChat(); true }
-            Shortcut.SearchChats -> { showHistory = true; true }
+            Shortcut.SearchChats -> false // the sidebar's search
             Shortcut.Stop -> if (busy) { vm.stop(); true } else false
         }
     }
+    // the sidebar highlights the conversation on screen
+    val sessions = org.koin.compose.koinInject<com.bitlakelab.iagallery.feature.chat.ConversationStore>().sessions
+    androidx.compose.runtime.DisposableEffect(conversation.id) {
+        sessions.shown(conversation.id)
+        onDispose { sessions.shown(null) }
+    }
+    val home = feature.taskId == com.bitlakelab.iagallery.tasks.TaskId.LLM_CHAT
     Scaffold(
         topBar = {
             GalleryTopBar(
                 feature.title, onBack = onBack,
-                below = { ModelSelectorChip(vm.host, compact = true) },
+                below = if (home) null else ({ ModelSelectorChip(vm.host, compact = true) }),
+                titleContent = if (home) ({ ModelSelectorChip(vm.host) }) else null,
                 actions = {
-                    IconButton(onClick = { showHistory = true }) { Icon(Icons.Outlined.History, "Chat history") }
-                    IconButton(onClick = vm::newChat) { Icon(Icons.Outlined.AddComment, "New chat") }
+                    IconButton(onClick = vm::newChat, modifier = Modifier.testTag("chat-new")) { Icon(Icons.Outlined.AddComment, "New chat") }
                     IconButton(onClick = { showConfig = true }, enabled = selected != null) { Icon(Icons.Outlined.Tune, "Model settings") }
                 },
             )
@@ -98,9 +103,6 @@ fun ChatScreen(
                 ChatBody(vm, entry, conversation.messages, busy, readiness, extras)
             }
         }
-    }
-    if (showHistory) {
-        HistorySheet(history, conversation.id, vm::open, vm::delete, vm::newChat, vm::clearHistory) { showHistory = false }
     }
     val e = selected
     if (showConfig && e != null) {

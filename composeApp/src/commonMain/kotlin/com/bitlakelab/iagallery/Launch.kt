@@ -135,12 +135,13 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
 }
 
 object Routes {
-    /** `home`, `settings`, `models[:task]`, `info:<model>`, `task:<task>[:<model>]`, `benchmark[:<model>]`. */
+    /** `home`, `explore`, `settings`, `models[:task]`, `info:<model>`, `task:<task>[:<model>]`, `benchmark[:<model>]`. */
     fun parse(name: String): Route? {
         val parts = name.trim().split(':', limit = 3)
         val arg = parts.getOrNull(1)?.takeIf { it.isNotBlank() }
         return when (parts[0]) {
             "home" -> Route.Home
+            "explore" -> Route.Explore
             "settings" -> Route.Settings
             "models" -> Route.Models(arg)
             "info" -> arg?.let { Route.ModelInfo(it) }

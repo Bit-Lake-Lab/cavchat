@@ -2,7 +2,10 @@ package com.bitlakelab.iagallery
 
 /** The screens. A back stack of these drives navigation (Navigation 3). */
 sealed interface Route {
+    /** The chat: the app's home screen. */
     data object Home : Route
+    /** Every tool, as cards. */
+    data object Explore : Route
     data object Settings : Route
     /** The model manager, for one task or for all of them. */
     data class Models(val taskId: String? = null) : Route
