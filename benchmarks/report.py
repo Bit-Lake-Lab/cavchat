@@ -288,19 +288,25 @@ def size_table(docs) -> None:
     print("## App size\n")
     print("MB = 10^6 bytes. Installed: the app on the device without its data (on Android the APK plus")
     print("its extracted native libraries). Models are not in either app: both download them.\n")
-    print("| app | platform | package | file MB | installed MB | native libraries in the package (MB by ABI) |")
-    print("|---|---|---|---|---|---|")
+    print("| app | platform | package | file MB | installed MB | native libraries in the package (MB by ABI) | note |")
+    print("|---|---|---|---|---|---|---|")
     mb = lambda v: "–" if not v else f"{v / 1e6:.1f}"  # noqa: E731
     for d, e in sizes:
         z = e.get("sizes") or {}
         libs = ", ".join(f"{k} {v / 1e6:.1f}" for k, v in sorted((z.get("native_lib_bytes_by_abi") or {}).items()))
         what = "APK" if z.get("apk_bytes") else "bundle"
         print(f"| {e.get('app')} | {d['platform']} | {z.get('package', '')} | {what} {mb(z.get('apk_bytes') or z.get('app_bundle_bytes'))} "
-              f"| {mb(z.get('installed_bytes'))} | {libs or '–'} |")
+              f"| {mb(z.get('installed_bytes'))} | {libs or '–'} | {cell(z.get('note') or '')} |")
         if z.get("apk_release_unsigned_bytes"):
             print(f"| {e.get('app')} (release, unsigned) | {d['platform']} | {z.get('package', '')} "
-                  f"| APK {mb(z['apk_release_unsigned_bytes'])} | – | |")
+                  f"| APK {mb(z['apk_release_unsigned_bytes'])} | – | | not minified, not signed |")
     print()
+
+
+# Processes that mean another job (a build, a test run, a JVM) shared the host.
+BUSY_JOBS = ("rustc", "clippy-driver", "cargo", "cc1plus", "cc1", "clang", "ld", "idf.py", "idf_tools.py",
+             "ldgen.py", "arduino-cli", "cmake", "ninja", "java", "gradle", "api.test", "swift-frontend",
+             "xcodebuild")
 
 
 def load_table(docs) -> None:
@@ -312,23 +318,32 @@ def load_table(docs) -> None:
         if not hl:
             continue
         key = (d["side"], d["platform"], e.get("model"), e.get("backend"))
-        r = rows.setdefault(key, {"load": 0.0, "others": 0.0, "n": 0})
+        r = rows.setdefault(key, {"load": 0.0, "others": 0.0, "n": 0, "jobs": set()})
         for when in ("before", "after"):
             p = hl.get(when) or {}
             r["load"] = max(r["load"], (p.get("loadavg") or [0])[0])
             r["others"] = max(r["others"], p.get("others_pcpu") or 0)
+            for t in p.get("top_others") or []:
+                pcpu, _, name = str(t).partition(" ")
+                words = set(re.split(r"[\s()]+", name))
+                job = next((j for j in BUSY_JOBS if j in words), None)
+                if job and float(pcpu or 0) >= 50:
+                    r["jobs"].add(job)
         r["n"] += 1
     if not rows:
         return
     print("## Host load per block\n")
     print("Highest 1-minute load average and highest CPU of other programs (%, summed; not the")
     print("harnesses, the emulator, the simulator or the apps under test), taken before and after every")
-    print("entry of the block. The load average includes the benchmark's own threads.\n")
-    print("| side | platform | model | device | entries | max load (1 min) | max others' CPU % |")
-    print("|---|---|---|---|---|---|---|")
+    print("entry of the block. The load average includes the benchmark's own threads. Other jobs:")
+    print("builds, tests or JVMs outside the benchmark seen at 50 % CPU or more at one of those moments.")
+    print("A busy GPU does not show here.\n")
+    print("| side | platform | model | device | entries | max load (1 min) | max others' CPU % | other jobs |")
+    print("|---|---|---|---|---|---|---|---|")
     for k in sorted(rows, key=lambda k: tuple(str(x) for x in k)):
         r = rows[k]
-        print(f"| {k[0]} | {k[1]} | {k[2]} | {k[3]} | {r['n']} | {r['load']:.1f} | {r['others']:.0f} |")
+        print(f"| {k[0]} | {k[1]} | {k[2]} | {k[3]} | {r['n']} | {r['load']:.1f} | {r['others']:.0f} "
+              f"| {', '.join(sorted(r['jobs'])) or '–'} |")
     print()
 
 
@@ -589,12 +604,22 @@ def media_table(docs) -> None:
             sc[1] += 1
         print(f"| {plat} | {model} | {backend} | {cid} | {cells[0]} | {cells[1]} |")
     print()
-    print("| platform | model | device | Google ✓ | ours ✓ |")
-    print("|---|---|---|---|---|")
+    print("Median whole-turn time of the warm turns, seconds, image cases and sound cases apart.\n")
+    print("| platform | model | device | Google ✓ | ours ✓ | image s | sound s |")
+    print("|---|---|---|---|---|---|---|")
+
+    def med_turn(k, side, kind):
+        vals = [a.get("total_s") for (pl, m, b, cid), sides in rows.items() if (pl, m, b) == k
+                for sd, a in sides.items() if sd == side and a.get("ok") and cid[0] == kind and a.get("total_s")]
+        return statistics.median(vals) if vals else None
+
     for k in sorted({k[:3] for k in score}):
         g = score.get((*k, "google"))
         o = score.get((*k, "ours"))
-        print(f"| {k[0]} | {k[1]} | {k[2]} | {f'{g[0]}/{g[1]}' if g else '–'} | {f'{o[0]}/{o[1]}' if o else '–'} |")
+        sides = {sd: {"status": "ok", "i": med_turn(k, sd, "i"), "a": med_turn(k, sd, "a")}
+                 for sd in SIDES if score.get((*k, sd))}
+        print(f"| {k[0]} | {k[1]} | {k[2]} | {f'{g[0]}/{g[1]}' if g else '–'} | {f'{o[0]}/{o[1]}' if o else '–'} "
+              f"| {pair(sides, 'i', 2)} | {pair(sides, 'a', 2)} |")
     print()
 
 
