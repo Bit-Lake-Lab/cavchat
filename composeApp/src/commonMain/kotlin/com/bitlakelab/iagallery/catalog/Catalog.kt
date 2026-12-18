@@ -27,7 +27,11 @@ data class CatalogEntry(
     val defaults: ModelDefaults = ModelDefaults(),
     val license: License? = null,
     val origin: Origin? = null,
-    /** Set by the models track: whether the model is in the repository yet ("ready", "pending", "unsupported", ...). */
+    /**
+     * Set by the models track: "ready" (runs on the CAVS Mesh native engine from the repository),
+     * "runtime-pending" (stored, signed and served; the runtime does not run it yet), "system"
+     * (the platform's own service, nothing to download).
+     */
     val status: String? = null,
     /** Added on this device from a local file rather than from the catalog. */
     val imported: Boolean = false,
@@ -35,11 +39,22 @@ data class CatalogEntry(
     fun supports(task: String): Boolean = task in tasks
     fun has(capability: String): Boolean = capability in capabilities
 
-    /** Whether the source is expected to serve this model now. */
-    val downloadable: Boolean get() = status == null || status.lowercase() in READY_STATUSES
+    /** Whether the source serves this model now. */
+    val downloadable: Boolean
+        get() = !isSystem && !isFileObject && (status == null || status.lowercase() in SERVED_STATUSES)
+
+    /** Whether the runtime runs it (as far as the catalog knows). */
+    val runnable: Boolean get() = status == null || status.lowercase() in READY_STATUSES
+
+    /** The platform's own service (Gallery's ML Kit entries): nothing to download. */
+    val isSystem: Boolean get() = status?.lowercase() == "system"
+
+    /** A file stored as a CAVS DB object ("files:<key>") rather than a model the runtime loads. */
+    val isFileObject: Boolean get() = model.startsWith("files:")
 
     companion object {
         val READY_STATUSES = setOf("ready", "available", "published", "served", "ok")
+        val SERVED_STATUSES = READY_STATUSES + setOf("runtime-pending", "stored")
     }
 }
 

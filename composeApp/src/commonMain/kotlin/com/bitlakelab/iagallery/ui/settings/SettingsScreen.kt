@@ -55,6 +55,12 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 singleLine = true, modifier = Modifier.fillMaxWidth().testTag("source-url"),
                 supportingText = { Text("Empty: ${vm.defaultSource}") },
             )
+            var token by remember(s.sourceToken) { mutableStateOf(s.sourceToken) }
+            OutlinedTextField(
+                value = token, onValueChange = { token = it },
+                label = { Text("Token (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            )
             var catalogUrl by remember(s.catalogUrl) { mutableStateOf(s.catalogUrl) }
             OutlinedTextField(
                 value = catalogUrl, onValueChange = { catalogUrl = it },
@@ -64,8 +70,8 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = { vm.update { it.copy(sourceUrl = source.trim(), catalogUrl = catalogUrl.trim()) } },
-                    enabled = source.trim() != s.sourceUrl || catalogUrl.trim() != s.catalogUrl,
+                    onClick = { vm.update { it.copy(sourceUrl = source.trim(), catalogUrl = catalogUrl.trim(), sourceToken = token.trim()) } },
+                    enabled = source.trim() != s.sourceUrl || catalogUrl.trim() != s.catalogUrl || token.trim() != s.sourceToken,
                 ) { Text("Save") }
                 OutlinedButton(onClick = vm::refreshCatalog, modifier = Modifier.testTag("refresh-catalog")) { Text("Refresh catalog") }
                 OutlinedButton(onClick = vm::resetCatalog) { Text("Use bundled") }

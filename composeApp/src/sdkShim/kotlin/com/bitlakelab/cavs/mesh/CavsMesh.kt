@@ -58,6 +58,8 @@ sealed interface EnsureEvent {
         val bytesFetched: Long,
         val offline: Boolean,
         val engine: String,
+        val device: String = "",
+        val loadMs: Long = 0,
     ) : EnsureEvent
 }
 
@@ -68,7 +70,9 @@ data class RemoteModel(
     val bytes: Long,
     val format: String,
     val labels: Map<String, String> = emptyMap(),
-)
+) {
+    val reference: String get() = "$name@$version"
+}
 
 data class InstalledModel(
     val model: String,
@@ -77,18 +81,18 @@ data class InstalledModel(
     val loaded: Boolean,
 )
 
-data class GpuInfo(val name: String, val backend: String, val memory: Long)
-
 data class DeviceInfo(
     val version: String,
     val engines: List<String>,
-    val cpuArch: String,
-    val cpuCores: Int,
-    val cpuFeatures: List<String>,
+    val cpu: CpuInfo,
     val gpus: List<GpuInfo>,
-    val memoryTotal: Long,
-    val memoryAvailable: Long,
+    val memory: MemoryInfo,
+    val rawJson: String,
 )
+
+data class CpuInfo(val arch: String, val cores: Int, val features: List<String>)
+data class GpuInfo(val name: String, val backend: String, val memory: Long)
+data class MemoryInfo(val total: Long, val available: Long)
 
 data class ChatRequest(
     val messages: List<ChatMessage>,
@@ -101,6 +105,7 @@ data class ChatRequest(
     val stop: List<String> = emptyList(),
     val session: String? = null,
     val reasoning: Boolean = false,
+    val minP: Float? = null,
 )
 
 data class ChatMessage(
@@ -148,6 +153,8 @@ data class Timings(
     val prefillTps: Double,
     val decodeTps: Double,
     val reusedTokens: Int,
+    val imageMs: Long = 0,
+    val audioMs: Long = 0,
 )
 
 class CavsMeshException(val code: String, message: String) : RuntimeException(message)

@@ -1,11 +1,15 @@
 package com.bitlakelab.iagallery.di
 
 import com.bitlakelab.iagallery.AppStartup
+import com.bitlakelab.iagallery.LaunchOptions
+import com.bitlakelab.iagallery.LaunchRequests
 import com.bitlakelab.iagallery.catalog.CatalogRepository
 import com.bitlakelab.iagallery.engine.EngineManager
 import com.bitlakelab.iagallery.resources.Res
 import com.bitlakelab.iagallery.settings.SettingsRepository
+import com.bitlakelab.iagallery.feature.chat.ConversationStore
 import com.bitlakelab.iagallery.models.ModelManager
+import com.bitlakelab.iagallery.ui.chat.ChatViewModel
 import com.bitlakelab.iagallery.ui.home.HomeViewModel
 import com.bitlakelab.iagallery.ui.models.ModelInfoViewModel
 import com.bitlakelab.iagallery.ui.models.ModelsViewModel
@@ -44,16 +48,19 @@ val appModule = module {
         )
     }
     single { ModelManager(get(), get(), get(), get(), get(APP_SCOPE)) }
-    single { AppStartup(get(), get(APP_SCOPE)) }
+    single { ConversationStore(get()) }
+    single { LaunchRequests() }
+    single { AppStartup(get(), get(), get(), get(APP_SCOPE)) }
     viewModel { HomeViewModel(get(), get()) }
     viewModel { SettingsViewModel(get(), get(), get(), get()) }
     viewModel { p -> ModelsViewModel(p.getOrNull(), get(), get(), get(), get(), get()) }
     viewModel { p -> ModelInfoViewModel(p.get(), get(), get()) }
+    viewModel { p -> ChatViewModel(p.get(), p.getOrNull(), get(), get(), get(), get(), get(), get()) }
 }
 
 /** Starts Koin with the platform's module (which provides [com.bitlakelab.iagallery.platform.Platform]). */
-fun initKoin(platformModule: Module): KoinApplication {
+fun initKoin(platformModule: Module, options: LaunchOptions = LaunchOptions()): KoinApplication {
     val app = startKoin { modules(platformModule, appModule) }
-    app.koin.get<AppStartup>().start()
+    app.koin.get<AppStartup>().start(options)
     return app
 }

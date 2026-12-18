@@ -27,6 +27,36 @@
   directory (Android `filesDir`, iOS `Documents`, desktop `~/Library/Application Support/IA
   Gallery`). The runtime keeps its CAVS DB store under `<data>/mesh`.
 
+## Features
+
+### AI Chat (and the chat-shaped features)
+
+`ui/chat/ChatScreen` + `ChatViewModel` serve AI Chat, Ask Image and Audio Scribe; a
+`feature/chat/ChatFeature` says what each one offers (attachments, the capability it needs,
+starter prompts). Agent Skills extends `ChatViewModel.respond` with its tool loop.
+
+- **Streaming and stop.** `MeshClient.run(model, request)` (`feature/chat/ChatRunner.kt`) wraps
+  `chatStream` and yields the text so far, then the final response with `MessageStats`:
+  time to first token and latency measured in the app, prefill / decode tokens per second and
+  token counts from the runtime's `Timings`. Stop cancels the collecting coroutine, which
+  cancels the native call.
+- **Multi-turn.** Every request carries the whole conversation; `session` is
+  `<task>:<conversation>:<model>` so the runtime can reuse its KV cache, and a new chat calls
+  `resetSession`.
+- **History.** `ConversationStore` keeps each conversation as
+  `<data>/conversations/<task>/<id>/conversation.json`, with its images and audio in `media/`.
+- **Per-model settings.** The configuration dialog (max tokens, top-K, top-P, temperature,
+  accelerator, thinking when the model has the `thinking` capability, system prompt) writes
+  `ModelConfig` per model id into the settings; changing the accelerator reloads the model.
+- **Messages.** Markdown (multiplatform-markdown-renderer), collapsible thinking, copy, share
+  (Android share sheet, iOS activity sheet, desktop clipboard) and a stats card per answer.
+
+### Launch options
+
+`Launch.kt`: `--iag-route`, `--iag-prompt`, `--iag-download`, `--iag-engine`, `--iag-source`
+as launch arguments (desktop, iOS) or intent extras / `iagallery://open?...` (Android). They
+set the first back stack and hand the prompt, once, to the screen the route opened.
+
 ## Platforms
 
 | | Android | iOS | desktop |

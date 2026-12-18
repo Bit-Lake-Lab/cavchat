@@ -15,7 +15,10 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.bitlakelab.iagallery.settings.SettingsRepository
+import com.bitlakelab.iagallery.feature.chat.ChatFeatures
+import com.bitlakelab.iagallery.tasks.TaskId
 import com.bitlakelab.iagallery.tasks.Tasks
+import com.bitlakelab.iagallery.ui.chat.ChatScreen
 import com.bitlakelab.iagallery.ui.common.EmptyState
 import com.bitlakelab.iagallery.ui.common.GalleryTopBar
 import com.bitlakelab.iagallery.ui.home.HomeScreen
@@ -45,7 +48,7 @@ class Navigator(start: List<Route> = listOf(Route.Home)) {
 }
 
 @Composable
-fun App(navigator: Navigator = remember { Navigator() }) {
+fun App(navigator: Navigator = remember { Navigator(Routes.backStack(org.koin.mp.KoinPlatform.getKoin().get<LaunchRequests>().options.route)) }) {
     val settingsRepo = koinInject<SettingsRepository>()
     val settings by settingsRepo.settings.collectAsStateWithLifecycle()
     IaGalleryTheme(settings.theme) {
@@ -90,8 +93,14 @@ private fun Screen(route: Route, nav: Navigator) {
 
 @Composable
 private fun TaskScreen(route: Route.Task, nav: Navigator) {
-    val task = Tasks.byId(route.taskId)
-    Placeholder(task?.label ?: route.taskId, nav)
+    val openModels = { nav.go(Route.Models(route.taskId)) }
+    val key = "${route.taskId}-${route.modelId}"
+    when (route.taskId) {
+        TaskId.LLM_CHAT -> ChatScreen(koinViewModel(key = key) { parametersOf(ChatFeatures.aiChat, route.modelId) }, nav::back, openModels)
+        TaskId.LLM_ASK_IMAGE -> ChatScreen(koinViewModel(key = key) { parametersOf(ChatFeatures.askImage, route.modelId) }, nav::back, openModels)
+        TaskId.LLM_ASK_AUDIO -> ChatScreen(koinViewModel(key = key) { parametersOf(ChatFeatures.audioScribe, route.modelId) }, nav::back, openModels)
+        else -> Placeholder(Tasks.byId(route.taskId)?.label ?: route.taskId, nav)
+    }
 }
 
 @Composable

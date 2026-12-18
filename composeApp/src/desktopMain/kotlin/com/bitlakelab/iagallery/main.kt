@@ -8,7 +8,7 @@ import com.bitlakelab.iagallery.di.initKoin
 import com.bitlakelab.iagallery.platform.desktopModule
 
 fun main(args: Array<String>) {
-    initKoin(desktopModule)
+    initKoin(desktopModule, LaunchOptions.parse(args.toList()))
     application {
         Window(
             onCloseRequest = ::exitApplication,

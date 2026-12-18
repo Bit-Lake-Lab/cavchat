@@ -1,0 +1,74 @@
+package com.bitlakelab.iagallery.feature.chat
+
+import kotlinx.serialization.Serializable
+import kotlin.random.Random
+import kotlin.time.Clock
+
+@Serializable
+enum class MessageRole { User, Assistant, Tool, Info }
+
+/** What the runtime reported about one answer, as Gallery shows it under a message. */
+@Serializable
+data class MessageStats(
+    val ttftMs: Long,
+    val prefillMs: Long,
+    val decodeMs: Long,
+    val latencyMs: Long,
+    val prefillTps: Double,
+    val decodeTps: Double,
+    val promptTokens: Int,
+    val completionTokens: Int,
+    val reusedTokens: Int = 0,
+    val loadMs: Long = 0,
+    val engine: String = "",
+    val device: String = "",
+)
+
+@Serializable
+data class ToolCallRecord(val id: String, val name: String, val argumentsJson: String)
+
+@Serializable
+data class ChatMessageRecord(
+    val id: String = newId(),
+    val role: MessageRole,
+    val text: String = "",
+    val reasoning: String? = null,
+    /** Image files (paths under the conversation's folder). */
+    val images: List<String> = emptyList(),
+    /** WAV files (paths under the conversation's folder). */
+    val audio: List<String> = emptyList(),
+    val toolCalls: List<ToolCallRecord> = emptyList(),
+    val toolCallId: String? = null,
+    val toolName: String? = null,
+    val stats: MessageStats? = null,
+    val error: String? = null,
+    val finishReason: String? = null,
+    val createdAt: Long = nowMs(),
+)
+
+@Serializable
+data class Conversation(
+    val id: String = newId(),
+    val taskId: String,
+    val modelId: String? = null,
+    val title: String = "New chat",
+    val createdAt: Long = nowMs(),
+    val updatedAt: Long = nowMs(),
+    val messages: List<ChatMessageRecord> = emptyList(),
+)
+
+@Serializable
+data class ConversationSummary(
+    val id: String,
+    val taskId: String,
+    val title: String,
+    val updatedAt: Long,
+    val messages: Int,
+    val modelId: String? = null,
+)
+
+fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
+
+fun newId(): String = buildString {
+    repeat(16) { append("0123456789abcdef"[Random.nextInt(16)]) }
+}

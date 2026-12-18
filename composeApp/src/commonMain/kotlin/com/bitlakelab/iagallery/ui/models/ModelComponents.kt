@@ -42,7 +42,10 @@ fun StatusChip(status: ModelStatus, entry: CatalogEntry, served: Boolean?) {
         status is ModelStatus.Installed -> Triple(if (status.loaded) "Ready · loaded" else "Downloaded", Icons.Outlined.CheckCircle, MaterialTheme.colorScheme.tertiary)
         status is ModelStatus.Downloading -> Triple(phaseLabel(status.phase), Icons.Outlined.CloudDownload, MaterialTheme.colorScheme.primary)
         status is ModelStatus.Failed -> Triple("Failed", Icons.Outlined.ErrorOutline, MaterialTheme.colorScheme.error)
+        entry.isSystem -> Triple("Built into the platform", Icons.Outlined.CheckCircle, MaterialTheme.colorScheme.outline)
+        entry.isFileObject -> Triple("Stored in CAVS DB; no runtime engine for it yet", Icons.Outlined.CloudOff, MaterialTheme.colorScheme.outline)
         !entry.downloadable -> Triple("Not in the repository yet (${entry.status})", Icons.Outlined.CloudOff, MaterialTheme.colorScheme.outline)
+        !entry.runnable -> Triple("Served; the runtime does not run it yet", Icons.Outlined.CloudDownload, MaterialTheme.colorScheme.outline)
         served == false -> Triple("Not served by the source", Icons.Outlined.CloudOff, MaterialTheme.colorScheme.outline)
         else -> Triple("Not downloaded", Icons.Outlined.CloudDownload, MaterialTheme.colorScheme.outline)
     }

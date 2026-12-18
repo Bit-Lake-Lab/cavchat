@@ -1,0 +1,245 @@
+package com.bitlakelab.iagallery.ui.chat
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.bitlakelab.iagallery.LaunchRequests
+import com.bitlakelab.iagallery.catalog.CatalogEntry
+import com.bitlakelab.iagallery.catalog.CatalogRepository
+import com.bitlakelab.iagallery.engine.EngineManager
+import com.bitlakelab.iagallery.feature.chat.ChatFeature
+import com.bitlakelab.iagallery.feature.chat.ChatMessageRecord
+import com.bitlakelab.iagallery.feature.chat.ChatRequests
+import com.bitlakelab.iagallery.feature.chat.Conversation
+import com.bitlakelab.iagallery.feature.chat.ConversationStore
+import com.bitlakelab.iagallery.feature.chat.ConversationSummary
+import com.bitlakelab.iagallery.feature.chat.MessageRole
+import com.bitlakelab.iagallery.feature.chat.RunUpdate
+import com.bitlakelab.iagallery.feature.chat.ToolCallRecord
+import com.bitlakelab.iagallery.feature.chat.newId
+import com.bitlakelab.iagallery.feature.chat.nowMs
+import com.bitlakelab.iagallery.feature.chat.run
+import com.bitlakelab.iagallery.feature.chat.titleFrom
+import com.bitlakelab.iagallery.models.ModelHost
+import com.bitlakelab.iagallery.models.ModelManager
+import com.bitlakelab.iagallery.settings.Accelerator
+import com.bitlakelab.iagallery.settings.ModelConfig
+import com.bitlakelab.iagallery.settings.SettingsRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** An attachment waiting in the composer. */
+class PendingAttachment(val kind: Kind, val name: String, val mime: String, val bytes: ByteArray) {
+    enum class Kind { Image, Audio }
+}
+
+/**
+ * A multi-turn chat with one model: streaming, stop, conversations kept on disk, per-model
+ * settings. AI Chat, Ask Image and Audio Scribe use it as it is; Agent Skills extends [respond].
+ */
+open class ChatViewModel(
+    val feature: ChatFeature,
+    initialModelId: String?,
+    protected val engines: EngineManager,
+    protected val manager: ModelManager,
+    protected val catalog: CatalogRepository,
+    protected val settings: SettingsRepository,
+    protected val store: ConversationStore,
+    launch: LaunchRequests? = null,
+) : ViewModel() {
+    val host = ModelHost(listOf(feature.modelTask), initialModelId, manager, catalog, settings, viewModelScope)
+
+    private val _conversation = MutableStateFlow(Conversation(taskId = feature.taskId))
+    val conversation: StateFlow<Conversation> = _conversation.asStateFlow()
+
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    private val _history = MutableStateFlow<List<ConversationSummary>>(emptyList())
+    val history: StateFlow<List<ConversationSummary>> = _history.asStateFlow()
+
+    private var job: Job? = null
+
+    init {
+        refreshHistory()
+        launch?.takePrompt(feature.taskId)?.let { prompt ->
+            viewModelScope.launch {
+                if (launch.autoDownload) {
+                    val r = host.readiness.first { it !is ModelHost.Readiness.NoModel }
+                    val e = host.selected.value
+                    if (r is ModelHost.Readiness.NeedsDownload && e != null && !manager.needsLicense(e)) host.prepare()
+                }
+                host.readiness.first { it is ModelHost.Readiness.Ready }
+                send(prompt)
+            }
+        }
+    }
+
+    fun config(entry: CatalogEntry): ModelConfig = settings.modelConfig(entry)
+
+    fun setConfig(entry: CatalogEntry, config: ModelConfig) {
+        val old = settings.modelConfig(entry)
+        settings.setModelConfig(entry.id, config)
+        // A different device means loading the model again.
+        if (old.accelerator != config.accelerator) {
+            viewModelScope.launch { manager.unload(entry); host.prepare() }
+        }
+    }
+
+    fun send(text: String, attachments: List<PendingAttachment> = emptyList()) {
+        val entry = host.selected.value ?: return
+        if (_busy.value || (text.isBlank() && attachments.isEmpty())) return
+        var c = _conversation.value
+        val msgId = newId()
+        val images = attachments.filter { it.kind == PendingAttachment.Kind.Image }.mapIndexed { i, a ->
+            store.saveAttachment(c.taskId, c.id, "$msgId-$i.${extension(a.mime)}", a.bytes)
+        }
+        val audio = attachments.filter { it.kind == PendingAttachment.Kind.Audio }.mapIndexed { i, a ->
+            store.saveAttachment(c.taskId, c.id, "$msgId-a$i.wav", a.bytes)
+        }
+        val user = ChatMessageRecord(id = msgId, role = MessageRole.User, text = text.trim(), images = images, audio = audio)
+        c = c.copy(
+            modelId = entry.id,
+            title = if (c.messages.none { it.role == MessageRole.User }) titleFrom(text.ifBlank { attachments.first().name }) else c.title,
+            messages = c.messages + user,
+            updatedAt = nowMs(),
+        )
+        _conversation.value = c
+        persist()
+        job = viewModelScope.launch {
+            _busy.value = true
+            try {
+                respond(entry)
+            } finally {
+                _busy.value = false
+                persist()
+            }
+        }
+    }
+
+    /** Produces the answer(s) to the conversation as it stands. Agent Skills runs its tool loop here. */
+    protected open suspend fun respond(entry: CatalogEntry) {
+        stream(entry)
+    }
+
+    /**
+     * Streams one assistant message into the conversation and returns it when done (null when
+     * stopped before anything came, or on error).
+     */
+    protected suspend fun stream(
+        entry: CatalogEntry,
+        tools: List<com.bitlakelab.cavs.mesh.ToolSpec> = emptyList(),
+        extraSystem: String? = null,
+    ): ChatMessageRecord? {
+        val config = settings.modelConfig(entry)
+        val system = listOf(config.systemPrompt.ifBlank { feature.defaultSystemPrompt }, extraSystem.orEmpty())
+            .filter { it.isNotBlank() }.joinToString("\n\n")
+        val c = _conversation.value
+        val messages = ChatRequests.messages(c.messages, system, store::read)
+        val request = ChatRequests.request(
+            messages, config, session = sessionId(entry), tools = tools,
+            reasoning = config.thinking && entry.has(com.bitlakelab.iagallery.catalog.Capability.THINKING),
+        )
+        val answer = ChatMessageRecord(role = MessageRole.Assistant)
+        upsert(answer)
+        var current = answer
+        try {
+            engines.client.run(entry.model, request).collect { u ->
+                current = when (u) {
+                    is RunUpdate.Text -> current.copy(text = u.soFar)
+                    is RunUpdate.Done -> current.copy(
+                        text = u.response.text.ifEmpty { current.text },
+                        reasoning = u.response.reasoning,
+                        toolCalls = u.response.toolCalls.map { ToolCallRecord(it.id, it.name, it.argumentsJson) },
+                        stats = u.stats,
+                        finishReason = u.response.finishReason,
+                    )
+                }
+                upsert(current)
+            }
+            return current
+        } catch (e: CancellationException) {
+            upsert(current.copy(finishReason = "cancelled"))
+            throw e
+        } catch (t: Throwable) {
+            upsert(current.copy(error = ModelManager.describe(t)))
+            return null
+        }
+    }
+
+    protected fun upsert(m: ChatMessageRecord) {
+        _conversation.update { c ->
+            val i = c.messages.indexOfFirst { it.id == m.id }
+            c.copy(messages = if (i < 0) c.messages + m else c.messages.toMutableList().also { it[i] = m }, updatedAt = nowMs())
+        }
+    }
+
+    protected fun add(m: ChatMessageRecord) = upsert(m)
+
+    fun stop() {
+        job?.cancel()
+    }
+
+    fun newChat() {
+        stop()
+        val old = _conversation.value
+        host.selected.value?.let { e -> viewModelScope.launch { runCatching { engines.client.resetSession(sessionId(e, old)) } } }
+        _conversation.value = Conversation(taskId = feature.taskId)
+        refreshHistory()
+    }
+
+    fun open(id: String) {
+        stop()
+        store.load(feature.taskId, id)?.let { c ->
+            _conversation.value = c
+            c.modelId?.let { m -> if (host.models.value.any { it.id == m }) host.select(m) }
+        }
+    }
+
+    fun delete(id: String) {
+        store.delete(feature.taskId, id)
+        if (_conversation.value.id == id) _conversation.value = Conversation(taskId = feature.taskId)
+        refreshHistory()
+    }
+
+    fun clearHistory() {
+        store.clear(feature.taskId)
+        _conversation.value = Conversation(taskId = feature.taskId)
+        refreshHistory()
+    }
+
+    fun readMedia(path: String): ByteArray? = store.read(path)
+
+    protected fun sessionId(entry: CatalogEntry, c: Conversation = _conversation.value) = "${feature.taskId}:${c.id}:${entry.id}"
+
+    private fun persist() {
+        val c = _conversation.value
+        if (c.messages.any { it.role == MessageRole.User }) {
+            runCatching { store.save(c) }
+            refreshHistory()
+        }
+    }
+
+    private fun refreshHistory() {
+        _history.value = runCatching { store.list(feature.taskId) }.getOrDefault(emptyList())
+    }
+
+    private fun extension(mime: String) = when (mime) {
+        "image/png" -> "png"
+        "image/webp" -> "webp"
+        else -> "jpg"
+    }
+
+    companion object {
+        fun acceleratorLabel(a: Accelerator) = when (a) {
+            Accelerator.Auto -> "Auto"
+            Accelerator.Cpu -> "CPU"
+            Accelerator.Gpu -> "GPU"
+        }
+    }
+}

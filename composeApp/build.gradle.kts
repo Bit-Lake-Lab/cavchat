@@ -61,8 +61,8 @@ kotlin {
                 implementation(libs.koin.compose.viewmodel)
                 implementation(libs.markdown.render.m3)
                 if (sdkMode != "shim") {
-                    implementation("com.bitlakelab.cavs:cavs-mesh:$sdkVersion")
-                    implementation("com.bitlakelab.cavs:cavs-models:$sdkVersion")
+                    implementation("com.bitlakelab.cavs:mesh:$sdkVersion")
+                    implementation("com.bitlakelab.cavs:models:$sdkVersion")
                 }
             }
         }

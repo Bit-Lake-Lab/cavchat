@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.bitlakelab.iagallery.App
 import com.bitlakelab.iagallery.Navigator
 import com.bitlakelab.iagallery.Route
+import com.bitlakelab.iagallery.Routes
 import com.bitlakelab.iagallery.di.initKoin
 import com.bitlakelab.iagallery.platform.desktopModule
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +47,7 @@ private suspend fun render(out: File, w: Int, h: Int, routes: List<String>) {
     }
     for (name in routes) {
         val route = parse(name)
-        val nav = Navigator(if (route == Route.Home) listOf(Route.Home) else listOf(Route.Home, route))
+        val nav = Navigator(Routes.backStack(route))
         val scene = ImageComposeScene(w, h, Density(1.5f)) {
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner) {
                 App(nav)
@@ -66,13 +67,4 @@ private suspend fun render(out: File, w: Int, h: Int, routes: List<String>) {
     }
 }
 
-private fun parse(name: String): Route = when {
-    name == "home" -> Route.Home
-    name == "settings" -> Route.Settings
-    name == "models" -> Route.Models()
-    name == "benchmark" -> Route.Benchmark()
-    name.startsWith("models:") -> Route.Models(name.substringAfter(':'))
-    name.startsWith("task:") -> Route.Task(name.substringAfter(':'))
-    name.startsWith("info:") -> Route.ModelInfo(name.substringAfter(':'))
-    else -> error("unknown route $name")
-}
+private fun parse(name: String): Route = Routes.parse(name) ?: error("unknown route $name")

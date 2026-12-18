@@ -1,0 +1,120 @@
+package com.bitlakelab.iagallery.ui.chat
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.outlined.AudioFile
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.bitlakelab.iagallery.platform.PickKind
+import com.bitlakelab.iagallery.platform.PickedFile
+import com.bitlakelab.iagallery.platform.rememberCameraCapture
+import com.bitlakelab.iagallery.platform.rememberFilePicker
+import org.jetbrains.compose.resources.decodeToImageBitmap
+
+/**
+ * Text input with send / stop, and attachment buttons when [images] / [audio] are on.
+ * [extraActions] holds feature buttons (the microphone, a recorder…).
+ */
+@Composable
+fun Composer(
+    text: String,
+    onText: (String) -> Unit,
+    attachments: List<PendingAttachment>,
+    onAttach: (PendingAttachment) -> Unit,
+    onRemove: (PendingAttachment) -> Unit,
+    busy: Boolean,
+    enabled: Boolean,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+    images: Boolean,
+    audio: Boolean,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    extraActions: @Composable RowScope.() -> Unit = {},
+) {
+    val pickImage = rememberFilePicker(PickKind.Image) { f -> onAttach(f.asAttachment(PendingAttachment.Kind.Image)) }
+    val camera = rememberCameraCapture { f -> onAttach(f.asAttachment(PendingAttachment.Kind.Image)) }
+    val pickAudio = rememberFilePicker(PickKind.Audio) { f ->
+        onAttach(PendingAttachment(PendingAttachment.Kind.Audio, f.name, "audio/wav", com.bitlakelab.iagallery.media.AudioFiles.toWav(f.bytes, f.mime) ?: f.bytes))
+    }
+    Surface(tonalElevation = 2.dp, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.imePadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
+            if (attachments.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    attachments.forEach { a -> AttachmentChip(a) { onRemove(a) } }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (images) {
+                    IconButton(onClick = pickImage, enabled = enabled && !busy) { Icon(Icons.Outlined.Image, "Add an image") }
+                    if (camera != null) IconButton(onClick = camera, enabled = enabled && !busy) { Icon(Icons.Outlined.PhotoCamera, "Take a photo") }
+                }
+                if (audio) IconButton(onClick = pickAudio, enabled = enabled && !busy) { Icon(Icons.Outlined.AudioFile, "Add an audio file") }
+                extraActions()
+                OutlinedTextField(
+                    value = text, onValueChange = onText, modifier = Modifier.weight(1f).testTag("chat-input"),
+                    placeholder = { Text(placeholder) }, maxLines = 6, shape = RoundedCornerShape(24.dp), enabled = enabled,
+                )
+                if (busy) {
+                    FilledIconButton(onClick = onStop, modifier = Modifier.padding(start = 6.dp).testTag("stop")) { Icon(Icons.Outlined.Stop, "Stop") }
+                } else {
+                    FilledIconButton(
+                        onClick = onSend, enabled = enabled && (text.isNotBlank() || attachments.isNotEmpty()),
+                        modifier = Modifier.padding(start = 6.dp).testTag("send"),
+                    ) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
+                }
+            }
+        }
+    }
+}
+
+private fun PickedFile.asAttachment(kind: PendingAttachment.Kind) = PendingAttachment(kind, name, mime, bytes)
+
+@Composable
+private fun AttachmentChip(a: PendingAttachment, onRemove: () -> Unit) {
+    Box {
+        if (a.kind == PendingAttachment.Kind.Image) {
+            val bmp = remember(a) { runCatching { a.bytes.decodeToImageBitmap() }.getOrNull() }
+            if (bmp != null) Image(bmp, a.name, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)))
+        } else {
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(64.dp)) {
+                Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.GraphicEq, a.name) }
+            }
+        }
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, modifier = Modifier.align(Alignment.TopEnd).size(20.dp)) {
+            IconButton(onClick = onRemove, modifier = Modifier.size(20.dp)) { Icon(Icons.Outlined.Close, "Remove", Modifier.size(14.dp)) }
+        }
+    }
+}

@@ -53,15 +53,21 @@ fun downloadStarter(manager: ModelManager) = DownloadStarter(
 
 /** The model picker shown in a feature's top bar. */
 @Composable
-fun ModelSelectorChip(host: ModelHost) {
+fun ModelSelectorChip(host: ModelHost, compact: Boolean = false) {
     val models by host.models.collectAsStateWithLifecycle()
     val selected by host.selected.collectAsStateWithLifecycle()
     val manager = koinInject<ModelManager>()
     val status by manager.status.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }, modifier = Modifier.widthIn(max = 220.dp).testTag("model-selector")) {
-            Text(selected?.displayName ?: "No model", maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TextButton(
+            onClick = { open = true }, modifier = Modifier.widthIn(max = 260.dp).testTag("model-selector"),
+            contentPadding = if (compact) androidx.compose.foundation.layout.PaddingValues(0.dp) else androidx.compose.material3.ButtonDefaults.TextButtonContentPadding,
+        ) {
+            Text(
+                selected?.displayName ?: "No model", maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = if (compact) MaterialTheme.typography.labelLarge else androidx.compose.material3.LocalTextStyle.current,
+            )
             Icon(Icons.Outlined.ArrowDropDown, null)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -126,6 +132,11 @@ fun ModelGate(
                     Text("Size: ${formatBytes(entry.bytes)}" + (entry.minRamGb?.let { " · needs $it GB RAM" } ?: ""), style = MaterialTheme.typography.labelMedium)
                     if (!entry.downloadable) {
                         Text("Not in the model repository yet (${entry.status}).", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    } else if (!entry.runnable) {
+                        Text(
+                            "Stored and served by CAVS DB, but the runtime does not run this model yet (${entry.status}).",
+                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                     (status[entry.id] as? ModelStatus.Failed)?.let {
                         Text(it.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

@@ -1,0 +1,85 @@
+package com.bitlakelab.iagallery
+
+import com.bitlakelab.iagallery.settings.EngineMode
+
+/**
+ * What the app is started with, besides a plain launch: a screen to open, a prompt to send, the
+ * engine and source to use. Scripts (screenshots, the benchmark) and deep links use it.
+ *
+ * Arguments are `--iag-<key>=<value>` (desktop and iOS launch arguments); Android passes the same
+ * keys as intent extras (`iag-route`, `iag-prompt`, ...).
+ */
+data class LaunchOptions(
+    val route: Route? = null,
+    /** Sent once to the chat-shaped screen [route] opens, when its model is ready. */
+    val prompt: String? = null,
+    val engine: EngineMode? = null,
+    val source: String? = null,
+    /** Every `--iag-*` pair as given, for features that read their own keys (the benchmark). */
+    val values: Map<String, String> = emptyMap(),
+) {
+    companion object {
+        const val PREFIX = "--iag-"
+
+        fun parse(args: List<String>): LaunchOptions {
+            val values = args.filter { it.startsWith(PREFIX) && '=' in it }
+                .associate { it.removePrefix(PREFIX).substringBefore('=') to it.substringAfter('=') }
+            return fromValues(values)
+        }
+
+        fun fromValues(values: Map<String, String>) = LaunchOptions(
+            route = values["route"]?.let(Routes::parse),
+            prompt = values["prompt"]?.takeIf { it.isNotBlank() },
+            engine = when (values["engine"]?.lowercase()) {
+                "demo" -> EngineMode.Demo
+                "mesh", "auto" -> EngineMode.Auto
+                else -> null
+            },
+            source = values["source"]?.takeIf { it.isNotBlank() },
+            values = values,
+        )
+    }
+}
+
+/** Holds the launch options until each part is used once. */
+class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
+    var options: LaunchOptions = options
+        private set
+    private var promptTaken = false
+
+    fun set(o: LaunchOptions) {
+        options = o
+        promptTaken = false
+    }
+
+    /** `--iag-download=1`: download the model the launch opened, when it needs no licence acceptance. */
+    val autoDownload: Boolean get() = options.values["download"]?.lowercase() in setOf("1", "true", "yes")
+
+    /** The prompt, for the screen of [taskId] when the launch opened it; once. */
+    fun takePrompt(taskId: String): String? {
+        val r = options.route as? Route.Task ?: return null
+        if (promptTaken || r.taskId != taskId) return null
+        promptTaken = true
+        return options.prompt
+    }
+}
+
+object Routes {
+    /** `home`, `settings`, `models[:task]`, `info:<model>`, `task:<task>[:<model>]`, `benchmark[:<model>]`. */
+    fun parse(name: String): Route? {
+        val parts = name.trim().split(':', limit = 3)
+        val arg = parts.getOrNull(1)?.takeIf { it.isNotBlank() }
+        return when (parts[0]) {
+            "home" -> Route.Home
+            "settings" -> Route.Settings
+            "models" -> Route.Models(arg)
+            "info" -> arg?.let { Route.ModelInfo(it) }
+            "task" -> arg?.let { Route.Task(it, parts.getOrNull(2)?.takeIf { m -> m.isNotBlank() }) }
+            "benchmark" -> Route.Benchmark(name.substringAfter(':', "").ifBlank { null })
+            else -> null
+        }
+    }
+
+    fun backStack(route: Route?): List<Route> =
+        if (route == null || route == Route.Home) listOf(Route.Home) else listOf(Route.Home, route)
+}
