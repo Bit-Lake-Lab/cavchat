@@ -92,6 +92,9 @@ class ModelManager(
     fun ensureOptions(entry: CatalogEntry): EnsureOptions {
         val config = settings.modelConfig(entry)
         return EnsureOptions(
+            // the runtime's own engine: with llama-server on PATH, auto would pick llama.cpp, which
+            // does not run Gemma 4 with its towers
+            engine = "native",
             device = when (config.accelerator) {
                 Accelerator.Auto -> Device.Auto
                 Accelerator.Cpu -> Device.Cpu

@@ -198,6 +198,8 @@ fun StatsCard(s: MessageStats) {
             StatRow("Decode speed", "${oneDecimal(s.decodeTps)} tokens/s")
             StatRow("Latency", "${seconds(s.latencyMs)} s")
             StatRow("Tokens", "${s.promptTokens} in · ${s.completionTokens} out" + if (s.reusedTokens > 0) " · ${s.reusedTokens} reused" else "")
+            if (s.imageMs > 0) StatRow("Image encoding", "${seconds(s.imageMs)} s")
+            if (s.audioMs > 0) StatRow("Audio encoding", "${seconds(s.audioMs)} s")
             if (s.loadMs > 0) StatRow("Load", "${seconds(s.loadMs)} s")
             if (s.engine.isNotEmpty()) StatRow("Engine", s.engine + if (s.device.isNotEmpty()) " · ${s.device}" else "")
         }

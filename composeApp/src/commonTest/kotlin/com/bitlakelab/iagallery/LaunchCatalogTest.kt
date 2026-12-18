@@ -60,4 +60,22 @@ class LaunchCatalogTest {
         vm.busy.first { !it }
         assertEquals(listOf("chat@v1"), runtime.ensured.distinct())
     }
+
+    @Test
+    fun aCatalogThatRenamesTheModelReloadsIt() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val runtime = Fetching()
+        val app = TestApp(backgroundScope, runtime = { runtime }).start()
+        val entry = app.catalog.entry("chat")!!
+        app.models.acceptLicense(entry)
+        app.models.download(entry)
+        val vm = ChatViewModel(ChatFeatures.aiChat, "chat", app.engines, app.models, app.catalog, app.settings, ConversationStore(app.platform))
+        vm.host.readiness.first { it is com.bitlakelab.iagallery.models.ModelHost.Readiness.Ready }
+        val path = Files.join(app.platform.dataDir, "next-catalog.json")
+        Files.writeText(path, TestApp.DEFAULT_CATALOG.replace("\"chat@latest\"", "\"chat@v2\""))
+        app.settings.update { it.copy(catalogUrl = path) }
+        app.catalog.refresh()
+        vm.host.readiness.first { it is com.bitlakelab.iagallery.models.ModelHost.Readiness.Ready && "chat@v2" in runtime.ensured }
+        assertEquals("chat@v2", runtime.ensured.last())
+    }
 }

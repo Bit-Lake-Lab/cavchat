@@ -82,8 +82,8 @@ adb -s <device> shell "am start -a android.intent.action.VIEW -d 'iagallery://op
 ### SDK modes
 
 `gradle.properties` `iag.sdk` says where the cavs-kmp SDK comes from (override with `-Piag.sdk=…`).
-The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.0` and `:models:0.1.0`, with the CAVS Mesh
-runtime's binaries inside (Android `.so` in the AAR, desktop library in the jar, iOS static
+The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.1` and `:models:0.1.1` (CAVS Mesh
+b193f57: Gemma 4 with its vision and audio towers), with the CAVS Mesh runtime's binaries inside (Android `.so` in the AAR, desktop library in the jar, iOS static
 library in the klib).
 
 | mode | SDK | engine at run time |

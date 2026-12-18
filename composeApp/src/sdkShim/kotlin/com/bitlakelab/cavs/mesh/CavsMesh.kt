@@ -127,7 +127,7 @@ enum class Role { System, User, Assistant, Tool }
 
 sealed interface Part {
     data class Text(val text: String) : Part
-    class Image(val bytes: ByteArray, val mime: String) : Part
+    class Image(val bytes: ByteArray, val mime: String, val detail: ImageDetail = ImageDetail.Auto) : Part
     class Audio(val wav: ByteArray) : Part
 }
 
@@ -152,6 +152,8 @@ data class ChatResponse(
     val device: String,
     val rawJson: String,
 )
+
+enum class ImageDetail { Auto, Low, High }
 
 data class Timings(
     val loadMs: Long,
