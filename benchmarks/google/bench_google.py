@@ -92,7 +92,10 @@ def host_info() -> dict:
 # as other load), the simulator's processes and the apps under test (a desktop IA Gallery
 # without benchmark launch keys counts as other load). Their CPU is not "other load".
 BENCH_AVD = os.environ.get("IAG_AVD", "iag_api35")
-BENCH_NAMES = ("IAGallery", "IA Gallery", "SimRenderServer", "launchd_sim", "simdiskimaged")
+# The harnesses by name too: on the simulator `simctl spawn` makes them children of
+# launchd_sim, not of this runner.
+BENCH_NAMES = ("mesh_bench", "litert_bench", "IAGallery", "IA Gallery", "SimRenderServer", "launchd_sim",
+               "simdiskimaged")
 
 
 def load_probe() -> dict:
