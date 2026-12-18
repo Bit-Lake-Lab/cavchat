@@ -44,11 +44,12 @@ class SettingsRepository(private val platform: Platform) {
     companion object {
         fun defaultConfig(entry: CatalogEntry): ModelConfig {
             val d = entry.defaults
-            val accel = when (d.devices.firstOrNull()?.lowercase()) {
-                "cpu" -> Accelerator.Cpu
-                "gpu" -> Accelerator.Gpu
-                else -> Accelerator.Auto
-            }
+            // The catalog's devices say where a model can run, not where it runs fastest here: the
+            // runtime's auto keeps it on the GPU where that is faster (Apple's, a discrete one) and
+            // on the CPU where the GPU is slower, as on phones (a Pixel 10 Pro's PowerVR runs
+            // Gemma 4 E2B at a fifth of its CPU's prefill and a third of its decode). The user
+            // can still pick the GPU.
+            val accel = if (d.devices.firstOrNull()?.lowercase() == "cpu") Accelerator.Cpu else Accelerator.Auto
             return ModelConfig(
                 temperature = d.temperature ?: 1.0f,
                 topK = d.topK ?: 64,
