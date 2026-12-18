@@ -107,15 +107,23 @@ private fun TaskScreen(route: Route.Task, nav: Navigator) {
         TaskId.LLM_AGENT_CHAT -> AgentScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
         TaskId.LLM_PROMPT_LAB -> PromptLabScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
         TaskId.LLM_ASK_IMAGE -> ChatScreen(koinViewModel(key = key) { parametersOf(ChatFeatures.askImage, route.modelId) }, nav::back, openModels)
+        TaskId.SMART_ALBUM -> com.bitlakelab.iagallery.ui.embed.MediaSearchScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
+        TaskId.VIDEO_MOMENT_FINDER -> com.bitlakelab.iagallery.ui.embed.VideoMomentsScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
+        TaskId.BIOSAFETY_DOCS -> com.bitlakelab.iagallery.ui.embed.DocsRagScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
+        TaskId.DECISION_LAB -> com.bitlakelab.iagallery.ui.embed.DecisionLabScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
         TaskId.MP_SCRAPBOOK -> com.bitlakelab.iagallery.ui.scrapbook.ScrapbookScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
         TaskId.LLM_ASK_AUDIO -> ChatScreen(koinViewModel(key = key) { parametersOf(ChatFeatures.audioScribe, route.modelId) }, nav::back, openModels)
+        TaskId.XR_LANGUAGE_TEACHER -> Placeholder(
+            Tasks.byId(route.taskId)?.label ?: route.taskId, nav,
+            "Gallery's XR Language Teacher runs on Android XR headsets, which this app does not target yet.",
+        )
         else -> Placeholder(Tasks.byId(route.taskId)?.label ?: route.taskId, nav)
     }
 }
 
 @Composable
-private fun Placeholder(title: String, nav: Navigator) {
+private fun Placeholder(title: String, nav: Navigator, why: String = "This feature is being built.") {
     Scaffold(topBar = { GalleryTopBar(title, onBack = nav::back) }) { p ->
-        EmptyState(Icons.Outlined.Construction, title, "This feature is being built.", Modifier.padding(p))
+        EmptyState(Icons.Outlined.Construction, title, why, Modifier.padding(p))
     }
 }

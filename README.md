@@ -19,8 +19,13 @@ Status: in development. The plan, the feature map and the comparison method are 
 | Mobile Actions | FunctionGemma's calls done by the platform: flashlight, contact, email, calendar event, map, Wi-Fi settings |
 | Tiny Garden | Gallery's garden game in Compose, played by FunctionGemma's calls or by hand |
 | Agent Skills | Gallery's eight skills, tool loop (`load_skill`, `run_js`, `run_intent`), skills from a URL; scripts in a web view on Android and iOS |
+| Instant Media Search | photos embedded once with EmbeddingGemma 2 and kept on the device; ranked by a text query |
+| Video Moment Finder | a still a second from a video, embedded; a text query finds the moments |
+| Decision Lab | choice, yes/no and score schemas decided by embeddings alone, no token generated |
+| Biosafety Docs | retrieval over bundled biosafety documents (and added text files) with EmbeddingGemma, answered by a chat model citing the passages |
 | Scrapbook | Magic touch (the interactive segmenter) cuts an object out of a photo where it is tapped or brushed (include, exclude, lasso); the cutouts are arranged on a page |
 | Voice | Dictation into every chat and read-aloud of answers: the platform's engines (Android's recognizer and TextToSpeech, iOS's Speech framework and AVSpeechSynthesizer, macOS `say`) or the catalog's speech models: Parakeet TDT for dictation; Kokoro, Pocket TTS (seven languages) and Phonon for reading aloud |
+| XR Language Teacher | not built: Gallery's runs on Android XR headsets, a target this app does not have (its tile says so) |
 | Benchmark | Gallery's screen (accelerator, prefill and decode tokens, runs; prefill and decode speed, time to first token, load time), scriptable on every platform with JSON results: [docs/BENCHMARK.md](docs/BENCHMARK.md) |
 
 ## Layout
@@ -65,14 +70,14 @@ the same everywhere:
 | key | value |
 |---|---|
 | `route` | `home`, `settings`, `models[:<task>]`, `info:<model>`, `task:<task>[:<model>]`, `benchmark[:<model>]` |
-| `prompt` | sent once to the chat-shaped screen `route` opens, when its model is ready |
+| `prompt` | sent once to the chat-shaped screen `route` opens, when its model is ready; for Instant Media Search, Video Moment Finder and Decision Lab it is the query or input, for Biosafety Docs the question |
 | `download` | `1`: download the model of that screen first |
 | `accept-license` | `1`: whoever runs the script accepts the licence of that model (Gemma's terms); without it a model that asks for acceptance is not downloaded |
 | `engine` | `mesh` or `demo` (kept in the settings) |
 | `source` | the CAVS DB server URL (kept in the settings) |
 | `token`, `token-file` | the server's bearer token, or a file on this machine holding it (kept in the settings) |
 | `catalog` | a catalog URL, or a file path on this machine (desktop, iOS simulator), loaded at start; `download` waits for it |
-| `attach` | files on this machine (desktop, iOS simulator) attached to the launch prompt, comma-separated: images, or audio |
+| `attach` | files on this machine (desktop, iOS simulator) attached to the launch prompt, comma-separated: images, or audio; Instant Media Search adds the photos and Video Moment Finder the video |
 | `points`, `cutout` | Scrapbook: with `attach=<photo>`, taps at `x,y[;x,y]` (0..1 from the top left), and `cutout=1` puts the result on the page |
 | `dictate` | a WAV on this machine fed to the chat's dictation button instead of the microphone, once (with `download=1` the speech model is fetched if missing) |
 | `bench-*` | the Benchmark screen's run: `bench-run=1` starts it, `bench-exit=1` closes the app when the result is written; all keys in [docs/BENCHMARK.md](docs/BENCHMARK.md) |
