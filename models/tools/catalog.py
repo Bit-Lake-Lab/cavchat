@@ -16,8 +16,9 @@ none of it pulls, before the transport's compression).
   runtime-pending  stored, signed and served; the runtime does not run it yet
   system           the platform's own service (Gallery's ML Kit entries); nothing to download
 
-A "model" of the form "files:<key>" is not a CAVS DB model but a file stored as an object
-(namespace "files"): Magic touch's MediaPipe .task, which no model format of CAVS DB holds.
+A "model" of the form "files:<key>" would name a file stored as an object (namespace "files")
+rather than a model; no entry needs one now (Magic touch's .task is converted, and kept as the
+file files/magic-touch/interactive_segmentation.task besides).
 """
 
 import json
@@ -113,11 +114,11 @@ ENTRIES = [
     dict(id="magic-touch", displayName="Magic touch",
          description="Interactive segmentation: the object at a point of an image (a MobileNetV3-like "
                      "network with its own decoder).",
-         model="files:magic-touch/interactive_segmentation.task", minRamGb=2, tasks=["mp_scrapbook"],
+         model="magic-touch", minRamGb=2, tasks=["mp_scrapbook"],
          capabilities=["segment"], defaults={"devices": ["cpu"]},
          license=APACHE,
          origin=("litert-community/MediaPipe-InteractiveSegmenter-MagicTouch", "61de3ef0dcf18e1ad21636bb206439dff5cf516d"),
-         status="runtime-pending"),
+         status="ready"),
     dict(id="system-tts", displayName="System TTS",
          description="The platform's text to speech (Gallery's ML Kit TTS): Android TextToSpeech, "
                      "AVSpeechSynthesizer on iOS and macOS.",
@@ -153,7 +154,7 @@ ENTRIES = [
          model="parakeet-tdt-0.6b-v3", minRamGb=4, tasks=["asr"], capabilities=["transcribe"],
          defaults={"devices": ["gpu", "cpu"]},
          license=CC_BY, origin=("nvidia/parakeet-tdt-0.6b-v3", "541d1f99c6b0c3cd0b11a95167540bb8edefd82b"),
-         status="runtime-pending"),
+         status="ready"),
 ]
 
 FIELDS = ["id", "displayName", "description", "model", "bytes", "minRamGb", "tasks", "capabilities",

@@ -53,15 +53,19 @@ present() { # dir: download.sh fetched it
   [ -f "$1/.verified.json" ] || { echo "  skipped: $1 is not downloaded (models/download.sh)" >&2; return 1; }
 }
 
-# A model the native engine runs: the original, made a GGUF by the converter.
+# A model the native engine runs: the original (a directory, or a file in one), made a GGUF by
+# the converter. The converter's commit is part of the recipe: a new converter imports again,
+# and a model it writes the same is left unchanged in the repository.
+CONVERTER="$(cat "$(dirname "$CAVS_MESH")/cavs-mesh.ref" 2>/dev/null || echo unknown)"
 gguf() { # id src type [tensor-type...]
   local id="$1" src="$2" type="$3"; shift 3
   wanted "$id" || return 0
   echo "== $id: $src -> GGUF $type ${*:+(--tensor-type $*)}"
-  present "$src" || return 0
+  local dir="$src"; [ -f "$src" ] && dir="$(dirname "$src")"
+  present "$dir" || return 0
   local tt=() t
   for t in "$@"; do tt+=(--tensor-type "$t"); done
-  local s; s=$(stamp_of "gguf $type $* $(basename "$src")" "$src")
+  local s; s=$(stamp_of "gguf $type $* $(basename "$src") converter $CONVERTER" "$dir")
   need "$id" "$s" || { echo "  unchanged since the last import"; return 0; }
   "$CAVS_MESH" import "$src" --type "$type" "${tt[@]+"${tt[@]}"}" --into "$HUB" --name "$id" \
     --message "$id: $(basename "$src") as $type${*:+ ($*)}"
@@ -138,8 +142,8 @@ build_pocket() { # lang code
 # --- the LLMs the native engine runs -------------------------------------------------------
 # Gemma 4: Q4_K_M, with the per-layer embedding table in Q2_K and the token embedding in
 # Q4_K: about the size of Google's .litertlm, at a lower perplexity than plain Q4_0 (README,
-# "Choosing the quantization"). The vision and audio towers stay in the Hugging Face
-# directory until the engine runs them; then this script adds them from there.
+# "Choosing the quantization"). The converter keeps the vision and audio towers (their
+# matrices in Q8_0), the chat template and the processor's settings (cavs-mesh #206).
 GEMMA4_TYPES=(per_layer_token_embd=Q2_K token_embd=Q4_K)
 gguf gemma-4-e2b-it "$HF/google__gemma-4-E2B-it" Q4_K_M "${GEMMA4_TYPES[@]}"
 gguf gemma-4-e4b-it "$HF/google__gemma-4-E4B-it" Q4_K_M "${GEMMA4_TYPES[@]}"
@@ -166,16 +170,19 @@ stored phonon-31m-en "$HF/gradium__phonon-31m-en" q8_0 "$HF/gradium__phonon-31m-
 gguf parakeet-tdt-0.6b-v3 "$HF/nvidia__parakeet-tdt-0.6b-v3" Q8_0
 representation parakeet-tdt-0.6b-v3 hf "$HF/nvidia__parakeet-tdt-0.6b-v3"
 
-# Magic touch: Google's MediaPipe .task is the only form it is published in, and no model
-# format of CAVS DB holds a TFLite graph: it is stored as a file (namespace "files").
+# Magic touch: Google's MediaPipe .task (the only form it is published in), made the container
+# GGUF the segment engine runs (cavs-mesh #207: both TFLite graphs described in its metadata,
+# int8 convolutions as Q8_0 blocks). The .task itself is kept too, as the file object
+# files/magic-touch/interactive_segmentation.task.
 TASK="$GOOGLE/magic-touch@20260810/interactive_segmentation.task"
+gguf magic-touch "$TASK" keep
 if wanted magic-touch && [ -f "$TASK" ]; then
-  echo "== magic-touch: $TASK (a file)"
+  echo "== files/magic-touch/interactive_segmentation.task: $TASK (a file)"
   s=$(stamp_of "file magic-touch" "$(dirname "$TASK")")
-  if need magic-touch "$s"; then
+  if need magic-touch.task "$s"; then
     "$CAVSDB" put-file "$HUB" "$TASK" --ns files --key magic-touch/interactive_segmentation.task \
       --content-type application/x-mediapipe-task
-    done_ magic-touch "$s"
+    done_ magic-touch.task "$s"
   else
     echo "  unchanged since the last import"
   fi

@@ -70,8 +70,8 @@ source. A path is a local repository.
 name is its latest version; `name@v3` pins a version. `name@latest` is not "the latest": CAVS
 Mesh reads it as a branch or tag named `latest`, which this repository does not have.
 
-**Files.** Objects that are not models (Magic touch's `.task`, the catalog itself) are file
-objects in the namespace `files`, served at `<source>/v1/objects/data?ns=files&key=<key>` with
+**Files.** Objects that are not models (the catalog, and Magic touch's `.task` as Google
+publishes it) are file objects in the namespace `files`, served at `<source>/v1/objects/data?ns=files&key=<key>` with
 byte ranges. The catalog is `<source>/v1/objects/data?ns=files&key=catalog.json`; `cavsdb
 serve` does not serve `<source>/catalog.json`.
 
@@ -91,25 +91,24 @@ The public key is `keys/iagallery.key.pub`; a client checks it with
 
 `tasks`, `defaults` and `minRamGb` are Gallery's; capabilities use the app's names. `bytes` is
 what the repository holds for the entry's model (its stored objects; a device that has none of
-it pulls about that much, less the transport's compression). `model` of the form
-`files:<key>` is a file object (above). `origin` is the repository and revision the weights
+it pulls about that much, less the transport's compression). `origin` is the repository and revision the weights
 come from; `license.mustAccept` is true for the Gemma Terms of Use.
 
 | entry | `model` | status |
 |---|---|---|
-| Gemma 4 E2B | `gemma-4-e2b-it` | ready (text; image and audio pending, see below) |
-| Gemma 4 E4B | `gemma-4-e4b-it` | ready (text; image and audio pending) |
+| Gemma 4 E2B | `gemma-4-e2b-it` | ready: text, images and sounds (the towers, cavs-mesh #206 and #210) |
+| Gemma 4 E4B | `gemma-4-e4b-it` | ready: text, images and sounds |
 | EmbeddingGemma 2 | `embeddinggemma-2` | runtime-pending: CAVS Mesh embeds text with it (cavs-mesh #202), not yet images, audio or video, which Gallery's tasks need |
 | Gemma 3n E2B, E4B | `gemma-3n-e2b-it`, `gemma-3n-e4b-it` | runtime-pending (no Gemma 3n engine yet) |
 | Gemma 3 1B | `gemma-3-1b-it` | ready |
 | Tiny Garden | `functiongemma-270m-it` | ready: the base FunctionGemma (Google's fine-tune is published only as a gated `.litertlm`) |
 | Mobile Actions | `functiongemma-270m-mobile-actions` | ready |
-| Magic touch | `files:magic-touch/interactive_segmentation.task` | runtime-pending (a MediaPipe graph; no engine reads it) |
+| Magic touch | `magic-touch` | ready: the segment engine (cavs-mesh #207) |
 | System TTS, System ASR | | system |
 | Kokoro 82M | `kokoro-82m` | runtime-pending |
 | PocketTTS 100M | `pocket-tts-en` (and `-fr`, `-de`, `-es`, `-it`, `-pt`, `-nl`) | runtime-pending |
 | Phonon 31M | `phonon-31m-en` | runtime-pending |
-| Parakeet TDT 0.6B v3 | `parakeet-tdt-0.6b-v3` | runtime-pending (stored as the container GGUF the speech engine will read) |
+| Parakeet TDT 0.6B v3 | `parakeet-tdt-0.6b-v3` | ready: the speech engine (cavs-mesh #209) |
 
 `catalog.json` says `"source": "http://127.0.0.1:8787"`; a client on the Android emulator uses
 `http://10.0.2.2:8787` for the same server.
@@ -155,7 +154,8 @@ and `litert-community/functiongemma-270m-ft-mobile-actions` (automatic approval)
 `import.sh` runs, per model:
 
 ```sh
-# Gemma 4: Q4_K_M, the per-layer embedding table in Q2_K and the token embedding in Q4_K
+# Gemma 4: Q4_K_M, the per-layer embedding table in Q2_K and the token embedding in Q4_K;
+# the vision and audio towers kept, their matrices in Q8_0
 cavs-mesh import hf/google__gemma-4-E2B-it --type Q4_K_M \
   --tensor-type per_layer_token_embd=Q2_K --tensor-type token_embd=Q4_K \
   --into hub --name gemma-4-e2b-it
@@ -168,7 +168,7 @@ cavs-mesh import hf/litert-community__FunctionGemma_270M_Mobile_Actions --type Q
 # EmbeddingGemma 2: the text model in Q8_0; the whole directory as the representation #hf
 cavs-mesh import hf/google__embeddinggemma-2 --type Q8_0 --name embeddinggemma-2
 cavsdb model import hub hf/google__embeddinggemma-2 --name embeddinggemma-2 --representation hf
-# Parakeet: a container GGUF (cavs-mesh #205) in Q8_0; the directory as published as #hf
+# Parakeet: a container GGUF (cavs-mesh #205, #208) in Q8_0; the directory as published as #hf
 cavs-mesh import hf/nvidia__parakeet-tdt-0.6b-v3 --type Q8_0 --name parakeet-tdt-0.6b-v3
 cavsdb model import hub hf/nvidia__parakeet-tdt-0.6b-v3 --name parakeet-tdt-0.6b-v3 --representation hf
 # As published (safetensors): Gemma 3n, Phonon (with its own model.q8.gguf as #q8_0)
@@ -177,18 +177,17 @@ cavsdb model import hub hf/unsloth__gemma-3n-E2B-it --name gemma-3n-e2b-it
 #   (tools/st.py reads torch.save archives without PyTorch, refusing anything but tensors);
 #   PocketTTS one model per language, its voices beside it as voices.<name>
 cavsdb model import hub work/built/kokoro-82m --name kokoro-82m
-# Magic touch: a file object
+# Magic touch: a container GGUF of both TFLite graphs (cavs-mesh #207), int8 kept as Q8_0;
+# the .task itself as a file object too
+cavs-mesh import litertlm/magic-touch@20260810/interactive_segmentation.task --type keep --name magic-touch
 cavsdb put-file hub litertlm/magic-touch@20260810/interactive_segmentation.task \
   --ns files --key magic-touch/interactive_segmentation.task
 # then: cavsdb model sign hub <every model and representation> --key keys/iagallery.key
 ```
 
-`cavs-mesh import --tensor-type` was added for this (cavs-mesh #203).
-
-**The Gemma 4 vision and audio towers.** The converter writes the text model only. The towers
-stay in `hf/google__gemma-4-E*B-it` (`download.sh` keeps them). When the engine runs them,
-`import.sh` adds them from there: one command, `models/import.sh gemma-4-e2b-it gemma-4-e4b-it`,
-after its recipe gains them.
+`cavs-mesh import --tensor-type` was added for this (cavs-mesh #203). `tools/bins.sh` pins the
+cavs-mesh commit the recipes need; the commit is part of each conversion's import stamp, so a
+new converter converts again, and a model it writes the same stays at its version.
 
 ### Choosing the quantization for Gemma 4
 
@@ -235,22 +234,27 @@ Ours is the model's stored bytes in the repository (`bytes` in the catalog).
 
 | model | Google's file | bytes | ours | bytes |
 |---|---|---|---|---|
-| Gemma 4 E2B | `gemma-4-E2B-it.litertlm` (text, vision, audio, MTP) | 2,588,147,712 | text, Q4_K_M + Q2_K/Q4_K | 2,165,771,453 |
-| Gemma 4 E4B | `gemma-4-E4B-it.litertlm` | 3,659,530,240 | text, Q4_K_M + Q2_K/Q4_K | 3,770,268,888 |
+| Gemma 4 E2B | `gemma-4-E2B-it.litertlm` (text, vision, audio, MTP) | 2,588,147,712 | text Q4_K_M + Q2_K/Q4_K, towers Q8_0 (v2) | 2,687,580,471 |
+| Gemma 4 E4B | `gemma-4-E4B-it.litertlm` (text, vision, audio, MTP) | 3,659,530,240 | text Q4_K_M + Q2_K/Q4_K, towers Q8_0 (v2) | 4,295,293,727 |
 | Gemma 3 1B | `gemma3-1b-it-int4.litertlm` | 584,417,280 | Q4_0 | 569,446,780 |
 | Tiny Garden | `tiny_garden_q8_ekv1024.litertlm` | 288,964,608 | FunctionGemma Q8_0 | 291,569,680 |
 | Mobile Actions | `mobile_actions_q8_ekv1024.litertlm` | 288,964,608 | Q8_0 | 291,569,526 |
-| EmbeddingGemma 2 | `embeddinggemma-2-740m.litertlm` (text, image, audio) | 484,622,336 | text model Q8_0 / whole model as published (`#hf`) | 308,825,352 / 1,525,879,763 |
+| EmbeddingGemma 2 | `embeddinggemma-2-740m.litertlm` (text, image, audio) | 484,622,336 | text model Q8_0 / whole model as published (`#hf`) | 308,825,804 / 1,525,879,763 |
 | Gemma 3n E2B | `gemma-3n-E2B-it-int4.litertlm` | 3,655,827,456 | as published (BF16) | 10,918,654,022 |
 | Gemma 3n E4B | `gemma-3n-E4B-it-int4.litertlm` | 4,919,541,760 | as published (BF16) | 15,739,789,619 |
 | Kokoro 82M | `kokoro_int8_gpu_fp16.litertlm` | 294,750,530 | as published (F32), 54 voices | 355,411,164 |
 | PocketTTS | `pocket_tts_int8.litertlm` (7 languages) | 760,061,960 | as published (BF16), English / all 7 | 260,932,433 / 1,588,136,836 |
 | Phonon 31M | `phonon_int8.litertlm` | 87,205,888 | as published / its `model.q8.gguf` (`#q8_0`) | 103,761,120 / 64,517,563 |
-| Parakeet TDT 0.6B v3 | `parakeet_tdt_0.6b_v3_5s_i8_stateful.litertlm` | 614,588,752 | container GGUF Q8_0 / as published (`#hf`) | 891,388,683 / 2,509,540,276 |
-| Magic touch | `interactive_segmentation.task` | 30,525,312 | the same file | 30,525,312 |
+| Parakeet TDT 0.6B v3 | `parakeet_tdt_0.6b_v3_5s_i8_stateful.litertlm` | 614,588,752 | container GGUF Q8_0 / as published (`#hf`) | 669,229,675 / 2,509,540,276 |
+| Magic touch | `interactive_segmentation.task` | 30,525,312 | container GGUF / the `.task` as a file | 34,395,983 / 30,525,312 |
 
-The runtime-pending models are stored as published; each will be converted to the precision
-its engine runs when there is one.
+The text models alone (version 1 of each Gemma 4, before the towers) were 2,165,771,453 and
+3,770,268,888 bytes. In E2B's GGUF (measured on the file) the text model is 2,151.3 MB, the
+vision tower 194.5 MB (161.7 of it Q8_0, 32.6 BF16) and the audio tower 326.8 MB (326.2 Q8_0).
+Google's file holds 221.2 MB of vision and 100.0 MB of audio: its audio encoder is about a
+third of ours, so the towers are where our Gemma 4 is now larger than Google's. The
+runtime-pending models are stored as published; each will be converted to the precision its
+engine runs when there is one.
 
 ## Checked on the native engine
 
@@ -267,7 +271,27 @@ sentence."`), on an M5 Pro, CPU:
 | `functiongemma-270m-it` | 285.0 MB | 0.58 GB | The capital of France is Paris. |
 | `functiongemma-270m-mobile-actions` | 285.0 MB | 0.58 GB | a tool call (below) |
 
-The signature was required and checked each time; a second run pulled nothing.
+The signature was required and checked each time; a second run pulled nothing. (These are
+version 1 of each Gemma 4, the text model; version 2, with the towers, is checked below.)
+
+Gemma 4 with its towers, Parakeet and Magic touch, from the served repository through
+mesh-embedded (`Mesh::ensure_with` on the native engine, then `chat` with OpenAI-style image
+and audio parts, `transcribe` or `segment`), with `signed-by` required. The inputs are
+cavs-mesh's test media: `shapes.png` (a red circle, a blue square and a green triangle) and
+`speech.wav` ("The quick brown fox jumps over the lazy dog.", 2.7 s):
+
+| model | asked | answer | pulled |
+|---|---|---|---|
+| `gemma-4-e2b-it` v2 | the image: "What shapes do you see in this image? Answer in one sentence." | I see a red circle, a blue square, and a green triangle in this image. | 318,792,793 bytes: the upgrade from v1 (text only) already on the device |
+| | the sound: "Transcribe this audio." | The quick brown fox jumps over the lazy dog. | 0 |
+| `gemma-4-e4b-it` v2 | the image | I see a red circle, a blue square, and a green triangle. | 323,488,926 bytes: the upgrade from v1 |
+| | the sound | The quick brown fox jumps over the lazy dog. | 0 |
+| `parakeet-tdt-0.6b-v3` | `speech.wav` | The quick brown fox jumps over the lazy dog. | 667,405,578 bytes |
+| `magic-touch` | `shapes.png`, a tap on the circle | a mask covering 10.5 % of the picture (the circle is 10.2 %) | 30,715,285 bytes |
+
+An upgrade pulls the towers alone: the text model did not change, so its objects are already
+on the device. The data directories after: E2B 5.19 GB (v1 and v2 together; the text tensors are
+the same), E4B 8.40 GB, Parakeet 1.34 GB, Magic touch 66 MB.
 
 The data directory holds the pulled repository objects and the tensors materialized from them,
 so it is about twice the model. The two FunctionGemma models answer with a function call, which
@@ -283,13 +307,13 @@ Measured with `cavsdb model stats` and `cavsdb stats` on the repository:
 | models | shared | note |
 |---|---|---|
 | FunctionGemma 270M and its Mobile Actions fine-tune (Q8_0) | 2,560 bytes (1 of 21 components) | the fine-tune changed every weight tensor. With `--delta-against functiongemma-270m-it` (a scratch repository, tensors stored whole) 67 small tensors became deltas (122.5 KiB to 2.2 KiB) and 42 were unchanged; the large ones were not worth a delta: 529 MiB stored either way |
-| Gemma 4 E2B and E4B (text GGUFs) | 1,024 bytes | different weights. Their vision and audio towers are identical in the originals, though: 751 of 752 audio tensors (609.7 MB) and 658 of 659 vision tensors (334.7 MB) have the same sha256 in both, so about 944 MB will be stored once when the towers are imported in the same precision |
+| Gemma 4 E2B and E4B, with towers (v2) | 482,077,312 bytes (29 components; 17.9 % of E2B, 11.2 % of E4B) | the towers. The text models share nothing (1,024 bytes as v1); the towers are the same in both originals (751 of 752 audio tensors, 609.7 MB in BF16, and 658 of 659 vision tensors, 334.7 MB, with the same sha256). Importing E4B v2 after E2B v2 wrote 6 new objects; the other 584 were there already (its text model from v1, its towers from E2B). On a device that has E2B v2, pulling E4B v2 fetched 3,744,822,358 bytes instead of 4,061,324,200: 316.5 MB less |
 | Gemma 3n E2B and E4B (as published) | 1,671,895,396 bytes (6 components) | 15.3 % of E2B, 10.6 % of E4B |
 | Gemma 3 1B and the rest | 0 | |
 | PocketTTS, 7 languages | 40,108,674 bytes (17 components) that every language shares | 7 models, 1,588 MB of stored objects, 1,090 MB on disk |
 | Phonon and its `#q8_0` | 23,808,132 bytes | 36.9 % of the q8_0 |
-| Parakeet container and its `#hf` | 557,056 bytes | |
-| the whole repository | 34.23 GiB logical, 32.28 GiB unique (dedup 1.06x), 24.64 GiB on disk (compression 1.31x, 1.39x in all) | |
+| Parakeet container and its `#hf` | 30,720 bytes | |
+| the whole repository | 34.83 GiB logical, 32.88 GiB unique (dedup 1.06x), 25.04 GiB on disk (compression 1.31x, 1.39x in all) | |
 
 Little is shared because Gallery's models are mostly unrelated weights; where they are related
 (fine-tunes), the fine-tune touched every tensor.
