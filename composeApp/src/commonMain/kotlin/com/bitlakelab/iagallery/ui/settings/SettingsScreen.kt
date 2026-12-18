@@ -1,5 +1,6 @@
 package com.bitlakelab.iagallery.ui.settings
 
+import com.bitlakelab.iagallery.ui.common.centeredContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,7 +45,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val refresh by vm.refresh.collectAsStateWithLifecycle()
     Scaffold(topBar = { GalleryTopBar("Settings", onBack = onBack) }) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxSize().padding(padding).centeredContent().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             SectionHeader("Model source")

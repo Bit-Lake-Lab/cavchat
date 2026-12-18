@@ -1,5 +1,6 @@
 package com.bitlakelab.iagallery.ui.promptlab
 
+import com.bitlakelab.iagallery.ui.common.centeredContent
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,7 +89,7 @@ fun PromptLabScreen(vm: PromptLabViewModel, onBack: () -> Unit, onOpenModels: ()
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).centeredContent()) {
             ModelGate(vm.host, onOpenModels) { _ -> PromptLabBody(vm) }
         }
     }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -79,7 +80,9 @@ fun ModelSelectorChip(host: ModelHost, compact: Boolean = false, onOpenModels: (
     val (installed, others) = models.partition { status[it.id] is ModelStatus.Installed }
     Box {
         TextButton(
-            onClick = { open = true }, modifier = Modifier.widthIn(max = 300.dp).testTag("model-selector"),
+            onClick = { open = true },
+            // compact: under a screen's title, inside the top bar's height
+            modifier = Modifier.widthIn(max = 300.dp).let { if (compact) it.height(28.dp) else it }.testTag("model-selector"),
             contentPadding = if (compact) PaddingValues(0.dp) else PaddingValues(start = 12.dp, end = 6.dp),
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
         ) {

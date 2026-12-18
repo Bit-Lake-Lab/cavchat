@@ -1,5 +1,6 @@
 package com.bitlakelab.iagallery.ui.embed
 
+import com.bitlakelab.iagallery.ui.common.centeredContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -330,7 +331,7 @@ fun DocsRagScreen(vm: DocsRagViewModel, onBack: () -> Unit, onOpenModels: () -> 
             )
         },
     ) { p ->
-        Box(Modifier.fillMaxSize().padding(p)) {
+        Box(Modifier.fillMaxSize().padding(p).centeredContent()) {
             ModelGate(vm.embedHost, onOpenModels) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

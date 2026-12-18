@@ -1,5 +1,6 @@
 package com.bitlakelab.iagallery.ui.embed
 
+import com.bitlakelab.iagallery.ui.common.centeredContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -219,7 +220,7 @@ fun MediaSearchScreen(vm: MediaSearchViewModel, onBack: () -> Unit, onOpenModels
             )
         },
     ) { p ->
-        Box(Modifier.fillMaxSize().padding(p)) {
+        Box(Modifier.fillMaxSize().padding(p).centeredContent()) {
             ModelGate(vm.host, onOpenModels) {
                 Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

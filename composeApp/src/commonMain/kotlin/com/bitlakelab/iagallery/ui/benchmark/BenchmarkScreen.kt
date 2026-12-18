@@ -1,5 +1,6 @@
 package com.bitlakelab.iagallery.ui.benchmark
 
+import com.bitlakelab.iagallery.ui.common.centeredContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +66,7 @@ fun BenchmarkScreen(vm: BenchmarkViewModel, onBack: () -> Unit) {
     val status by vm.status.collectAsStateWithLifecycle()
     Scaffold(topBar = { GalleryTopBar("Benchmark", subtitle = "Prefill and decode speed, time to first token, load time", onBack = onBack) }) { p ->
         LazyColumn(
-            Modifier.padding(p).fillMaxWidth(),
+            Modifier.padding(p).centeredContent(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

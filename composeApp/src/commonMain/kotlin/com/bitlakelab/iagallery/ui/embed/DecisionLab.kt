@@ -1,5 +1,6 @@
 package com.bitlakelab.iagallery.ui.embed
 
+import com.bitlakelab.iagallery.ui.common.centeredContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -227,7 +228,7 @@ class DecisionLabViewModel(
 fun DecisionLabScreen(vm: DecisionLabViewModel, onBack: () -> Unit, onOpenModels: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     Scaffold(topBar = { GalleryTopBar("Decision Lab", onBack = onBack, below = { ModelSelectorChip(vm.host, compact = true) }) }) { p ->
-        Box(Modifier.fillMaxSize().padding(p)) {
+        Box(Modifier.fillMaxSize().padding(p).centeredContent()) {
             ModelGate(vm.host, onOpenModels) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(

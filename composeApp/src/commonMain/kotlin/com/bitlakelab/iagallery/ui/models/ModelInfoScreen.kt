@@ -1,5 +1,6 @@
 package com.bitlakelab.iagallery.ui.models
 
+import com.bitlakelab.iagallery.ui.common.centeredContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -75,7 +76,7 @@ fun ModelInfoScreen(vm: ModelInfoViewModel, onBack: () -> Unit, onTry: (String, 
             return@Scaffold
         }
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).centeredContent().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(e.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
