@@ -158,7 +158,18 @@ compose.desktop {
             packageName = "IA Gallery"
             packageVersion = appVersion
             vendor = "BitLake Lab"
-            macOS { bundleID = "com.bitlakelab.iagallery" }
+            // Icons from icons/iagallery-desktop.svg (see icons/README.md).
+            macOS {
+                bundleID = "com.bitlakelab.iagallery"
+                // jpackage refuses a macOS bundle whose version starts with 0: until the
+                // app reaches 1.0, 0.MINOR.PATCH is packaged as 1.MINOR.PATCH on macOS.
+                packageVersion = appVersion.split('.').let { v ->
+                    if (v[0] == "0") (listOf("1") + v.drop(1)).joinToString(".") else appVersion
+                }
+                iconFile.set(project.file("icons/iagallery.icns"))
+            }
+            windows { iconFile.set(project.file("icons/iagallery.ico")) }
+            linux { iconFile.set(project.file("icons/iagallery-desktop.png")) }
         }
     }
 }
