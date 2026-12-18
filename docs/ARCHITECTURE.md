@@ -157,6 +157,19 @@ and the last action appended, and plays each call on the board. Seed names are m
 loosely and a call without a seed plants the selected one, since FunctionGemma 270M on this
 runtime sometimes writes "da daisy" or leaves the seed out.
 
+### Benchmark
+
+`feature/benchmark/Benchmark.kt` holds the run: `BenchmarkSettings` (also parsed from the
+`bench-*` launch keys), `BenchmarkPrompts` (the shared 128/512/1024-token prompts of
+`benchmarks/prompts`, bundled; other lengths from the same passage), `BenchmarkRunner` (one
+`ensure`, then per length the warm-up and measured runs, each after a fresh load when `reload`
+is on; greedy, no session, the model loaded with `engine_args.sessions = 0`) and
+`BenchmarkStore` (`<data dir>/benchmarks/<id>.json` and `latest.json`, moved into place whole;
+on Android also the external files folder, readable over adb on any build). `ui/benchmark` is
+the screen; with `bench-run=1` its view model starts the run once the launch catalog is loaded,
+and `bench-exit=1` calls `Platform.exit()` after the last write. The method, the keys and the
+file format are in [BENCHMARK.md](BENCHMARK.md).
+
 ### Launch options
 
 `Launch.kt`: `--iag-route`, `--iag-prompt`, `--iag-download`, `--iag-engine`, `--iag-source`

@@ -20,6 +20,17 @@ class AndroidPlatform(private val context: Context) : Platform {
     override val dataDir: String = context.filesDir.absolutePath
     // The emulator reaches the host's loopback at 10.0.2.2.
     override val defaultSourceUrl = "http://10.0.2.2:8787"
+    override val exportDir: String? get() = context.getExternalFilesDir(null)?.absolutePath
+
+    /** VmHWM of /proc/self/status. */
+    override fun peakMemoryBytes(): Long? = runCatching {
+        java.io.File("/proc/self/status").readLines().firstOrNull { it.startsWith("VmHWM:") }
+            ?.split(Regex("\\s+"))?.getOrNull(1)?.toLong()?.times(1024)
+    }.getOrNull()
+
+    override fun exit() {
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
 }
 
 fun androidModule(context: Context) = module {

@@ -53,10 +53,23 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
     var options: LaunchOptions = options
         private set
     private var promptTaken = false
+    private var benchmarkTaken = false
 
     fun set(o: LaunchOptions) {
         options = o
         promptTaken = false
+        benchmarkTaken = false
+    }
+
+    /**
+     * `--iag-bench-run=1` with a `benchmark[:<model>]` route: the benchmark to start without a tap
+     * (the `bench-*` keys, docs/BENCHMARK.md); once.
+     */
+    fun takeBenchmark(): com.bitlakelab.iagallery.feature.benchmark.BenchmarkSettings? {
+        val r = options.route as? Route.Benchmark ?: return null
+        if (benchmarkTaken || !flag("bench-run")) return null
+        benchmarkTaken = true
+        return com.bitlakelab.iagallery.feature.benchmark.BenchmarkSettings.fromLaunch(options.values, r.modelId)
     }
 
     private val _catalogReady = kotlinx.coroutines.flow.MutableStateFlow(true)

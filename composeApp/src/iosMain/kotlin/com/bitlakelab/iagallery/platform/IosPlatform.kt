@@ -1,5 +1,7 @@
 package com.bitlakelab.iagallery.platform
 
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.ptr
 import org.koin.dsl.module
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSProcessInfo
@@ -18,6 +20,17 @@ class IosPlatform : Platform {
     override val dataDir: String =
         (NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).first() as String)
     override val defaultSourceUrl = "http://127.0.0.1:8787"
+
+    /** getrusage's ru_maxrss, in bytes on Darwin. */
+    @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+    override fun peakMemoryBytes(): Long? = kotlinx.cinterop.memScoped {
+        val usage = alloc<platform.posix.rusage>()
+        if (platform.posix.getrusage(platform.posix.RUSAGE_SELF, usage.ptr) == 0) usage.ru_maxrss else null
+    }
+
+    override fun exit() {
+        platform.posix.exit(0)
+    }
 }
 
 val iosModule = module {
