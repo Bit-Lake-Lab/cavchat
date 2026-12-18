@@ -25,6 +25,12 @@ echo "cavsdb:    $("$CAVSDB" --version)"
 echo "cavs-mesh: $("$CAVS_MESH" --version)"
 
 [ -d "$HUB" ] || "$CAVSDB" init "$HUB"
+# A repository being served is locked by the server: stop serve.sh first.
+if ! err=$("$CAVSDB" model list "$HUB" --json 2>&1 >/dev/null); then
+  echo "$err" >&2
+  case "$err" in *locked*) echo "stop models/serve.sh, then run models/import.sh again" >&2 ;; esac
+  exit 1
+fi
 if [ ! -f "$KEY" ]; then
   "$CAVSDB" model keygen --out "$KEY"
 fi
@@ -155,8 +161,10 @@ for pair in english:en french:fr german:de spanish:es italian:it portuguese:pt d
   fi
 done
 stored phonon-31m-en "$HF/gradium__phonon-31m-en" q8_0 "$HF/gradium__phonon-31m-en/model.q8.gguf"
-stored parakeet-tdt-0.6b-v3 "$HF/nvidia__parakeet-tdt-0.6b-v3" q8_0 \
-  "$HF/nvidia__parakeet-tdt-0.6b-v3/parakeet-tdt-0.6b-v3.q8_0.gguf"
+# Parakeet: the container GGUF cavs-mesh's speech engine reads (cavs-mesh #205: the model's
+# own tensors, config and tokenizer in one GGUF), in Q8_0; the directory as published as `#hf`.
+gguf parakeet-tdt-0.6b-v3 "$HF/nvidia__parakeet-tdt-0.6b-v3" Q8_0
+representation parakeet-tdt-0.6b-v3 hf "$HF/nvidia__parakeet-tdt-0.6b-v3"
 
 # Magic touch: Google's MediaPipe .task is the only form it is published in, and no model
 # format of CAVS DB holds a TFLite graph: it is stored as a file (namespace "files").
@@ -194,4 +202,12 @@ fi
 stats+="}"
 echo "$stats" > "$STATE/stats.json"
 python3 -I "$here/tools/catalog.py" "$STATE/stats.json" "$here/catalog.json"
+# The catalog is served too, as the file object files/catalog.json:
+#   <source>/v1/objects/data?ns=files&key=catalog.json
+s=$(shasum -a 256 < "$here/catalog.json" | cut -d' ' -f1)
+if [ "$(cat "$STATE/catalog.stamp" 2>/dev/null)" != "$s" ]; then
+  "$CAVSDB" put-file "$HUB" "$here/catalog.json" --ns files --key catalog.json \
+    --content-type application/json
+  echo "$s" > "$STATE/catalog.stamp"
+fi
 "$CAVSDB" model list "$HUB"

@@ -10,6 +10,8 @@
 #   a phone on the same network     http://<this Mac's LAN address>:8787 (needs IAG_ADDR=0.0.0.0:8787)
 # A CAVS Mesh client (cavs-mesh run, mesh-embedded, the cavs-kmp SDK) takes that URL as its
 # `source`, as it is: `cavsdb serve` serves one repository at the root, no `/r/<name>`.
+# The catalog is a file object: <source>/v1/objects/data?ns=files&key=catalog.json
+# The repository is locked while it is served: stop this before models/import.sh.
 #
 # `cavsdb serve` without a token answers every route, writes and admin ones included (push,
 # gc, prune): that is why it listens only on this machine unless a token is set. With

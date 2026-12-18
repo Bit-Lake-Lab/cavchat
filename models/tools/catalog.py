@@ -5,7 +5,9 @@ entries below and the sizes the repository reports.
 
 STATS.json is what import.sh collects: {"<model>": <`cavsdb model stats --json`>, ...}.
 Every entry follows Google AI Edge Gallery 1.0.25's allowlist (model_allowlists/1_0_25.json):
-its tasks, capabilities, default configuration and minimum memory. "bytes" is what the
+its tasks, default configuration and minimum memory, and the capabilities it lists, named as
+the app's catalog names them (text, image, audio, tools, thinking, embed, embed_image, segment,
+speak, transcribe). "bytes" is what the
 repository holds for the model the entry names (its stored objects: what a device that has
 none of it pulls, before the transport's compression).
 
@@ -56,12 +58,12 @@ ENTRIES = [
          defaults=llm_defaults(64, 0.95, 1.0, 4000, ["gpu", "cpu"], 32000),
          license=GEMMA4_LICENSE, origin=("google/gemma-4-E4B-it", "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c"),
          status="ready"),
-    dict(id="embeddinggemma-2", displayName="EmbeddingGemma 2",
+    dict(id="embeddinggemma-2-740m", displayName="EmbeddingGemma 2",
          description="EmbeddingGemma 2 (740M): multimodal embeddings of text, images, audio and "
                      "video, for search, retrieval and decisions.",
          model="embeddinggemma-2", minRamGb=4,
          tasks=["smart_album", "video_moment_finder", "decision_lab"],
-         capabilities=["embeddings", "text", "image", "audio", "video"],
+         capabilities=["embed", "embed_image"],
          defaults={"devices": ["gpu", "cpu"]},
          license=APACHE, origin=("google/embeddinggemma-2", "f9972ac22e696a105c482202646979e33e4b5a1e"),
          status="runtime-pending"),
@@ -90,7 +92,7 @@ ENTRIES = [
          defaults=llm_defaults(64, 0.95, 1.0, 1024, ["gpu", "cpu"]),
          license=GEMMA_LICENSE, origin=("unsloth/gemma-3-1b-it", "5b11413a10db4e486ef16a20101fd028f8f2499c"),
          status="ready"),
-    dict(id="tiny-garden-270m", displayName="TinyGarden 270M",
+    dict(id="functiongemma-270m-tiny-garden", displayName="TinyGarden 270M",
          description="FunctionGemma 270M for Tiny Garden. Google's fine-tune is published only as "
                      "a gated LiteRT file, so this is the base FunctionGemma 270M given the game's "
                      "functions.",
@@ -99,7 +101,7 @@ ENTRIES = [
          defaults=llm_defaults(64, 0.95, 0.0, 1024, ["cpu"]),
          license=GEMMA_LICENSE, origin=("unsloth/functiongemma-270m-it", "79eaaa84125b897f5a0ad6638362b864fec813ad"),
          status="ready"),
-    dict(id="mobile-actions-270m", displayName="MobileActions 270M",
+    dict(id="functiongemma-270m-mobile-actions", displayName="MobileActions 270M",
          description="FunctionGemma 270M fine-tuned on Google's Mobile Actions dataset: phone "
                      "actions as function calls.",
          model="functiongemma-270m-mobile-actions", minRamGb=6, tasks=["llm_mobile_actions"],
@@ -112,43 +114,43 @@ ENTRIES = [
          description="Interactive segmentation: the object at a point of an image (a MobileNetV3-like "
                      "network with its own decoder).",
          model="files:magic-touch/interactive_segmentation.task", minRamGb=2, tasks=["mp_scrapbook"],
-         capabilities=["image", "segmentation"], defaults={"devices": ["cpu"]},
+         capabilities=["segment"], defaults={"devices": ["cpu"]},
          license=APACHE,
-         origin=("https://storage.googleapis.com/mediapipe-models/interactive_segmenter_v2/magic_touch/int8/latest/interactive_segmentation.task", "20260810"),
+         origin=("litert-community/MediaPipe-InteractiveSegmenter-MagicTouch", "61de3ef0dcf18e1ad21636bb206439dff5cf516d"),
          status="runtime-pending"),
     dict(id="system-tts", displayName="System TTS",
          description="The platform's text to speech (Gallery's ML Kit TTS): Android TextToSpeech, "
                      "AVSpeechSynthesizer on iOS and macOS.",
-         model="", minRamGb=0, tasks=["tts"], capabilities=["tts"], defaults={},
+         model="", minRamGb=0, tasks=["tts"], capabilities=["speak"], defaults={},
          license={"id": "platform", "url": "", "mustAccept": False}, origin=("", ""), status="system"),
     dict(id="kokoro-82m", displayName="Kokoro 82M",
          description="Kokoro 82M text to speech, 54 voices (en-US, en-GB, es, fr, hi, it, pt-BR, "
                      "ja, zh).",
-         model="kokoro-82m", minRamGb=4, tasks=["tts"], capabilities=["tts"],
+         model="kokoro-82m", minRamGb=4, tasks=["tts"], capabilities=["speak"],
          defaults={"devices": ["gpu", "cpu"]},
          license=APACHE, origin=("hexgrad/Kokoro-82M", "f3ff3571791e39611d31c381e3a41a3af07b4987"),
          status="runtime-pending"),
-    dict(id="pocket-tts", displayName="PocketTTS 100M",
+    dict(id="pocket-tts-100m", displayName="PocketTTS 100M",
          description="Kyutai PocketTTS 100M (English model; French, German, Spanish, Italian, "
                      "Portuguese and Dutch are pocket-tts-fr, -de, -es, -it, -pt and -nl).",
-         model="pocket-tts-en", minRamGb=4, tasks=["tts"], capabilities=["tts"],
+         model="pocket-tts-en", minRamGb=4, tasks=["tts"], capabilities=["speak"],
          defaults={"devices": ["cpu"]},
          license=CC_BY, origin=("kyutai/pocket-tts-without-voice-cloning", "0fc18535ef60b43603130f82832a2b6dbbe6b04b"),
          status="runtime-pending"),
     dict(id="phonon-31m-en", displayName="Phonon 31M",
          description="Gradium Phonon 31M English text to speech.",
-         model="phonon-31m-en", minRamGb=4, tasks=["tts"], capabilities=["tts"],
+         model="phonon-31m-en", minRamGb=4, tasks=["tts"], capabilities=["speak"],
          defaults={"devices": ["cpu"]},
          license=APACHE, origin=("gradium/phonon-31m-en", "0a1604157a6c659480e779361a61f809451d0d49"),
          status="runtime-pending"),
     dict(id="system-asr", displayName="System ASR",
          description="The platform's speech recognition (Gallery's ML Kit ASR): Android "
                      "SpeechRecognizer, SFSpeechRecognizer on iOS and macOS.",
-         model="", minRamGb=0, tasks=["asr"], capabilities=["asr"], defaults={},
+         model="", minRamGb=0, tasks=["asr"], capabilities=["transcribe"], defaults={},
          license={"id": "platform", "url": "", "mustAccept": False}, origin=("", ""), status="system"),
     dict(id="parakeet-tdt-0.6b-v3", displayName="Parakeet TDT 0.6B",
          description="NVIDIA Parakeet TDT 0.6B v3 speech recognition, 25 European languages.",
-         model="parakeet-tdt-0.6b-v3", minRamGb=4, tasks=["asr"], capabilities=["asr"],
+         model="parakeet-tdt-0.6b-v3", minRamGb=4, tasks=["asr"], capabilities=["transcribe"],
          defaults={"devices": ["gpu", "cpu"]},
          license=CC_BY, origin=("nvidia/parakeet-tdt-0.6b-v3", "541d1f99c6b0c3cd0b11a95167540bb8edefd82b"),
          status="runtime-pending"),

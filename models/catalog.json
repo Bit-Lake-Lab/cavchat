@@ -1,0 +1,503 @@
+{
+  "schema": 1,
+  "source": "http://127.0.0.1:8787",
+  "models": [
+    {
+      "id": "gemma-4-e2b-it",
+      "displayName": "Gemma 4 E2B",
+      "description": "Gemma 4 E2B, instruction-tuned: text, image and audio input, thinking, tool calls, up to 32K context.",
+      "model": "gemma-4-e2b-it",
+      "bytes": 2165771453,
+      "minRamGb": 8,
+      "tasks": [
+        "llm_chat",
+        "llm_prompt_lab",
+        "llm_agent_chat",
+        "llm_ask_image",
+        "llm_ask_audio"
+      ],
+      "capabilities": [
+        "text",
+        "image",
+        "audio",
+        "tools",
+        "thinking"
+      ],
+      "defaults": {
+        "topK": 64,
+        "topP": 0.95,
+        "temperature": 1.0,
+        "maxTokens": 4000,
+        "maxContext": 32000,
+        "devices": [
+          "gpu",
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "apache-2.0",
+        "url": "https://ai.google.dev/gemma/docs/gemma_4_license",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "google/gemma-4-E2B-it",
+        "revision": "4adf15748de9e1a0097b6274cee9c15836c41c37"
+      },
+      "status": "ready"
+    },
+    {
+      "id": "gemma-4-e4b-it",
+      "displayName": "Gemma 4 E4B",
+      "description": "Gemma 4 E4B, instruction-tuned: text, image and audio input, thinking, tool calls, up to 32K context.",
+      "model": "gemma-4-e4b-it",
+      "bytes": 3770268888,
+      "minRamGb": 12,
+      "tasks": [
+        "llm_chat",
+        "llm_prompt_lab",
+        "llm_agent_chat",
+        "llm_ask_image",
+        "llm_ask_audio"
+      ],
+      "capabilities": [
+        "text",
+        "image",
+        "audio",
+        "tools",
+        "thinking"
+      ],
+      "defaults": {
+        "topK": 64,
+        "topP": 0.95,
+        "temperature": 1.0,
+        "maxTokens": 4000,
+        "maxContext": 32000,
+        "devices": [
+          "gpu",
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "apache-2.0",
+        "url": "https://ai.google.dev/gemma/docs/gemma_4_license",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "google/gemma-4-E4B-it",
+        "revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c"
+      },
+      "status": "ready"
+    },
+    {
+      "id": "embeddinggemma-2-740m",
+      "displayName": "EmbeddingGemma 2",
+      "description": "EmbeddingGemma 2 (740M): multimodal embeddings of text, images, audio and video, for search, retrieval and decisions.",
+      "model": "embeddinggemma-2",
+      "bytes": 308825352,
+      "minRamGb": 4,
+      "tasks": [
+        "smart_album",
+        "video_moment_finder",
+        "decision_lab"
+      ],
+      "capabilities": [
+        "embed",
+        "embed_image"
+      ],
+      "defaults": {
+        "devices": [
+          "gpu",
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "google/embeddinggemma-2",
+        "revision": "f9972ac22e696a105c482202646979e33e4b5a1e"
+      },
+      "status": "runtime-pending"
+    },
+    {
+      "id": "gemma-3n-e2b-it",
+      "displayName": "Gemma 3n E2B",
+      "description": "Gemma 3n E2B, instruction-tuned: text, image and audio input, 4096 tokens of context.",
+      "model": "gemma-3n-e2b-it",
+      "bytes": 10918654022,
+      "minRamGb": 8,
+      "tasks": [
+        "llm_chat",
+        "llm_prompt_lab",
+        "llm_ask_image",
+        "llm_ask_audio"
+      ],
+      "capabilities": [
+        "text",
+        "image",
+        "audio"
+      ],
+      "defaults": {
+        "topK": 64,
+        "topP": 0.95,
+        "temperature": 1.0,
+        "maxTokens": 4096,
+        "devices": [
+          "cpu",
+          "gpu"
+        ]
+      },
+      "license": {
+        "id": "gemma",
+        "url": "https://ai.google.dev/gemma/terms",
+        "mustAccept": true
+      },
+      "origin": {
+        "repo": "unsloth/gemma-3n-E2B-it",
+        "revision": "c4291af6285b4f90d88bdf6f9a634a8d2f262cc8"
+      },
+      "status": "runtime-pending"
+    },
+    {
+      "id": "gemma-3n-e4b-it",
+      "displayName": "Gemma 3n E4B",
+      "description": "Gemma 3n E4B, instruction-tuned: text, image and audio input, 4096 tokens of context.",
+      "model": "gemma-3n-e4b-it",
+      "bytes": 15739789619,
+      "minRamGb": 12,
+      "tasks": [
+        "llm_chat",
+        "llm_prompt_lab",
+        "llm_ask_image",
+        "llm_ask_audio"
+      ],
+      "capabilities": [
+        "text",
+        "image",
+        "audio"
+      ],
+      "defaults": {
+        "topK": 64,
+        "topP": 0.95,
+        "temperature": 1.0,
+        "maxTokens": 4096,
+        "devices": [
+          "cpu",
+          "gpu"
+        ]
+      },
+      "license": {
+        "id": "gemma",
+        "url": "https://ai.google.dev/gemma/terms",
+        "mustAccept": true
+      },
+      "origin": {
+        "repo": "unsloth/gemma-3n-E4B-it",
+        "revision": "45e9fb1dd0e34db5ff9db1f43a49ac5d8e8b8778"
+      },
+      "status": "runtime-pending"
+    },
+    {
+      "id": "gemma-3-1b-it",
+      "displayName": "Gemma 3 1B",
+      "description": "Gemma 3 1B, instruction-tuned, 4-bit: a small, fast text model.",
+      "model": "gemma-3-1b-it",
+      "bytes": 569446780,
+      "minRamGb": 6,
+      "tasks": [
+        "llm_chat",
+        "llm_prompt_lab"
+      ],
+      "capabilities": [
+        "text"
+      ],
+      "defaults": {
+        "topK": 64,
+        "topP": 0.95,
+        "temperature": 1.0,
+        "maxTokens": 1024,
+        "devices": [
+          "gpu",
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "gemma",
+        "url": "https://ai.google.dev/gemma/terms",
+        "mustAccept": true
+      },
+      "origin": {
+        "repo": "unsloth/gemma-3-1b-it",
+        "revision": "5b11413a10db4e486ef16a20101fd028f8f2499c"
+      },
+      "status": "ready"
+    },
+    {
+      "id": "functiongemma-270m-tiny-garden",
+      "displayName": "TinyGarden 270M",
+      "description": "FunctionGemma 270M for Tiny Garden. Google's fine-tune is published only as a gated LiteRT file, so this is the base FunctionGemma 270M given the game's functions.",
+      "model": "functiongemma-270m-it",
+      "bytes": 291569680,
+      "minRamGb": 6,
+      "tasks": [
+        "llm_tiny_garden"
+      ],
+      "capabilities": [
+        "text",
+        "tools"
+      ],
+      "defaults": {
+        "topK": 64,
+        "topP": 0.95,
+        "temperature": 0.0,
+        "maxTokens": 1024,
+        "devices": [
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "gemma",
+        "url": "https://ai.google.dev/gemma/terms",
+        "mustAccept": true
+      },
+      "origin": {
+        "repo": "unsloth/functiongemma-270m-it",
+        "revision": "79eaaa84125b897f5a0ad6638362b864fec813ad"
+      },
+      "status": "ready"
+    },
+    {
+      "id": "functiongemma-270m-mobile-actions",
+      "displayName": "MobileActions 270M",
+      "description": "FunctionGemma 270M fine-tuned on Google's Mobile Actions dataset: phone actions as function calls.",
+      "model": "functiongemma-270m-mobile-actions",
+      "bytes": 291569526,
+      "minRamGb": 6,
+      "tasks": [
+        "llm_mobile_actions"
+      ],
+      "capabilities": [
+        "text",
+        "tools"
+      ],
+      "defaults": {
+        "topK": 64,
+        "topP": 0.95,
+        "temperature": 0.0,
+        "maxTokens": 1024,
+        "devices": [
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "gemma",
+        "url": "https://ai.google.dev/gemma/terms",
+        "mustAccept": true
+      },
+      "origin": {
+        "repo": "litert-community/FunctionGemma_270M_Mobile_Actions",
+        "revision": "e2226c1def35c5443942ebdb90a1da2a9eda836a"
+      },
+      "status": "ready"
+    },
+    {
+      "id": "magic-touch",
+      "displayName": "Magic touch",
+      "description": "Interactive segmentation: the object at a point of an image (a MobileNetV3-like network with its own decoder).",
+      "model": "files:magic-touch/interactive_segmentation.task",
+      "bytes": 30525312,
+      "minRamGb": 2,
+      "tasks": [
+        "mp_scrapbook"
+      ],
+      "capabilities": [
+        "segment"
+      ],
+      "defaults": {
+        "devices": [
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "litert-community/MediaPipe-InteractiveSegmenter-MagicTouch",
+        "revision": "61de3ef0dcf18e1ad21636bb206439dff5cf516d"
+      },
+      "status": "runtime-pending"
+    },
+    {
+      "id": "system-tts",
+      "displayName": "System TTS",
+      "description": "The platform's text to speech (Gallery's ML Kit TTS): Android TextToSpeech, AVSpeechSynthesizer on iOS and macOS.",
+      "model": "",
+      "bytes": 0,
+      "minRamGb": 0,
+      "tasks": [
+        "tts"
+      ],
+      "capabilities": [
+        "speak"
+      ],
+      "defaults": {},
+      "license": {
+        "id": "platform",
+        "url": "",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "",
+        "revision": ""
+      },
+      "status": "system"
+    },
+    {
+      "id": "kokoro-82m",
+      "displayName": "Kokoro 82M",
+      "description": "Kokoro 82M text to speech, 54 voices (en-US, en-GB, es, fr, hi, it, pt-BR, ja, zh).",
+      "model": "kokoro-82m",
+      "bytes": 355411164,
+      "minRamGb": 4,
+      "tasks": [
+        "tts"
+      ],
+      "capabilities": [
+        "speak"
+      ],
+      "defaults": {
+        "devices": [
+          "gpu",
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "hexgrad/Kokoro-82M",
+        "revision": "f3ff3571791e39611d31c381e3a41a3af07b4987"
+      },
+      "status": "runtime-pending"
+    },
+    {
+      "id": "pocket-tts-100m",
+      "displayName": "PocketTTS 100M",
+      "description": "Kyutai PocketTTS 100M (English model; French, German, Spanish, Italian, Portuguese and Dutch are pocket-tts-fr, -de, -es, -it, -pt and -nl).",
+      "model": "pocket-tts-en",
+      "bytes": 260932433,
+      "minRamGb": 4,
+      "tasks": [
+        "tts"
+      ],
+      "capabilities": [
+        "speak"
+      ],
+      "defaults": {
+        "devices": [
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "cc-by-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "kyutai/pocket-tts-without-voice-cloning",
+        "revision": "0fc18535ef60b43603130f82832a2b6dbbe6b04b"
+      },
+      "status": "runtime-pending"
+    },
+    {
+      "id": "phonon-31m-en",
+      "displayName": "Phonon 31M",
+      "description": "Gradium Phonon 31M English text to speech.",
+      "model": "phonon-31m-en",
+      "bytes": 103761120,
+      "minRamGb": 4,
+      "tasks": [
+        "tts"
+      ],
+      "capabilities": [
+        "speak"
+      ],
+      "defaults": {
+        "devices": [
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "apache-2.0",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "gradium/phonon-31m-en",
+        "revision": "0a1604157a6c659480e779361a61f809451d0d49"
+      },
+      "status": "runtime-pending"
+    },
+    {
+      "id": "system-asr",
+      "displayName": "System ASR",
+      "description": "The platform's speech recognition (Gallery's ML Kit ASR): Android SpeechRecognizer, SFSpeechRecognizer on iOS and macOS.",
+      "model": "",
+      "bytes": 0,
+      "minRamGb": 0,
+      "tasks": [
+        "asr"
+      ],
+      "capabilities": [
+        "transcribe"
+      ],
+      "defaults": {},
+      "license": {
+        "id": "platform",
+        "url": "",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "",
+        "revision": ""
+      },
+      "status": "system"
+    },
+    {
+      "id": "parakeet-tdt-0.6b-v3",
+      "displayName": "Parakeet TDT 0.6B",
+      "description": "NVIDIA Parakeet TDT 0.6B v3 speech recognition, 25 European languages.",
+      "model": "parakeet-tdt-0.6b-v3",
+      "bytes": 891388683,
+      "minRamGb": 4,
+      "tasks": [
+        "asr"
+      ],
+      "capabilities": [
+        "transcribe"
+      ],
+      "defaults": {
+        "devices": [
+          "gpu",
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "cc-by-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "nvidia/parakeet-tdt-0.6b-v3",
+        "revision": "541d1f99c6b0c3cd0b11a95167540bb8edefd82b"
+      },
+      "status": "runtime-pending"
+    }
+  ]
+}
