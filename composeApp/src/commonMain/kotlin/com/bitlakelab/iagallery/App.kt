@@ -22,7 +22,10 @@ import com.bitlakelab.iagallery.ui.home.HomeScreen
 import com.bitlakelab.iagallery.ui.settings.SettingsScreen
 import com.bitlakelab.iagallery.ui.theme.IaGalleryTheme
 import org.koin.compose.koinInject
+import com.bitlakelab.iagallery.ui.models.ModelInfoScreen
+import com.bitlakelab.iagallery.ui.models.ModelsScreen
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /** Where the app starts: a route other than Home when launched for one feature (benchmarks, deep links). */
 class Navigator(start: List<Route> = listOf(Route.Home)) {
@@ -70,7 +73,18 @@ private fun Screen(route: Route, nav: Navigator) {
         )
         Route.Settings -> SettingsScreen(vm = koinViewModel(), onBack = nav::back)
         is Route.Task -> TaskScreen(route, nav)
-        is Route.Models, is Route.ModelInfo, is Route.Benchmark -> Placeholder("Coming next", nav)
+        is Route.Models -> ModelsScreen(
+            vm = koinViewModel(key = "models-${route.taskId}") { parametersOf(route.taskId) },
+            onBack = nav::back,
+            onInfo = { nav.go(Route.ModelInfo(it)) },
+            onTry = { task, model -> nav.go(Route.Task(task, model)) },
+        )
+        is Route.ModelInfo -> ModelInfoScreen(
+            vm = koinViewModel(key = "info-${route.modelId}") { parametersOf(route.modelId) },
+            onBack = nav::back,
+            onTry = { task, model -> nav.go(Route.Task(task, model)) },
+        )
+        is Route.Benchmark -> Placeholder("Benchmark", nav)
     }
 }
 
