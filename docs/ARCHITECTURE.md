@@ -81,11 +81,53 @@ answer streams with stop, copy, share and the same stats card as the chat. Input
 are kept in `<data>/prompt-lab/history.json`. Wide windows put the prompt and the answer side
 by side.
 
+### Agent Skills
+
+Gallery's skills, copied unchanged into `composeResources/files/skills/` (each a `SKILL.md` with
+front matter and instructions, most with `scripts/index.html`; `index.json` lists the files so
+they can be read from resources). `feature/agent/SkillRepository` loads them, writes their
+files to `<data>/skills/builtin/<name>/` for the web view, keeps the on/off switches in
+`<data>/skills/state.json`, and adds skills from a URL (the directory holding `SKILL.md`; its
+`scripts/index.html` and the scripts the instructions name are fetched into
+`<data>/skills/custom/<name>/`).
+
+`ui/agent/AgentViewModel` overrides `ChatViewModel.respond` with the tool loop: each step sends
+the conversation with three tools (`feature/agent/AgentTools.kt`) and a system prompt listing
+the enabled skills; when the answer has tool calls, each runs and its result goes back as a
+`tool` message with its call id, for up to 6 steps.
+
+- `load_skill(skill_name)` returns the skill's instructions.
+- `run_js(skill_name, script_name, data)` runs the skill: natively when the app has its own
+  version (query-wikipedia over Ktor with the script's API calls, interactive-map as a Google
+  Maps card, calculate-hash with SHA-1 in Kotlin, mood-tracker as a JSON log where there is no
+  web view), otherwise in a hidden web view (`platform/JsEngine`: Android `WebView` with a
+  JavaScript bridge, iOS `WKWebView.callAsyncJavaScript`) that loads the page and awaits
+  `window.ai_edge_gallery_get_result(data)`. The answer's `result`, `error`, `image.base64`
+  and `webview.url` become the tool text and a card.
+- `run_intent(intent, parameters)`: `send_email` opens the mail app (`platform/PlatformActions`:
+  an `ACTION_SENDTO` intent, a `mailto:` URL on iOS and desktop).
+- A call that names a skill instead of a tool (Gemma 4 E2B often skips `load_skill`) runs the
+  skill with those arguments; when that fails, the answer says nothing was done and carries the
+  skill's instructions, and the model retries with `run_js` (seen on Android with the mood
+  tracker). Names match with `-`, `_` or spaces.
+
+Tool results show as cards: title, text, image, the skill's page inline in a web view
+(Android, iOS; pages that only work framed, like Google Maps' embed, go in an iframe), and an
+Open button for links. The desktop app has no web view, so the two
+skills that only exist as scripts (qr-code, text-spinner) answer that they cannot run there,
+and pages open in the browser.
+
+Not ported: Gallery's featured-skills list (a network catalog) and MCP. Gallery 1.0.25 has no
+MCP client to match, and the runtime's tool calls are plain OpenAI tool calls, so an MCP
+server could be added as another tool source later.
+
 ### Launch options
 
 `Launch.kt`: `--iag-route`, `--iag-prompt`, `--iag-download`, `--iag-engine`, `--iag-source`
 as launch arguments (desktop, iOS) or intent extras / `iagallery://open?...` (Android). They
-set the first back stack and hand the prompt, once, to the screen the route opened.
+set the first back stack and hand the prompt, once, to the screen the route opened. With
+`--iag-catalog`, a launch download waits until that catalog is loaded
+(`LaunchRequests.catalogReady`), so it fetches the model that catalog names.
 
 ## Platforms
 

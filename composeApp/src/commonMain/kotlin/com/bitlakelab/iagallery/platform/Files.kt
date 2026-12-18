@@ -53,6 +53,8 @@ object Files {
         SystemFileSystem.list(Path(path)).map { it.toString() }
     }.getOrDefault(emptyList())
 
+    fun isDirectory(path: String): Boolean = SystemFileSystem.metadataOrNull(Path(path))?.isDirectory == true
+
     fun size(path: String): Long = SystemFileSystem.metadataOrNull(Path(path))?.size ?: 0L
 
     fun join(vararg parts: String): String = parts.joinToString("/") { it.trimEnd('/') }

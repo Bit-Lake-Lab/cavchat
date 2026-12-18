@@ -72,6 +72,7 @@ open class ChatViewModel(
         refreshHistory()
         launch?.takePrompt(feature.taskId)?.let { prompt ->
             viewModelScope.launch {
+                launch.catalogReady.first { it }
                 if (launch.autoDownload) {
                     val r = host.readiness.first { it !is ModelHost.Readiness.NoModel }
                     val e = host.selected.value

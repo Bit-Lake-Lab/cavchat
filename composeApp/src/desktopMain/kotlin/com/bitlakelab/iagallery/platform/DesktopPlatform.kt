@@ -28,4 +28,6 @@ class DesktopPlatform : Platform {
 
 val desktopModule = module {
     single<Platform> { DesktopPlatform() }
+    single<JsEngine> { NoJsEngine }
+    single<PlatformActions> { DesktopActions() }
 }

@@ -59,6 +59,17 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
         promptTaken = false
     }
 
+    private val _catalogReady = kotlinx.coroutines.flow.MutableStateFlow(true)
+    /**
+     * False while the catalog named by `--iag-catalog` loads: a launch download waits for it, or it
+     * would fetch the model the bundled catalog names.
+     */
+    val catalogReady: kotlinx.coroutines.flow.StateFlow<Boolean> = _catalogReady
+
+    fun catalogLoading(loading: Boolean) {
+        _catalogReady.value = !loading
+    }
+
     /** `--iag-download=1`: download the model the launch opened. */
     val autoDownload: Boolean get() = flag("download")
 
