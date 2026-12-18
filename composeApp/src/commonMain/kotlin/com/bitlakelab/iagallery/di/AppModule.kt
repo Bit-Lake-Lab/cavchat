@@ -10,6 +10,7 @@ import com.bitlakelab.iagallery.settings.SettingsRepository
 import com.bitlakelab.iagallery.feature.chat.ConversationStore
 import com.bitlakelab.iagallery.models.ModelManager
 import com.bitlakelab.iagallery.ui.chat.ChatViewModel
+import com.bitlakelab.iagallery.ui.promptlab.PromptLabViewModel
 import com.bitlakelab.iagallery.ui.home.HomeViewModel
 import com.bitlakelab.iagallery.ui.models.ModelInfoViewModel
 import com.bitlakelab.iagallery.ui.models.ModelsViewModel
@@ -55,6 +56,7 @@ val appModule = module {
     viewModel { SettingsViewModel(get(), get(), get(), get()) }
     viewModel { p -> ModelsViewModel(p.getOrNull(), get(), get(), get(), get(), get()) }
     viewModel { p -> ModelInfoViewModel(p.get(), get(), get()) }
+    viewModel { p -> PromptLabViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get()) }
     viewModel { p -> ChatViewModel(p.get(), p.getOrNull(), get(), get(), get(), get(), get(), get()) }
 }
 
