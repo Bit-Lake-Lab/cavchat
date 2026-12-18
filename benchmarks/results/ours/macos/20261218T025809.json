@@ -1,0 +1,623 @@
+{
+  "side": "ours",
+  "platform": "macos",
+  "started_at": "2026-12-18T02:58:10-06:00",
+  "runtime": {
+    "cavs_mesh": {
+      "commit": "0ca0b8c5b9c367d5a5e1bee65b8421fadc17f365",
+      "tree": "clean",
+      "library": "libmesh_ffi.dylib aarch64-apple-darwin",
+      "engine": "native",
+      "features": "jni,native-gpu (as scripts/build-sdk.sh)"
+    },
+    "source": "http://127.0.0.1:8787",
+    "requires": "signed-by <keys/iagallery.key.pub>",
+    "harness": "benchmarks/ours/harness/mesh_bench.c"
+  },
+  "models": {
+    "E4B": {
+      "model": "gemma-4-e4b-it",
+      "catalog_bytes": 4295293727
+    },
+    "E2B": {
+      "model": "gemma-4-e2b-it",
+      "catalog_bytes": 2687580471
+    }
+  },
+  "method": {
+    "sampler": "greedy (temperature 0)",
+    "max_tokens": 128,
+    "runs": 3,
+    "warmup_runs": 1,
+    "aggregate": "median",
+    "prompts": [
+      {
+        "file": "perf/p128.txt",
+        "tokens": 128,
+        "characters": 608,
+        "sha256": "97df735fab2cb078814643bd0c872cc3a63059c92218e697e0b9fbd7e244aab6"
+      },
+      {
+        "file": "perf/p512.txt",
+        "tokens": 512,
+        "characters": 2386,
+        "sha256": "88552e0d3aa5f2335be1bd45048b122c01eb0aa75341dcaf22b17226853ae15a"
+      },
+      {
+        "file": "perf/p1024.txt",
+        "tokens": 1024,
+        "characters": 4836,
+        "sha256": "07fbe52596ef9289668d8f40a75d731d0e07d1f30d6440825506472c10c4e8ec"
+      }
+    ],
+    "threads": "engine default",
+    "chat_template": "model's own (cavs_mesh_chat_stream), thinking off",
+    "prompt_reuse": "off: no session, engine_args.sessions 0 (the engine keeps 4 conversations by default and reuses a shared prefix; off here so every run reads its whole prompt)",
+    "context": 4096
+  },
+  "host": {
+    "model": "Mac17,8",
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      21.78,
+      26.76,
+      35.67
+    ],
+    "top_processes_pcpu": [
+      "52.8 ampdaemon",
+      "35.4 WindowServer",
+      "31.9 xprotectd",
+      "21.7 java",
+      "20.9 rustc",
+      "11.5 Python",
+      "10.9 Google Chrome Helper (Aperitif Renderer)",
+      "7.1 DeviceFS"
+    ]
+  },
+  "entries": [
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "pull",
+      "page_cache": "not dropped (purge needs sudo)",
+      "catalog_bytes": 4295293727,
+      "summary": {
+        "status": "ok",
+        "bytes_fetched": 4061324374,
+        "pull_s": 14.814555,
+        "phase_s": {
+          "resolve": 0.091,
+          "fetch": 14.66,
+          "verify": 0.0,
+          "materialize": 0.0,
+          "load": 3.683
+        },
+        "load_s": 3.682,
+        "data_dir_bytes": 4306649088,
+        "bytes_on_disk": 4307675740,
+        "peak_rss_bytes": 5008080896,
+        "error": null
+      },
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797584291.24,
+        "label": "E4B-pull",
+        "model": "gemma-4-e4b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "cpu",
+        "mode": "pull",
+        "prompt_file": "",
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 18406342656,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 4061324374,
+          "device": "cpu (neon+i8mm, 6 threads)",
+          "engine": "native",
+          "load_ms": 3682,
+          "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+          "model": "gemma-4-e4b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 4.4e-05,
+            "end_s": 0.090557,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.090618,
+            "end_s": 14.750906,
+            "done": 4056150283.0,
+            "total": 4056150283.0,
+            "events": 627
+          },
+          {
+            "phase": "verify",
+            "start_s": 14.750909,
+            "end_s": 14.75091,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 14.750966,
+            "end_s": 14.750966,
+            "done": 4280261352.0,
+            "total": 4280261352.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 14.814555,
+            "end_s": 18.49764,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 4307675740,
+          "models": [
+            {
+              "bytes_on_disk": 4310230825,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "52c808718c608b98826386ece21ebd92e28d741c8504447612867e1e21d68864",
+              "model": "gemma-4-e4b-it@v2",
+              "name": "gemma-4-e4b-it",
+              "requested": [
+                "gemma-4-e4b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.00542,
+          "ensure_s": 18.497682,
+          "engine_load_ms": 3682.0,
+          "bytes_fetched": 4061324374.0,
+          "total_s": 18.503102,
+          "unload_s": 0.194199
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 5008080896,
+          "rss_after_load_bytes": 3838328832,
+          "rss_at_end_bytes": 3793174528,
+          "phys_footprint_after_load_bytes": 3342391128,
+          "phys_footprint_at_end_bytes": 3344193368,
+          "rss_at_start_bytes": 5881856
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 5008080896,
+          "peak_footprint_bytes": 3344193368
+        },
+        "wall_s": 19.501
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "pull",
+      "page_cache": "not dropped (purge needs sudo)",
+      "catalog_bytes": 2687580471,
+      "summary": {
+        "status": "ok",
+        "bytes_fetched": 2463176090,
+        "pull_s": 11.662855,
+        "phase_s": {
+          "resolve": 0.207,
+          "fetch": 11.409,
+          "verify": 0.0,
+          "materialize": 0.0,
+          "load": 0.969
+        },
+        "load_s": 0.968,
+        "data_dir_bytes": 2698448896,
+        "bytes_on_disk": 2699510594,
+        "peak_rss_bytes": 3821895680,
+        "error": null
+      },
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797584311.233,
+        "label": "E2B-pull",
+        "model": "gemma-4-e2b-it",
+        "source": "http://127.0.0.1:8787",
+        "backend": "cpu",
+        "mode": "pull",
+        "prompt_file": "",
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 15971532800,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 2463176090,
+          "device": "cpu (neon+i8mm, 6 threads)",
+          "engine": "native",
+          "load_ms": 968,
+          "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03",
+          "model": "gemma-4-e2b-it@v2",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 1.2e-05,
+            "end_s": 0.207397,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.207417,
+            "end_s": 11.616502,
+            "done": 2458007719.0,
+            "total": 2458007719.0,
+            "events": 555
+          },
+          {
+            "phase": "verify",
+            "start_s": 11.616505,
+            "end_s": 11.616507,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 11.616546,
+            "end_s": 11.616546,
+            "done": 2672568024.0,
+            "total": 2672568024.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 11.662855,
+            "end_s": 12.631731,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 2699510594,
+          "models": [
+            {
+              "bytes_on_disk": 2702502388,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03",
+              "model": "gemma-4-e2b-it@v2",
+              "name": "gemma-4-e2b-it",
+              "requested": [
+                "gemma-4-e2b-it"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.005215,
+          "ensure_s": 12.631743,
+          "engine_load_ms": 968.0,
+          "bytes_fetched": 2463176090.0,
+          "total_s": 12.636958,
+          "unload_s": 0.044849
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 3821862912,
+          "rss_after_load_bytes": 3821043712,
+          "rss_at_end_bytes": 3821862912,
+          "phys_footprint_after_load_bytes": 1889128216,
+          "phys_footprint_at_end_bytes": 1889914648,
+          "rss_at_start_bytes": 5881856
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 3821895680,
+          "peak_footprint_bytes": 1889914648
+        },
+        "wall_s": 13.065
+      }
+    },
+    {
+      "model": "MA",
+      "backend": "cpu",
+      "kind": "pull",
+      "page_cache": "not dropped (purge needs sudo)",
+      "catalog_bytes": 291569526,
+      "summary": {
+        "status": "ok",
+        "bytes_fetched": 285018536,
+        "pull_s": 2.22719,
+        "phase_s": {
+          "resolve": 0.077,
+          "fetch": 2.121,
+          "verify": 0.0,
+          "materialize": 0.0,
+          "load": 0.198
+        },
+        "load_s": 0.197,
+        "data_dir_bytes": 294920192,
+        "bytes_on_disk": 298451645,
+        "peak_rss_bytes": 729038848,
+        "error": null
+      },
+      "raw": {
+        "harness": "mesh_bench",
+        "cavs_mesh": "0.6.0",
+        "started_at_unix": 1797584324.357,
+        "label": "MA-pull",
+        "model": "functiongemma-270m-mobile-actions",
+        "source": "http://127.0.0.1:8787",
+        "backend": "cpu",
+        "mode": "pull",
+        "prompt_file": "",
+        "max_tokens": 128,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "context": 4096,
+        "sessions_kept": 0,
+        "api": "cavs_mesh_chat_stream (OpenAI request, model's chat template, thinking off)",
+        "sampler": "greedy (temperature 0)",
+        "device_info": {
+          "cpu": {
+            "arch": "aarch64",
+            "cores": 18,
+            "features": [
+              "neon",
+              "i8mm"
+            ]
+          },
+          "engines": [
+            "mock",
+            "onnx",
+            "native"
+          ],
+          "gpus": [
+            {
+              "backend": "metal",
+              "kind": "IntegratedGpu",
+              "memory": 0,
+              "name": "Apple M5 Pro"
+            }
+          ],
+          "memory": {
+            "available": 16474701824,
+            "total": 51539607552
+          },
+          "version": "0.6.0"
+        },
+        "ensure": {
+          "bytes_fetched": 285018536,
+          "device": "cpu (neon+i8mm, 6 threads)",
+          "engine": "native",
+          "load_ms": 197,
+          "manifest_id": "b49d2c8c76c58e7befcfe5bd98e52ffaa8c2d42be8e53bdc572104a6ef0b2c8c",
+          "model": "functiongemma-270m-mobile-actions@v1",
+          "offline": false
+        },
+        "phases": [
+          {
+            "phase": "resolve",
+            "start_s": 9e-06,
+            "end_s": 0.077318,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "fetch",
+            "start_s": 0.07733,
+            "end_s": 2.198203,
+            "done": 282552889.0,
+            "total": 282552889.0,
+            "events": 100
+          },
+          {
+            "phase": "verify",
+            "start_s": 2.198205,
+            "end_s": 2.198206,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          },
+          {
+            "phase": "materialize",
+            "start_s": 2.198214,
+            "end_s": 2.198214,
+            "done": 285018624.0,
+            "total": 285018624.0,
+            "events": 1
+          },
+          {
+            "phase": "load",
+            "start_s": 2.22719,
+            "end_s": 2.425106,
+            "done": 1.0,
+            "total": 1.0,
+            "events": 2
+          }
+        ],
+        "installed": {
+          "bytes_on_disk": 298451645,
+          "models": [
+            {
+              "bytes_on_disk": 298120551,
+              "format": "gguf",
+              "loaded": true,
+              "manifest_id": "b49d2c8c76c58e7befcfe5bd98e52ffaa8c2d42be8e53bdc572104a6ef0b2c8c",
+              "model": "functiongemma-270m-mobile-actions@v1",
+              "name": "functiongemma-270m-mobile-actions",
+              "requested": [
+                "functiongemma-270m-mobile-actions"
+              ]
+            }
+          ]
+        },
+        "load": {
+          "open_s": 0.003334,
+          "ensure_s": 2.425121,
+          "engine_load_ms": 197.0,
+          "bytes_fetched": 285018536.0,
+          "total_s": 2.428455,
+          "unload_s": 0.013205
+        },
+        "unload": {
+          "unloaded": true
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 729006080,
+          "rss_after_load_bytes": 728858624,
+          "rss_at_end_bytes": 729006080,
+          "phys_footprint_after_load_bytes": 427721928,
+          "phys_footprint_at_end_bytes": 427836616,
+          "rss_at_start_bytes": 5881856
+        },
+        "status": "ok",
+        "error": "",
+        "time_l": {
+          "max_rss_bytes": 729038848,
+          "peak_footprint_bytes": 427836616
+        },
+        "wall_s": 2.571
+      }
+    }
+  ],
+  "hwcap_shim": false,
+  "host_at_end": {
+    "model": "Mac17,8",
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      15.17,
+      24.37,
+      34.38
+    ],
+    "top_processes_pcpu": [
+      "53.9 ampscansvc",
+      "32.0 WindowServer",
+      "21.3 ampdaemon",
+      "15.5 java",
+      "12.4 DeviceFS",
+      "11.6 CoreDeviceService",
+      "10.5 Google Chrome Helper (Aperitif Renderer)",
+      "9.9 mds"
+    ]
+  },
+  "ended_at": "2026-12-18T02:58:47-06:00",
+  "load_note": "PRELIMINARY: taken while other jobs (Rust/Gradle builds, other agents) were running on the host; load average 21.78 at start, 15.17 at end. Do not compare these numbers with a quiet-machine run."
+}

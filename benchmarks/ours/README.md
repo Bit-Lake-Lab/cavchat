@@ -1,10 +1,130 @@
-# Our side (slot)
+# Our side: CAVS DB + CAVS Mesh
 
-The runner for IA Gallery / cavs-kmp / CAVS Mesh goes here, added by the app and SDK
-tracks. Its contract (prompts, settings, result file layout) is in
-[../README.md](../README.md#our-side-the-slot); Google's runner in
-[../google/](../google/) is the reference implementation of that contract.
+Gemma 4 E4B and E2B from a CAVS DB repository, run by CAVS Mesh's native engine through
+its C ABI (`cavs_mesh.h`, the ABI cavs-kmp wraps), on the same platforms, prompts and
+settings as [Google's side](../google/). Results go to
+`benchmarks/results/ours/<platform>/<timestamp>.json`, in the layout of Google's files,
+and `../report.py` prints the two sides next to each other.
 
-Expected entry point: `benchmarks/ours/run-all.sh [--quiet-machine]`, writing
-`benchmarks/results/ours/<platform>/<timestamp>.json` for `android-emulator`,
-`ios-simulator` and `macos`.
+```
+ours/
+  run-all.sh          one command: library, harness, then macOS, iOS simulator, Android emulator
+  fetch-natives.sh    builds CAVS Mesh's library (as cavs-mesh's scripts/build-sdk.sh does)
+  check-server.sh     fails unless the CAVS DB server is up and lists the models
+  bench_ours.py       the runner (one platform per call)
+  harness/
+    mesh_bench.c      the C harness over cavs_mesh.h
+    build.sh          builds it for android, macos, iossim
+```
+
+## What it needs
+
+- A cavs-mesh checkout (`CAVS_MESH_DIR`, default
+  `/Volumes/Data/repository/bitlakelab/cavs/cavs-mesh-bench`, a detached worktree at
+  `origin/main`), Rust with the `aarch64-linux-android` and `aarch64-apple-ios-sim`
+  targets, the Android NDK (cavs-mesh's `scripts/env-android.sh` finds it), Xcode.
+- The CAVS DB server that `models/serve.sh` runs, at `http://127.0.0.1:8787`
+  (`IAG_SOURCE` to change), serving `gemma-4-e4b-it`, `gemma-4-e2b-it` and
+  `functiongemma-270m-mobile-actions`, signed with the key whose public half is
+  `$IAG_DATA/keys/iagallery.key.pub` (models are pulled with
+  `"requires": ["signed-by <key>"]`, so an unsigned or differently signed model fails).
+- emulator-5554 and the `iag-iPhone` simulator booted, as for Google's side.
+
+Built files stay outside git: the library in `$IAG_DATA/ours/mesh-sdk/` (with a
+`COMMIT` file naming the cavs-mesh commit and whether its tree was clean), the harness
+in `$IAG_DATA/ours/bin/<target>/`, the data directories of the runs in
+`$IAG_DATA/ours/work/` (removed at the end). `IAG_DATA` defaults to `/Volumes/Data/iagallery`.
+
+## Run
+
+```sh
+benchmarks/ours/run-all.sh --quiet-machine            # all three platforms
+python3 benchmarks/ours/bench_ours.py --platform macos --models E2B --backends gpu \
+    --lengths 128 --runs 1 --warmup 0                 # a quick check
+```
+
+Options shared with Google's runner: `--models`, `--backends`, `--lengths`, `--runs`,
+`--warmup`, `--max-tokens`, `--threads`, `--no-prompts`, `--no-quality`, `--no-tools`,
+`--no-media`, `--quiet-machine`, `--keep-device-files`, `--out-dir`. Its own:
+`--only-pull` (download and storage only, for example after a new CAVS Mesh) and
+`--hwcap-mask auto|on|off` (Android, below).
+
+## What a run does
+
+For each model, on a fresh data directory:
+
+1. **pull** (`kind: pull`): `cavs_mesh_ensure_progress` from nothing to a loaded model.
+   The harness times every phase CAVS Mesh reports (`resolve`, `fetch`, `verify`,
+   `materialize`, `load`) and stores `bytes_fetched`, the data directory's size (`du`)
+   and `cavs_mesh_installed`'s `bytes_on_disk`. `pull_s` is the time until the `load`
+   phase starts. The catalog's size of the model is stored next to it.
+2. For each device (`cpu`, `gpu`; `gpu` is Metal on macOS and the simulator, wgpu over
+   Vulkan on the emulator), from that data directory:
+   - **cold_load**: the OS page cache dropped where allowed (Android: `su 0` +
+     `drop_caches`; macOS needs `sudo purge`, so on macOS and the simulator the page cache
+     stays warm and the entry says so), one run of the 128-token prompt;
+   - **prompt** per length (128, 512, 1024): a new process (warm load), 1 warm-up run,
+     then 3 runs, median;
+   - **quality**: the 12 questions, greedy, up to 256 tokens;
+   - **tools**: `prompts/tools/gemma4.jsonl`;
+   - **media**: `prompts/media/cases.jsonl` (three images, two sounds).
+3. **data_dir**: the directory's size after the runs, then it is removed.
+
+FunctionGemma 270M Mobile Actions is pulled the same way and runs
+`prompts/tools/mobile_actions.jsonl` on each device.
+
+Every request goes through `cavs_mesh_chat_stream` (tools: `cavs_mesh_chat`) as an
+OpenAI chat request with `temperature: 0`, `max_tokens`, no `session`, and the model's
+own chat template.
+
+Prompt reuse is turned off. Without a `session`, the native engine still keeps the last
+4 conversations (`engine_args.sessions`) and reuses any prefix a new request shares with
+one of them. A first run of this harness, with the default, read 1 of 137 prompt tokens
+on every warm run (TTFT 0.2 s instead of 7 s for E4B on the CPU). LiteRT-LM's
+Conversation API starts every conversation from nothing, so `mesh_bench` loads the model
+with `"engine_args": {"sessions": "0"}` (`--sessions N` to change it). Each run stores
+`reused_tokens` to show that nothing was reused. In an app, the reuse is real and helps
+(a shared system prompt, the next turn of a chat), but it is a different measurement.
+TTFT and decode speed are measured on the wall clock from the streamed text; prefill
+speed is the engine's (`mesh.timings.prefill_tps`), as on Google's side, where it is
+LiteRT-LM's BenchmarkInfo. The engine's own TTFT and decode figures are stored as well
+(`engine.*` in each run). Memory: `/usr/bin/time -l` on macOS (peak RSS and peak
+footprint); elsewhere the harness reads its own peak (`ru_maxrss` on the simulator,
+`VmHWM` on Android).
+
+### Platforms
+
+| platform | how | library |
+|---|---|---|
+| macos | `/usr/bin/time -l` + the harness | `libmesh_ffi.dylib` (aarch64-apple-darwin) |
+| iossim | `xcrun simctl spawn iag-iPhone` + the harness | `libmesh_ffi.a` (aarch64-apple-ios-sim), linked statically |
+| android | `adb -s emulator-5554 shell`, from `/data/local/tmp/iag-ours/` | `libmesh_ffi.so` (aarch64-linux-android) |
+
+On Android the emulator reaches the host's server through `adb reverse tcp:8787
+tcp:8787`; the runner adds the mapping if it is missing and removes it at the end only
+if it added it. The library is built with the `jni,native-gpu` features, as cavs-mesh's
+`scripts/build-sdk.sh` builds it for the SDK.
+
+### The emulator's SVE2 flaw
+
+The emulator advertises SVE2 without SVE, which crashes LiteRT-LM's XNNPACK with
+SIGILL (see [../google/README.md](../google/README.md)). CAVS Mesh's native engine has
+no SVE code: it reports `neon, dotprod` on the emulator and ran every entry without the
+workaround. The runner still checks: with `--hwcap-mask auto` (the default) a SIGILL is
+recorded as a `sigill` entry and the run is repeated with Google's hwcap shim
+(`hwcap_shim: true` in the file); `on` always uses it, `off` never does.
+
+## Findings so far
+
+See [../results/ours/PRELIMINARY.md](../results/ours/PRELIMINARY.md) for the first
+numbers. The machine was busy, so they are preliminary.
+
+## The app's Benchmark screen
+
+Track C is adding a scriptable Benchmark screen to the IA Gallery app (to be described in
+`docs/BENCHMARK.md`). It was not on `main` when this runner was written.
+
+TODO, once it lands: add `ours/android/iag_bench.py`, a driver like
+`google/android/gallery_bench.py`. It should install or launch the app on emulator-5554,
+run the same prompts and settings through the screen, read its results, and store them
+as `kind: app` entries, so the SDK numbers above can be checked against the app's.

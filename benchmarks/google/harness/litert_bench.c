@@ -32,6 +32,7 @@
 
 #include "engine.h"
 #include "conversation.h"
+#include "../../common/minijson.h"
 
 #define MAX_RUNS 32
 
@@ -229,6 +230,10 @@ typedef struct {
   const char* backend;
   const char* prompt_file;
   const char* prompts_jsonl;
+  const char* tools_jsonl;
+  const char* media_jsonl;
+  const char* vision_backend;
+  const char* audio_backend;
   const char* out;
   const char* cache_dir;
   const char* label;
@@ -246,7 +251,9 @@ typedef struct {
 static void usage(void) {
   fprintf(stderr,
           "usage: litert_bench --model FILE.litertlm [--backend cpu|gpu]\n"
-          "                    (--prompt FILE | --synthetic-prefill N | --prompts-jsonl FILE)\n"
+          "                    (--prompt FILE | --synthetic-prefill N | --prompts-jsonl FILE\n"
+          "                     | --tools-jsonl FILE | --media-jsonl FILE)\n"
+          "                    [--vision-backend cpu|gpu] [--audio-backend cpu|gpu]\n"
           "                    [--max-tokens 128] [--runs 3] [--warmup 0]\n"
           "                    [--threads N] [--max-num-tokens 4096]\n"
           "                    [--cache-dir DIR] [--speculative default|off|on|adaptive]\n"
@@ -270,6 +277,10 @@ static Args parse(int argc, char** argv) {
     else if (!strcmp(k, "--backend")) a.backend = NEXT();
     else if (!strcmp(k, "--prompt")) a.prompt_file = NEXT();
     else if (!strcmp(k, "--prompts-jsonl")) a.prompts_jsonl = NEXT();
+    else if (!strcmp(k, "--tools-jsonl")) a.tools_jsonl = NEXT();
+    else if (!strcmp(k, "--media-jsonl")) a.media_jsonl = NEXT();
+    else if (!strcmp(k, "--vision-backend")) a.vision_backend = NEXT();
+    else if (!strcmp(k, "--audio-backend")) a.audio_backend = NEXT();
     else if (!strcmp(k, "--synthetic-prefill")) a.synthetic_prefill = atoi(NEXT());
     else if (!strcmp(k, "--max-tokens")) a.max_tokens = atoi(NEXT());
     else if (!strcmp(k, "--runs")) a.runs = atoi(NEXT());
@@ -285,7 +296,7 @@ static Args parse(int argc, char** argv) {
     else usage();
 #undef NEXT
   }
-  if (!a.model || (!a.prompt_file && !a.prompts_jsonl && a.synthetic_prefill <= 0)) usage();
+  if (!a.model || (!a.prompt_file && !a.prompts_jsonl && !a.tools_jsonl && !a.media_jsonl && a.synthetic_prefill <= 0)) usage();
   if (a.runs < 1 || a.runs > MAX_RUNS) usage();
   return a;
 }
@@ -328,6 +339,7 @@ typedef struct {
 typedef struct {
   char* id;
   Run run;
+  char* response;  // tools mode: the whole JSON response (message, finish_reason)
 } Answer;
 
 static const char* status_name(LiteRtLmStatusCode c) {
@@ -393,16 +405,30 @@ static char* user_message_json(const char* prompt) {
   return buf;
 }
 
+// Builds a user message with one image or audio file (by path, as the Conversation
+// API reads it) and a question.
+static char* media_message_json(const char* path, bool image, const char* prompt) {
+  char* buf = NULL;
+  size_t len = 0;
+  FILE* m = open_memstream(&buf, &len);
+  fprintf(m, "{\"role\":\"user\",\"content\":[{\"type\":\"%s\",\"path\":", image ? "image" : "audio");
+  json_str(m, path);
+  fputs("},{\"type\":\"text\",\"text\":", m);
+  json_str(m, prompt);
+  fputs("}]}", m);
+  fclose(m);
+  return buf;
+}
+
 // Prompt mode: what an app does with the SDK. A fresh Conversation per run (the
 // model's chat template, thinking off), greedy, streamed.
-static void one_run_conversation(LiteRtLmEngine* engine, const Args* a, const char* prompt, Run* r) {
+static void one_run_conversation(LiteRtLmEngine* engine, const Args* a, const char* message, Run* r) {
   LiteRtLmSessionConfig* scfg = NULL;
   LiteRtLmSamplerParams* sp = NULL;
   LiteRtLmSpeculativeDecodingConfig* sdc = NULL;
   LiteRtLmThinkingConfig* tc = NULL;
   LiteRtLmConversationConfig* ccfg = NULL;
   LiteRtLmConversation* conv = NULL;
-  char* msg = NULL;
   LiteRtLmStatusCode st;
   Stream s;
   stream_init(&s);
@@ -425,9 +451,8 @@ static void one_run_conversation(LiteRtLmEngine* engine, const Args* a, const ch
   }
   if ((st = litert_lm_conversation_create(engine, ccfg, &conv))) { set_err(r->error, sizeof r->error, "conversation_create", st); goto done; }
 
-  msg = user_message_json(prompt);
   double t0 = now_s();
-  if ((st = litert_lm_conversation_send_message_stream(conv, msg, NULL, NULL, on_chunk, &s))) {
+  if ((st = litert_lm_conversation_send_message_stream(conv, message, NULL, NULL, on_chunk, &s))) {
     set_err(r->error, sizeof r->error, "send_message_stream", st);
     goto done;
   }
@@ -453,7 +478,6 @@ static void one_run_conversation(LiteRtLmEngine* engine, const Args* a, const ch
   r->ok = true;
 
 done:
-  free(msg);
   if (conv) litert_lm_conversation_delete(conv);
   if (ccfg) litert_lm_conversation_config_delete(ccfg);
   if (tc) litert_lm_thinking_config_delete(tc);
@@ -461,6 +485,78 @@ done:
   if (sp) litert_lm_sampler_params_delete(sp);
   if (scfg) litert_lm_session_config_delete(scfg);
   stream_free(&s);
+}
+
+// Tools mode: one blocking turn in a fresh Conversation with the line's tools (and
+// system message), greedy; the whole JSON response is kept (tool calls included).
+static void one_tools_turn(LiteRtLmEngine* engine, const Args* a, const char* system, const char* prompt,
+                           const char* tools, Run* r, char** response) {
+  LiteRtLmSessionConfig* scfg = NULL;
+  LiteRtLmSamplerParams* sp = NULL;
+  LiteRtLmThinkingConfig* tc = NULL;
+  LiteRtLmConversationConfig* ccfg = NULL;
+  LiteRtLmConversation* conv = NULL;
+  LiteRtLmJsonResponse* resp = NULL;
+  char* msg = NULL;
+  char* sys = NULL;
+  LiteRtLmStatusCode st;
+  *response = NULL;
+
+  if ((st = litert_lm_session_config_create(&scfg))) { set_err(r->error, sizeof r->error, "session_config_create", st); goto done; }
+  litert_lm_session_config_set_max_output_tokens(scfg, a->max_tokens);
+  if ((st = litert_lm_sampler_params_create(kLiteRtLmSamplerTypeGreedy, &sp))) { set_err(r->error, sizeof r->error, "sampler_params_create", st); goto done; }
+  litert_lm_session_config_set_sampler_params(scfg, sp);
+  if ((st = litert_lm_conversation_config_create(&ccfg))) { set_err(r->error, sizeof r->error, "conversation_config_create", st); goto done; }
+  litert_lm_conversation_config_set_session_config(ccfg, scfg);
+  if (litert_lm_thinking_config_create(&tc) == kLiteRtLmStatusOk) {
+    litert_lm_thinking_config_set_enable_thinking(tc, false);
+    litert_lm_conversation_config_set_thinking_config(ccfg, tc);
+  }
+  if (tools && *tools && (st = litert_lm_conversation_config_set_tools(ccfg, tools))) {
+    set_err(r->error, sizeof r->error, "set_tools", st);
+    goto done;
+  }
+  if (system && *system) {
+    size_t len = 0;
+    FILE* m = open_memstream(&sys, &len);
+    // As the conversation's first message (set_system_message did not reach the
+    // prompt in v0.21.0: the model ignored it).
+    fputs("[{\"role\":\"system\",\"content\":", m);
+    json_str(m, system);
+    fputs("}]", m);
+    fclose(m);
+    if ((st = litert_lm_conversation_config_set_messages(ccfg, sys))) { set_err(r->error, sizeof r->error, "set_messages", st); goto done; }
+  }
+  if ((st = litert_lm_conversation_create(engine, ccfg, &conv))) { set_err(r->error, sizeof r->error, "conversation_create", st); goto done; }
+  msg = user_message_json(prompt);
+  double t0 = now_s();
+  if ((st = litert_lm_conversation_send_message(conv, msg, NULL, NULL, &resp))) { set_err(r->error, sizeof r->error, "send_message", st); goto done; }
+  r->total_wall_s = now_s() - t0;
+  r->ttft_wall_s = 0.0 / 0.0;
+  const char* js = NULL;
+  if (litert_lm_json_response_get_string(resp, &js) == kLiteRtLmStatusOk && js) *response = strdup(js);
+  char* fr = mj_string(js, "finish_reason");
+  snprintf(r->finish_reason, sizeof r->finish_reason, "%s", fr);
+  free(fr);
+  size_t cap = js ? strlen(js) + 1 : 1;
+  r->text = (char*)calloc(cap, 1);
+  if (js) mj_strings(js, "text", r->text, cap);
+  LiteRtLmBenchmarkInfo* bi = NULL;
+  if (litert_lm_conversation_get_benchmark_info(conv, &bi) == kLiteRtLmStatusOk && bi) {
+    read_benchmark_info(bi, r);
+    litert_lm_benchmark_info_delete(bi);
+  }
+  r->ok = true;
+
+done:
+  free(msg);
+  free(sys);
+  if (resp) litert_lm_json_response_delete(resp);
+  if (conv) litert_lm_conversation_delete(conv);
+  if (ccfg) litert_lm_conversation_config_delete(ccfg);
+  if (tc) litert_lm_thinking_config_delete(tc);
+  if (sp) litert_lm_sampler_params_delete(sp);
+  if (scfg) litert_lm_session_config_delete(scfg);
 }
 
 // Synthetic mode: LiteRT-LM's benchmark mode on a raw Session (the engine replaces the
@@ -520,7 +616,11 @@ static void one_run(LiteRtLmEngine* engine, const Args* a, const char* prompt, R
   memset(r, 0, sizeof *r);
   r->eng_ttft_s = r->eng_prefill_tps = r->eng_decode_tps = 0.0 / 0.0;
   if (a->synthetic_prefill > 0) one_run_session(engine, a, r);
-  else one_run_conversation(engine, a, prompt, r);
+  else {
+    char* msg = user_message_json(prompt);
+    one_run_conversation(engine, a, msg, r);
+    free(msg);
+  }
 }
 
 static int cmp_d(const void* x, const void* y) {
@@ -568,7 +668,12 @@ int main(int argc, char** argv) {
   int nanswers = 0;
 
   double t0 = now_s();
-  if ((st = litert_lm_engine_settings_create(a.model, a.backend, NULL, NULL, &settings))) {
+  // Media mode adds the model's vision and audio encoders: vision on the main backend
+  // unless --vision-backend says otherwise (Gallery's default is GPU), audio on the CPU
+  // as in Gallery.
+  const char* vision = a.media_jsonl ? (a.vision_backend ? a.vision_backend : a.backend) : NULL;
+  const char* audio = a.media_jsonl ? (a.audio_backend ? a.audio_backend : "cpu") : NULL;
+  if ((st = litert_lm_engine_settings_create(a.model, a.backend, vision, audio, &settings))) {
     set_err(error, sizeof error, "engine_settings_create", st);
     goto out;
   }
@@ -606,6 +711,53 @@ int main(int argc, char** argv) {
     }
   }
 
+  if (a.media_jsonl) {
+    // Media mode: every line {"id", "prompt", "image" | "audio"} once, the file beside
+    // the JSONL, in a fresh conversation.
+    FILE* f = fopen(a.media_jsonl, "r");
+    if (!f) { snprintf(error, sizeof error, "cannot read %s", a.media_jsonl); goto out; }
+    char* line = NULL;
+    size_t cap = 0;
+    while (getline(&line, &cap, f) > 0 && nanswers < MAX_ANSWERS) {
+      char* text = mj_string(line, "prompt");
+      if (!text[0]) { free(text); continue; }
+      char* image = mj_string(line, "image");
+      char* audio_file = mj_string(line, "audio");
+      char* path = mj_beside(a.media_jsonl, image[0] ? image : audio_file);
+      Answer* an = &answers[nanswers++];
+      an->id = mj_string(line, "id");
+      char* msg = media_message_json(path, image[0] != 0, text);
+      memset(&an->run, 0, sizeof an->run);
+      an->run.eng_ttft_s = an->run.eng_prefill_tps = an->run.eng_decode_tps = 0.0 / 0.0;
+      one_run_conversation(engine, &a, msg, &an->run);
+      if (a.verbose) fprintf(stderr, "%s: %s\n", an->id, an->run.ok ? an->run.finish_reason : an->run.error);
+      free(msg); free(path); free(image); free(audio_file); free(text);
+    }
+    free(line);
+    fclose(f);
+    goto out;
+  }
+  if (a.tools_jsonl) {
+    // Tools mode: every line {"id", "system"?, "prompt", "tools"} once.
+    FILE* f = fopen(a.tools_jsonl, "r");
+    if (!f) { snprintf(error, sizeof error, "cannot read %s", a.tools_jsonl); goto out; }
+    char* line = NULL;
+    size_t cap = 0;
+    while (getline(&line, &cap, f) > 0 && nanswers < MAX_ANSWERS) {
+      char* text = mj_string(line, "prompt");
+      if (!text[0]) { free(text); continue; }
+      Answer* an = &answers[nanswers];
+      an->id = mj_string(line, "id");
+      char* system = mj_string(line, "system");
+      char* tools = mj_raw(line, "tools");
+      one_tools_turn(engine, &a, system, text, tools, &an->run, &an->response);
+      free(text); free(system); free(tools);
+      nanswers++;
+    }
+    free(line);
+    fclose(f);
+    goto out;
+  }
   if (a.prompts_jsonl) {
     // Quality mode: every line {"id": ..., "prompt": ...} once, in a fresh conversation.
     FILE* f = fopen(a.prompts_jsonl, "r");
@@ -653,7 +805,7 @@ out:;
   fputs("  \"label\": ", o); json_str(o, a.label); fputs(",\n", o);
   fputs("  \"model\": ", o); json_str(o, a.model); fputs(",\n", o);
   fputs("  \"backend\": ", o); json_str(o, a.backend); fputs(",\n", o);
-  fprintf(o, "  \"mode\": \"%s\",\n", a.prompts_jsonl ? "quality" : a.synthetic_prefill > 0 ? "synthetic" : "prompt");
+  fprintf(o, "  \"mode\": \"%s\",\n", a.tools_jsonl ? "tools" : a.media_jsonl ? "media" : a.prompts_jsonl ? "quality" : a.synthetic_prefill > 0 ? "synthetic" : "prompt");
   fputs("  \"prompt_file\": ", o); json_str(o, a.prompt_file); fputs(",\n", o);
   fprintf(o, "  \"prompt_tokens_raw\": %lld,\n", prompt_tokens);
   fprintf(o, "  \"synthetic_prefill_tokens\": %d,\n", a.synthetic_prefill);
@@ -712,7 +864,11 @@ out:;
              "\"phys_footprint_after_load_bytes\": %lld, \"phys_footprint_at_end_bytes\": %lld, \"rss_at_start_bytes\": %lld},\n",
           mem_end.peak_rss_bytes, mem_loaded.rss_bytes, mem_end.rss_bytes, mem_loaded.phys_footprint,
           mem_end.phys_footprint, mem_start.rss_bytes);
-  if (a.prompts_jsonl) {
+  if (a.media_jsonl) {
+    fputs("  \"vision_backend\": ", o); json_str(o, vision);
+    fputs(",\n  \"audio_backend\": ", o); json_str(o, audio); fputs(",\n", o);
+  }
+  if (a.prompts_jsonl || a.tools_jsonl || a.media_jsonl) {
     fputs("  \"answers\": [", o);
     for (int i = 0; i < nanswers; i++) {
       Run* r = &answers[i].run;
@@ -724,6 +880,13 @@ out:;
       json_str(o, r->finish_reason);
       fputs(", \"output\": ", o);
       json_str(o, r->ok ? r->text : r->error);
+      if (a.tools_jsonl) { fputs(", \"response\": ", o); fputs(answers[i].response ? answers[i].response : "null", o); }
+      if (a.media_jsonl) {
+        fprintf(o, ", \"prefill_tokens\": %zu, \"prefill_tps\": ", r->eng_prefill_tokens);
+        json_num(o, r->eng_prefill_tps);
+        fputs(", \"decode_tps\": ", o); json_num(o, r->eng_decode_tps);
+        fputs(", \"total_s\": ", o); json_num(o, r->total_wall_s);
+      }
       fputs("}", o);
     }
     fputs("\n  ],\n", o);
@@ -733,7 +896,7 @@ out:;
   if (o != stdout) fclose(o);
 
   for (int i = 0; i < nruns; i++) free(runs[i].text);
-  for (int i = 0; i < nanswers; i++) { free(answers[i].id); free(answers[i].run.text); }
+  for (int i = 0; i < nanswers; i++) { free(answers[i].id); free(answers[i].run.text); free(answers[i].response); }
   if (engine) litert_lm_engine_delete(engine);
   if (esdc) litert_lm_speculative_decoding_config_delete(esdc);
   if (settings) litert_lm_engine_settings_delete(settings);

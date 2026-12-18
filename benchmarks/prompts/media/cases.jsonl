@@ -1,0 +1,5 @@
+{"id": "i01-shape", "image": "red_circle.png", "prompt": "What shape is in this image, and what color is it? Answer in a few words.", "expect_re": "(?=.*\\bred\\b)(?=.*\\bcircle\\b)"}
+{"id": "i02-count", "image": "three_squares.png", "prompt": "How many squares are in this image? Answer with the number only.", "expect_re": "\\b(3|three)\\b"}
+{"id": "i03-stripes", "image": "stripes.png", "prompt": "This image has three horizontal stripes. What are their colors, from top to bottom?", "expect_re": "green.*white.*red"}
+{"id": "a01-transcribe", "audio": "meeting.wav", "prompt": "Transcribe this audio exactly.", "expect_re": "meeting.*moved.*thursday.*(three|3)", "spoken": "The meeting has been moved to Thursday at three o'clock."}
+{"id": "a02-items", "audio": "shopping.wav", "prompt": "Which three things should be bought? Answer with a comma-separated list.", "expect_re": "(?=.*milk)(?=.*eggs)(?=.*bread)", "spoken": "Please buy milk, eggs and bread on the way home."}

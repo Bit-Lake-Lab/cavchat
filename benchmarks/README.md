@@ -7,25 +7,36 @@ them side by side.
 | side | storage and delivery | runtime | SDK | app |
 |---|---|---|---|---|
 | Google | `.litertlm` files on Hugging Face | LiteRT-LM v0.21.0 | LiteRT-LM C API 1.2.0 (what the Kotlin and Swift SDKs wrap) | AI Edge Gallery 1.0.25 (Android) |
-| ours | CAVS DB | CAVS Mesh native engine | cavs-kmp | IA Gallery |
+| ours | CAVS DB (the repository `models/serve.sh` serves) | CAVS Mesh native engine | CAVS Mesh C ABI (what cavs-kmp wraps) | IA Gallery |
 
 Models: Gemma 4 E4B and E2B. Google's files are the ones Gallery 1.0.25 downloads
 (`litert-community/gemma-4-E{4,2}B-it-litert-lm` at the commits of its allowlist);
-ours are converted from the same Gemma 4 release by track D.
+ours are converted from the same Gemma 4 release by track D. On our side only, also
+FunctionGemma 270M Mobile Actions (Google's is gated; see `prompts/tools/README.md`).
+
+Both sides drive their runtime through its C API from a small C harness
+(`google/harness/litert_bench.c`, `ours/harness/mesh_bench.c`), the same way on every
+platform: a host process on macOS, `simctl spawn` on the iOS simulator, `adb shell` on
+the Android emulator. Google's side also drives the Gallery app's own Benchmark screen.
 
 ## Layout
 
 ```
 benchmarks/
   README.md            this file: method, layout, final run
-  report.py            Markdown tables from result files (both sides)
+  run-all.sh           both sides, one platform at a time, then results/REPORT.md
+  report.py            Markdown tables from result files, both sides side by side
+  common/minijson.h    the small JSON helpers both harnesses share
   prompts/             the shared prompt set (both sides use these files, unchanged)
     perf/p128.txt  p512.txt  p1024.txt   user turns of exactly 128/512/1024 tokens
     quality/questions.jsonl              12 fixed questions (answers compared, not timed)
+    tools/gemma4.jsonl                   6 tool-calling cases (both sides)
+    tools/mobile_actions.jsonl           8 Mobile Actions cases (ours: FunctionGemma)
+    media/cases.jsonl + PNG, WAV         3 image and 2 audio questions
     manifest.json      token counts (Gemma 4 tokenizer), sha256 of every prompt
     make_prompts.py    how the perf prompts were cut from source/passage.txt
-  google/              Google's side: scripts, harness, README with every step
-  ours/                our side: slot for the IA Gallery / cavs-kmp runner (see below)
+  google/              Google's side: scripts, harness, Gallery driver, README
+  ours/                our side: scripts, harness, README
   results/
     google/<platform>/<timestamp>.json   raw results, one file per platform run
     ours/<platform>/<timestamp>.json     same layout, written by our runner
@@ -63,8 +74,21 @@ These rules hold for both sides.
   (`synthetic` entries: N synthetic prefill tokens, 128 decoded), which is what the
   Gallery app's Benchmark screen measures.
 - **Quality**: the 12 questions of `prompts/quality/questions.jsonl`, greedy, up to 256
-  tokens, answers stored verbatim (`quality` entries). Function calling (Mobile
-  Actions' cases), image and audio prompts are not in this set yet.
+  tokens, answers stored verbatim (`quality` entries). `report.py` marks the eight
+  questions that have one right answer.
+- **Tool calls** (`tools` entries): `prompts/tools/*.jsonl`, one greedy turn per case
+  with OpenAI-format tools; the whole assistant message is stored, and `report.py`
+  scores the function name and the expected arguments
+  ([prompts/tools/README.md](prompts/tools/README.md)).
+- **Images and audio** (`media` entries): `prompts/media/cases.jsonl`, one greedy turn
+  per case with the file and a question. Ours sends OpenAI content parts (`image_url`
+  as a data URI, `input_audio` as base64 WAV); LiteRT-LM takes the file's path in the
+  Conversation message, with its vision encoder on the row's backend and audio on the
+  CPU. The PNGs and WAVs are made by `prompts/media/make_media.py`.
+- **Download and storage** (ours, `pull` and `data_dir` entries): bytes fetched from
+  CAVS DB, time per phase (resolve, fetch, verify, materialize, load), the data
+  directory's size after the pull and after the runs. Google's side records the
+  `.litertlm` size (what Gallery downloads) and LiteRT-LM's cache directory.
 - **Machine state**: every result file records the host's load average and busiest
   processes at start and end, and a `load_note`. Numbers taken while other jobs ran are
   marked PRELIMINARY and must not be compared with a quiet run.
@@ -75,35 +99,44 @@ On a quiet machine (no builds, no other agents; the emulator and the simulator b
 nothing else running on them), one side right after the other:
 
 ```sh
-# Google's side: fetch, build, macOS, iOS simulator, Android emulator + Gallery app
-benchmarks/google/run-all.sh --quiet-machine
-
-# our side (slot): the same prompts, models and settings through IA Gallery / cavs-kmp
-benchmarks/ours/run-all.sh --quiet-machine      # to be added by the app/SDK tracks
-
-python3 benchmarks/report.py > benchmarks/results/REPORT.md
+models/serve.sh &                                 # the CAVS DB server our side pulls from
+benchmarks/run-all.sh --quiet-machine             # both sides, then results/REPORT.md
 ```
 
-The preliminary run took about 50 minutes on the busy machine, with 2 runs and without
-some entries. The full matrix takes longer. Details, flags and known limits are in
-[google/README.md](google/README.md). The first preliminary numbers are in
-[results/google/PRELIMINARY.md](results/google/PRELIMINARY.md).
+`run-all.sh` fetches Google's files, builds both harnesses and CAVS Mesh's library, then
+runs Google's side and ours on macOS, then on the iOS simulator, then on the Android
+emulator (with the Gallery app). Each side also runs alone
+(`benchmarks/google/run-all.sh`, `benchmarks/ours/run-all.sh`), and
+`python3 benchmarks/report.py` prints every result file, the newest entry winning
+where two files measured the same thing.
 
-## Our side: the slot
+On the busy machine, Google's preliminary run took about 50 minutes with 2 runs and
+without some entries. Our full matrix took 22 minutes on macOS, 13 on the simulator and
+19 on the emulator. Details, flags and known limits are in
+[google/README.md](google/README.md) and [ours/README.md](ours/README.md). The
+preliminary numbers are in [results/REPORT.md](results/REPORT.md), with notes in
+[results/google/PRELIMINARY.md](results/google/PRELIMINARY.md) and
+[results/ours/PRELIMINARY.md](results/ours/PRELIMINARY.md).
 
-`benchmarks/ours/` is reserved for the runner of the app/SDK tracks. To be comparable it
-must:
+## Result files
 
-1. read the prompts from `benchmarks/prompts/` unchanged (perf and quality);
-2. use greedy decoding, 128 generated tokens (256 for quality), 1 warm-up + 3 runs,
-   median, one process per model, backend and prompt, a fresh conversation per run;
-3. write `benchmarks/results/ours/<platform>/<timestamp>.json` with the same top-level
-   keys as Google's files (`side`, `platform`, `host`, `host_at_end`, `load_note`,
-   `models`, `method`, `entries`), and entries of the same `kind` (`cold_load`, `prompt`,
-   `quality`, `cache_dir`) whose `summary` has the same fields: `status`, `load_s`,
-   `ttft_s`, `prefill_tps`, `decode_tps`, `prefill_tokens`, `decode_tokens`,
-   `peak_rss_bytes`, `peak_footprint_bytes`, `error`;
-4. add what only our side has: download size through CAVS DB, size on disk of the
-   repository, size of an update between model versions.
+Both runners write the same top-level keys (`side`, `platform`, `started_at`,
+`runtime`, `models`, `method`, `host`, `host_at_end`, `load_note`, `entries`). Entries
+carry `model`, `backend` and `kind`:
 
-`report.py` then prints both sides in one table.
+| kind | side | what |
+|---|---|---|
+| `cold_load` | both | first load (empty runtime cache / page cache dropped), one 128-token run |
+| `prompt` | both | warm load, 1 warm-up + 3 runs of one prompt, median |
+| `synthetic` | Google | LiteRT-LM's benchmark mode (what Gallery's Benchmark screen runs) |
+| `gallery_app` | Google | Gallery's Benchmark screen, driven over adb |
+| `quality`, `tools`, `media` | both | `answers[]` with each output (and the tool-call message) |
+| `cache_dir` | Google | LiteRT-LM's cache directory after the runs |
+| `pull`, `data_dir` | ours | download and storage |
+| `sigill` | ours | a run that died of SIGILL before the retry with the hwcap shim |
+
+`cold_load` and `prompt` entries have a `summary` with the same fields on both sides
+(`status`, `load_s`, `ttft_s`, `prefill_tps`, `decode_tps`, `prefill_tokens`,
+`decode_tokens`, `peak_rss_bytes`, `peak_footprint_bytes`, `error`) and the harness's
+whole output in `raw`. Local paths, user names and the host name are removed before a
+file is written.
