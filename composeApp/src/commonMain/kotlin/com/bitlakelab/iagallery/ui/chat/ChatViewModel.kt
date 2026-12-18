@@ -10,7 +10,9 @@ import com.bitlakelab.iagallery.engine.EngineManager
 import com.bitlakelab.iagallery.engine.RuntimeSupport
 import com.bitlakelab.iagallery.feature.chat.ChatFeature
 import com.bitlakelab.iagallery.feature.chat.ChatMessageRecord
+import com.bitlakelab.iagallery.feature.chat.ChatRequest
 import com.bitlakelab.iagallery.feature.chat.ChatRequests
+import com.bitlakelab.iagallery.feature.chat.LiveConversation
 import com.bitlakelab.iagallery.feature.chat.Conversation
 import com.bitlakelab.iagallery.feature.chat.ConversationStore
 import com.bitlakelab.iagallery.feature.chat.ConversationSummary
@@ -54,7 +56,7 @@ open class ChatViewModel(
     protected val store: ConversationStore,
     launch: LaunchRequests? = null,
     val support: RuntimeSupport = RuntimeSupport(),
-) : ViewModel() {
+) : ViewModel(), LiveConversation {
     val host = ModelHost(listOf(feature.modelTask), initialModelId, manager, catalog, settings, viewModelScope)
 
     private val _conversation = MutableStateFlow(Conversation(taskId = feature.taskId))
@@ -68,8 +70,23 @@ open class ChatViewModel(
 
     private var job: Job? = null
 
+    override val conversationId: String get() = _conversation.value.id
+
     init {
         refreshHistory()
+        store.sessions.attach(this)
+        // the chat history asks this screen to open a conversation or start a new one
+        viewModelScope.launch {
+            store.sessions.requests.collect { pending ->
+                if (feature.taskId in pending) {
+                    when (val r = store.sessions.take(feature.taskId)) {
+                        is ChatRequest.Open -> if (r.id != _conversation.value.id) open(r.id)
+                        ChatRequest.New -> if (_conversation.value.messages.isNotEmpty()) newChat()
+                        null -> Unit
+                    }
+                }
+            }
+        }
         launch?.takePrompt(feature.taskId)?.let { prompt ->
             viewModelScope.launch {
                 launch.catalogReady.first { it }
@@ -159,7 +176,7 @@ open class ChatViewModel(
             reasoning = config.thinking && entry.has(com.bitlakelab.iagallery.catalog.Capability.THINKING),
         )
         val answer = ChatMessageRecord(role = MessageRole.Assistant)
-        upsert(answer)
+        upsert(answer, c.id)
         var current = answer
         try {
             engines.client.run(entry.model, request).collect { u ->
@@ -173,11 +190,11 @@ open class ChatViewModel(
                         finishReason = u.response.finishReason,
                     )
                 }
-                upsert(current)
+                upsert(current, c.id)
             }
             return current
         } catch (e: CancellationException) {
-            upsert(current.copy(finishReason = "cancelled"))
+            upsert(current.copy(finishReason = "cancelled"), c.id)
             throw e
         } catch (t: Throwable) {
             val lastUser = c.messages.lastOrNull { it.role == MessageRole.User }
@@ -188,16 +205,18 @@ open class ChatViewModel(
             if (media.isNotEmpty() && RuntimeSupport.isUnsupported(t)) {
                 media.forEach { support.markUnsupported(entry.id, it) }
                 val what = media.joinToString(" and ") { if (it == Capability.IMAGE) "images" else "audio" }
-                upsert(current.copy(error = "${entry.displayName} does not take $what on this runtime yet: not supported by this model yet. (${ModelManager.describe(t)})"))
+                upsert(current.copy(error = "${entry.displayName} does not take $what on this runtime yet: not supported by this model yet. (${ModelManager.describe(t)})"), c.id)
             } else {
-                upsert(current.copy(error = ModelManager.describe(t)))
+                upsert(current.copy(error = ModelManager.describe(t)), c.id)
             }
             return null
         }
     }
 
-    protected fun upsert(m: ChatMessageRecord) {
+    /** Puts [m] in the conversation; with [inConversation], only while that conversation is still the one on screen. */
+    protected fun upsert(m: ChatMessageRecord, inConversation: String? = null) {
         _conversation.update { c ->
+            if (inConversation != null && c.id != inConversation) return@update c
             val i = c.messages.indexOfFirst { it.id == m.id }
             c.copy(messages = if (i < 0) c.messages + m else c.messages.toMutableList().also { it[i] = m }, updatedAt = nowMs())
         }
@@ -211,6 +230,7 @@ open class ChatViewModel(
 
     open fun newChat() {
         stop()
+        persist()
         val old = _conversation.value
         host.selected.value?.let { e -> viewModelScope.launch { runCatching { engines.client.resetSession(sessionId(e, old)) } } }
         _conversation.value = Conversation(taskId = feature.taskId)
@@ -219,6 +239,7 @@ open class ChatViewModel(
 
     fun open(id: String) {
         stop()
+        persist()
         store.load(feature.taskId, id)?.let { c ->
             _conversation.value = c
             c.modelId?.let { m -> if (host.models.value.any { it.id == m }) host.select(m) }
@@ -238,6 +259,29 @@ open class ChatViewModel(
     }
 
     fun readMedia(path: String): ByteArray? = store.read(path)
+
+    override fun rename(title: String) {
+        val t = title.trim().takeIf { it.isNotEmpty() } ?: return
+        _conversation.update { it.copy(title = t) }
+        persist()
+    }
+
+    override fun setPinned(pinned: Boolean) {
+        _conversation.update { it.copy(pinned = pinned) }
+        persist()
+    }
+
+    /** The history deleted the conversation on screen: nothing of it is written again. */
+    override fun deleted() {
+        stop()
+        _conversation.value = Conversation(taskId = feature.taskId)
+        refreshHistory()
+    }
+
+    override fun onCleared() {
+        store.sessions.detach(this)
+        super.onCleared()
+    }
 
     protected fun sessionId(entry: CatalogEntry, c: Conversation = _conversation.value) = "${feature.taskId}:${c.id}:${entry.id}"
 
