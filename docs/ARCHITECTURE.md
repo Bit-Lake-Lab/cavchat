@@ -19,8 +19,11 @@
   engine (with the reason shown on the home screen) when the runtime is missing or fails.
 - **The SDK switch is one place.** `iag.sdk` in `gradle.properties` selects the shim, a
   composite build of `../cavs/cavs-kmp`, or the published artifacts (`composeApp/build.gradle.kts`);
-  the published cavs-kmp 0.1.0 is the default. Model references are bare names (`gemma-3-1b-it`):
-  the source has no `latest` tag.
+  the published cavs-kmp 0.1.1 is the default. Model references are bare names (`gemma-3-1b-it`):
+  the source has no `latest` tag. Models are always ensured with the `native` engine (with
+  `llama-server` on PATH, auto would pick llama.cpp, which does not run Gemma 4 with its towers).
+  A catalog that changes an entry's model reference (a new version) makes the open screens load
+  that one.
 - **The catalog lives on the source.** It is bundled (`models/catalog.json`) and refreshed from the
   CAVS DB server, where it is the object `catalog.json` in namespace `files`
   (`<source>/v1/objects/data?ns=files&key=catalog.json`).
@@ -66,8 +69,10 @@ AudioRecord, AVAudioRecorder, a Java Sound line; 16 kHz mono, at most 30 s), wit
 prompts to transcribe, translate or summarize. Clips play back in the conversation.
 
 **Gating.** A feature needs the model's catalog capability (`image`, `audio`); without it the
-screen says "not supported by this model yet". The catalog can list a capability the runtime
-does not run yet: `engine/RuntimeSupport` learns that from the runtime's answer to the first
+screen says "not supported by this model yet". Images go to the runtime as PNG or JPEG
+(`image_url` data URIs), clips as WAV (`input_audio`); since cavs-kmp 0.1.1 Gemma 4 E2B and E4B
+answer both, and the stats card shows the image and audio encoding time. The catalog can still
+list a capability a runtime does not run: `engine/RuntimeSupport` learns that from the runtime's answer to the first
 request with an image or a clip (`MESH-E-UNSUPPORTED`, or cavs-mesh 650b48c's
 `MESH-E-INVALID` "sequence, expected a string"), marks the model, shows the same banner and
 leaves the refused attachments out of the following requests.

@@ -55,17 +55,21 @@ class ModelHost(
     val readiness: StateFlow<Readiness> = _readiness.asStateFlow()
 
     private var prepareJob: Job? = null
+    // keyed by id and model reference: a catalog that renames an entry's model (a new version, a
+    // pinned one) makes the host load that one
     private var preparingId: String? = null
     private var preparedId: String? = null
+
+    private fun key(e: CatalogEntry) = e.id + "|" + e.model
 
     init {
         scope.launch {
             combine(selected, manager.status) { e, s -> e to (e?.let { s[it.id] }) }.collect { (e, s) ->
-                if (preparingId != null && preparingId != e?.id) cancelPrepare()
+                if (preparingId != null && preparingId != e?.let(::key)) cancelPrepare()
                 when {
                     e == null -> _readiness.value = Readiness.NoModel
-                    preparingId == e.id -> Unit // making it ready already
-                    s is ModelStatus.Installed -> if (preparedId != e.id) prepare(e)
+                    preparingId == key(e) -> Unit // making it ready already
+                    s is ModelStatus.Installed -> if (preparedId != key(e)) prepare(e)
                     s is ModelStatus.Downloading -> _readiness.value = Readiness.Preparing(s.phase, s.done, s.total)
                     s is ModelStatus.Failed -> _readiness.value = Readiness.Failed(s.message)
                     else -> { preparedId = null; _readiness.value = Readiness.NeedsDownload }
@@ -92,7 +96,7 @@ class ModelHost(
     /** Makes [entry] ready: downloads what is missing and loads it, timing the load. */
     private fun prepare(entry: CatalogEntry) {
         cancelPrepare()
-        preparingId = entry.id
+        preparingId = key(entry)
         preparedId = null
         _readiness.value = Readiness.Preparing("resolve", 0, 0)
         lateinit var job: Job
@@ -103,7 +107,7 @@ class ModelHost(
                     when (ev) {
                         is EnsureEvent.Progress -> _readiness.value = Readiness.Preparing(ev.phase, ev.done, ev.total)
                         is EnsureEvent.Ready -> {
-                            preparedId = entry.id
+                            preparedId = key(entry)
                             _readiness.value = Readiness.Ready(start.elapsedNow().inWholeMilliseconds, ev.engine, ev.device, ev.loadMs)
                         }
                     }

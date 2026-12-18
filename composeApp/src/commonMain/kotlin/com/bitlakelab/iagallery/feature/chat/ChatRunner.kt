@@ -105,6 +105,7 @@ fun MeshClient.run(model: String, request: ChatRequest): Flow<RunUpdate> = flow 
                             prefillTps = t.prefillTps, decodeTps = t.decodeTps,
                             promptTokens = r.promptTokens, completionTokens = r.completionTokens,
                             reusedTokens = t.reusedTokens, loadMs = t.loadMs, engine = r.engine, device = r.device,
+                            imageMs = t.imageMs, audioMs = t.audioMs,
                         ),
                     ),
                 )

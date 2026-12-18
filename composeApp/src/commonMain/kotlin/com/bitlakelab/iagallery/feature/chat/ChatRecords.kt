@@ -22,6 +22,9 @@ data class MessageStats(
     val loadMs: Long = 0,
     val engine: String = "",
     val device: String = "",
+    /** Encoding the images and the audio of the request. */
+    val imageMs: Long = 0,
+    val audioMs: Long = 0,
 )
 
 /** What a tool showed the user: a title and text, an image, a page (inline where there is a web view), a link. */
