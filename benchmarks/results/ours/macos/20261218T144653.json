@@ -1,0 +1,1280 @@
+{
+  "side": "ours",
+  "platform": "macos",
+  "started_at": "2026-12-18T14:46:53-06:00",
+  "runtime": {
+    "cavs_mesh": {
+      "commit": "2ffd0bdfc4d0494974ba660223887253fd138b62",
+      "tree": "clean",
+      "library": "libmesh_ffi.dylib aarch64-apple-darwin",
+      "engine": "native",
+      "features": "jni,native-gpu (as scripts/build-sdk.sh)"
+    },
+    "source": "http://127.0.0.1:8787",
+    "requires": "signed-by <keys/iagallery.key.pub>",
+    "harness": "benchmarks/ours/harness/mesh_bench.c"
+  },
+  "models": {
+    "E2B": {
+      "model": "gemma-4-e2b-it",
+      "catalog_bytes": 2687580471
+    }
+  },
+  "method": {
+    "sampler": "greedy (temperature 0)",
+    "max_tokens": 128,
+    "runs": 3,
+    "warmup_runs": 1,
+    "aggregate": "median",
+    "prompts": [
+      {
+        "file": "perf/p128.txt",
+        "tokens": 128,
+        "characters": 608,
+        "sha256": "97df735fab2cb078814643bd0c872cc3a63059c92218e697e0b9fbd7e244aab6"
+      },
+      {
+        "file": "perf/p512.txt",
+        "tokens": 512,
+        "characters": 2386,
+        "sha256": "88552e0d3aa5f2335be1bd45048b122c01eb0aa75341dcaf22b17226853ae15a"
+      },
+      {
+        "file": "perf/p1024.txt",
+        "tokens": 1024,
+        "characters": 4836,
+        "sha256": "07fbe52596ef9289668d8f40a75d731d0e07d1f30d6440825506472c10c4e8ec"
+      }
+    ],
+    "threads": "engine default",
+    "chat_template": "model's own (cavs_mesh_chat_stream), thinking off",
+    "prompt_reuse": "off: no session, engine_args.sessions 0 (the engine keeps 4 conversations by default and reuses a shared prefix; off here so every run reads its whole prompt)",
+    "context": 4096
+  },
+  "host": {
+    "model": "Mac17,8",
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      9.58,
+      11.97,
+      12.64
+    ],
+    "top_processes_pcpu": [
+      "54.6 Google Chrome Helper (Aperitif Renderer)",
+      "30.4 ampscansvc",
+      "29.2 ampdaemon",
+      "13.8 Python",
+      "5.9 com.cisco.endpoint.svc.securityextension",
+      "5.5 com.apple.Virtualization.VirtualMachine",
+      "4.8 iTerm2",
+      "4.0 qemu-system-aarch64"
+    ]
+  },
+  "entries": [
+    {
+      "model": "-",
+      "backend": "-",
+      "kind": "app_size",
+      "app": "IA Gallery",
+      "sizes": {
+        "package": "com.bitlakelab.iagallery",
+        "app_bundle_bytes": null,
+        "note": "not measured: createDistributable does not package on macOS (jpackage refuses app-version 0.1.0)"
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "iag_app",
+      "raw": {
+        "app": "IA Gallery",
+        "package": "com.bitlakelab.iagallery",
+        "platform": "macos",
+        "model": "E2B",
+        "settings": {
+          "backend": "cpu",
+          "prefill": [
+            128,
+            512,
+            1024
+          ],
+          "decode": 128,
+          "runs": 3,
+          "warmup": 0,
+          "reload": 1,
+          "threads": 0
+        },
+        "bench_id": "bench-e2b-cpu-1797626813",
+        "launch": "IAG_DATA_DIR=<scratch> ./gradlew :composeApp:run --args=\"--iag-route=benchmark:gemma-4-e2b-it --iag-bench-run=1 --iag-bench-exit=1 --iag-bench-id=bench-e2b-cpu-1797626813 --iag-bench-backend=cpu --iag-bench-prefill=128,512,1024 --iag-bench-decode=128 --iag-bench-runs=3 --iag-bench-warmup=0 --iag-bench-reload=1 --iag-bench-context=4096 --iag-bench-sessions=0 --iag-download=1 --iag-accept-license=1 --iag-bench-out=<host path>\"",
+        "exit_code": 0,
+        "sampled_peak": {
+          "resident": 3512778752,
+          "footprint": 2157969408,
+          "note": "the app's JVM: ps rss and footprint every ~1 s"
+        },
+        "result": {
+          "format": "iagallery-benchmark/1",
+          "id": "bench-e2b-cpu-1797626813",
+          "status": "done",
+          "error": null,
+          "started_at": "2026-12-18T20:46:57.604923Z",
+          "ended_at": "2026-12-18T20:47:33.480124Z",
+          "app": {
+            "package_name": "com.bitlakelab.iagallery",
+            "client": "cavs-mesh",
+            "runtime": "0.6.0"
+          },
+          "platform": {
+            "os": "desktop",
+            "description": "Mac OS X 27.2.1 \u00b7 aarch64",
+            "emulator": false,
+            "ram_bytes": 51539607552,
+            "peak_rss_bytes": null,
+            "runtime_device": {
+              "cpu": {
+                "arch": "aarch64",
+                "cores": 18,
+                "features": [
+                  "neon",
+                  "i8mm"
+                ]
+              },
+              "engines": [
+                "mock",
+                "onnx",
+                "native"
+              ],
+              "gpus": [
+                {
+                  "backend": "metal",
+                  "kind": "IntegratedGpu",
+                  "memory": 0,
+                  "name": "Apple M5 Pro"
+                }
+              ],
+              "memory": {
+                "available": 11706089472,
+                "total": 51539607552
+              },
+              "version": "0.6.0"
+            }
+          },
+          "model": {
+            "id": "gemma-4-e2b-it",
+            "name": "Gemma 4 E2B",
+            "ref": "gemma-4-e2b-it",
+            "catalog_bytes": 2687580471,
+            "bytes_on_disk": 2702502388
+          },
+          "settings": {
+            "model": "gemma-4-e2b-it",
+            "backend": "cpu",
+            "prefill": [
+              128,
+              512,
+              1024
+            ],
+            "decode": 128,
+            "runs": 3,
+            "warmup": 0,
+            "reload": true,
+            "threads": null,
+            "context": 4096,
+            "sessions": 0,
+            "out": "/Volumes/Data/iagallery/ours/work/macos-j8bmq_m6/bench-e2b-cpu-1797626813.json",
+            "exit": true,
+            "id": "bench-e2b-cpu-1797626813"
+          },
+          "prepare": {
+            "wall_ms": 12015,
+            "load_ms": 516,
+            "engine": "native",
+            "device": "cpu",
+            "bytes_fetched": 2463176090,
+            "offline": false,
+            "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+          },
+          "results": [
+            {
+              "prefill_tokens": 128,
+              "prompt": "perf/p128.txt",
+              "exact_prompt": true,
+              "prompt_sha256": "97df735fab2cb078814643bd0c872cc3a63059c92218e697e0b9fbd7e244aab6",
+              "prompt_characters": 608,
+              "runs": [
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 501,
+                    "load_ms": 460,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 173,
+                  "prefill_ms": 171,
+                  "prefill_tps": 802.9243230580196,
+                  "decode_ms": 1573,
+                  "decode_tps": 81.37622671022086,
+                  "prompt_tokens": 137,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 1747,
+                  "wall_ttft_ms": 175,
+                  "wall_decode_tps": 80.78880407124682,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 391,
+                    "load_ms": 359,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 154,
+                  "prefill_ms": 152,
+                  "prefill_tps": 898.5816184307616,
+                  "decode_ms": 1530,
+                  "decode_tps": 83.64144123024798,
+                  "prompt_tokens": 137,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 1683,
+                  "wall_ttft_ms": 154,
+                  "wall_decode_tps": 83.0608240680183,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 390,
+                    "load_ms": 359,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 156,
+                  "prefill_ms": 155,
+                  "prefill_tps": 886.175257819916,
+                  "decode_ms": 1500,
+                  "decode_tps": 85.35291471451742,
+                  "prompt_tokens": 137,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 1655,
+                  "wall_ttft_ms": 156,
+                  "wall_decode_tps": 84.7231487658439,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                }
+              ],
+              "summary": {
+                "prefill_tps": {
+                  "avg": 862.5603997695658,
+                  "median": 886.175257819916,
+                  "min": 802.9243230580196,
+                  "max": 898.5816184307616,
+                  "n": 3
+                },
+                "decode_tps": {
+                  "avg": 83.45686088499542,
+                  "median": 83.64144123024798,
+                  "min": 81.37622671022086,
+                  "max": 85.35291471451742,
+                  "n": 3
+                },
+                "ttft_ms": {
+                  "avg": 161.0,
+                  "median": 156.0,
+                  "min": 154.0,
+                  "max": 173.0,
+                  "n": 3
+                },
+                "wall_ttft_ms": {
+                  "avg": 161.66666666666666,
+                  "median": 156.0,
+                  "min": 154.0,
+                  "max": 175.0,
+                  "n": 3
+                },
+                "wall_decode_tps": {
+                  "avg": 82.85759230170301,
+                  "median": 83.0608240680183,
+                  "min": 80.78880407124682,
+                  "max": 84.7231487658439,
+                  "n": 3
+                },
+                "latency_ms": {
+                  "avg": 1695.0,
+                  "median": 1683.0,
+                  "min": 1655.0,
+                  "max": 1747.0,
+                  "n": 3
+                },
+                "load_ms": {
+                  "avg": 392.6666666666667,
+                  "median": 359.0,
+                  "min": 359.0,
+                  "max": 460.0,
+                  "n": 3
+                },
+                "completion_tokens": {
+                  "avg": 128.0,
+                  "median": 128.0,
+                  "min": 128.0,
+                  "max": 128.0,
+                  "n": 3
+                }
+              }
+            },
+            {
+              "prefill_tokens": 512,
+              "prompt": "perf/p512.txt",
+              "exact_prompt": true,
+              "prompt_sha256": "88552e0d3aa5f2335be1bd45048b122c01eb0aa75341dcaf22b17226853ae15a",
+              "prompt_characters": 2386,
+              "runs": [
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 396,
+                    "load_ms": 367,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 578,
+                  "prefill_ms": 575,
+                  "prefill_tps": 905.8629846557574,
+                  "decode_ms": 1599,
+                  "decode_tps": 80.05976541548031,
+                  "prompt_tokens": 521,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 2176,
+                  "wall_ttft_ms": 578,
+                  "wall_decode_tps": 79.47434292866083,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 442,
+                    "load_ms": 410,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 600,
+                  "prefill_ms": 597,
+                  "prefill_tps": 872.021074121582,
+                  "decode_ms": 1661,
+                  "decode_tps": 77.050471821273,
+                  "prompt_tokens": 521,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 2261,
+                  "wall_ttft_ms": 600,
+                  "wall_decode_tps": 76.45996387718242,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 482,
+                    "load_ms": 448,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 589,
+                  "prefill_ms": 586,
+                  "prefill_tps": 888.5597295265114,
+                  "decode_ms": 1579,
+                  "decode_tps": 81.06323080703312,
+                  "prompt_tokens": 521,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 2168,
+                  "wall_ttft_ms": 589,
+                  "wall_decode_tps": 80.43065231158961,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                }
+              ],
+              "summary": {
+                "prefill_tps": {
+                  "avg": 888.8145961012837,
+                  "median": 888.5597295265114,
+                  "min": 872.021074121582,
+                  "max": 905.8629846557574,
+                  "n": 3
+                },
+                "decode_tps": {
+                  "avg": 79.39115601459548,
+                  "median": 80.05976541548031,
+                  "min": 77.050471821273,
+                  "max": 81.06323080703312,
+                  "n": 3
+                },
+                "ttft_ms": {
+                  "avg": 589.0,
+                  "median": 589.0,
+                  "min": 578.0,
+                  "max": 600.0,
+                  "n": 3
+                },
+                "wall_ttft_ms": {
+                  "avg": 589.0,
+                  "median": 589.0,
+                  "min": 578.0,
+                  "max": 600.0,
+                  "n": 3
+                },
+                "wall_decode_tps": {
+                  "avg": 78.78831970581096,
+                  "median": 79.47434292866083,
+                  "min": 76.45996387718242,
+                  "max": 80.43065231158961,
+                  "n": 3
+                },
+                "latency_ms": {
+                  "avg": 2201.6666666666665,
+                  "median": 2176.0,
+                  "min": 2168.0,
+                  "max": 2261.0,
+                  "n": 3
+                },
+                "load_ms": {
+                  "avg": 408.3333333333333,
+                  "median": 410.0,
+                  "min": 367.0,
+                  "max": 448.0,
+                  "n": 3
+                },
+                "completion_tokens": {
+                  "avg": 128.0,
+                  "median": 128.0,
+                  "min": 128.0,
+                  "max": 128.0,
+                  "n": 3
+                }
+              }
+            },
+            {
+              "prefill_tokens": 1024,
+              "prompt": "perf/p1024.txt",
+              "exact_prompt": true,
+              "prompt_sha256": "07fbe52596ef9289668d8f40a75d731d0e07d1f30d6440825506472c10c4e8ec",
+              "prompt_characters": 4836,
+              "runs": [
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 376,
+                    "load_ms": 345,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 1166,
+                  "prefill_ms": 1161,
+                  "prefill_tps": 889.433627522331,
+                  "decode_ms": 1474,
+                  "decode_tps": 86.82430195253781,
+                  "prompt_tokens": 1033,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 2639,
+                  "wall_ttft_ms": 1165,
+                  "wall_decode_tps": 86.16010854816825,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 403,
+                    "load_ms": 373,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 1149,
+                  "prefill_ms": 1145,
+                  "prefill_tps": 902.3471289223,
+                  "decode_ms": 1432,
+                  "decode_tps": 89.39012021269265,
+                  "prompt_tokens": 1033,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 2580,
+                  "wall_ttft_ms": 1149,
+                  "wall_decode_tps": 88.74912648497555,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 404,
+                    "load_ms": 369,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 1141,
+                  "prefill_ms": 1137,
+                  "prefill_tps": 908.6341794786673,
+                  "decode_ms": 1421,
+                  "decode_tps": 90.10495645662843,
+                  "prompt_tokens": 1033,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 2561,
+                  "wall_ttft_ms": 1141,
+                  "wall_decode_tps": 89.43661971830986,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                }
+              ],
+              "summary": {
+                "prefill_tps": {
+                  "avg": 900.1383119744328,
+                  "median": 902.3471289223,
+                  "min": 889.433627522331,
+                  "max": 908.6341794786673,
+                  "n": 3
+                },
+                "decode_tps": {
+                  "avg": 88.7731262072863,
+                  "median": 89.39012021269265,
+                  "min": 86.82430195253781,
+                  "max": 90.10495645662843,
+                  "n": 3
+                },
+                "ttft_ms": {
+                  "avg": 1152.0,
+                  "median": 1149.0,
+                  "min": 1141.0,
+                  "max": 1166.0,
+                  "n": 3
+                },
+                "wall_ttft_ms": {
+                  "avg": 1151.6666666666667,
+                  "median": 1149.0,
+                  "min": 1141.0,
+                  "max": 1165.0,
+                  "n": 3
+                },
+                "wall_decode_tps": {
+                  "avg": 88.11528491715121,
+                  "median": 88.74912648497555,
+                  "min": 86.16010854816825,
+                  "max": 89.43661971830986,
+                  "n": 3
+                },
+                "latency_ms": {
+                  "avg": 2593.3333333333335,
+                  "median": 2580.0,
+                  "min": 2561.0,
+                  "max": 2639.0,
+                  "n": 3
+                },
+                "load_ms": {
+                  "avg": 362.3333333333333,
+                  "median": 369.0,
+                  "min": 345.0,
+                  "max": 373.0,
+                  "n": 3
+                },
+                "completion_tokens": {
+                  "avg": 128.0,
+                  "median": 128.0,
+                  "min": 128.0,
+                  "max": 128.0,
+                  "n": 3
+                }
+              }
+            }
+          ]
+        },
+        "wall_s": 42.0,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              9.58,
+              11.97,
+              12.64
+            ],
+            "others_pcpu": 185.6,
+            "top_others": [
+              "47.0 idf.py",
+              "33.7 Google Chrome Helper (Aperitif Renderer)",
+              "32.0 ampdaemon",
+              "15.8 ampscansvc"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              10.47,
+              11.94,
+              12.6
+            ],
+            "others_pcpu": 130.7,
+            "top_others": [
+              "29.4 ampdaemon",
+              "16.5 WindowServer",
+              "12.1 iTerm2",
+              "10.2 idf_tools.py export"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "gpu",
+      "kind": "iag_app",
+      "raw": {
+        "app": "IA Gallery",
+        "package": "com.bitlakelab.iagallery",
+        "platform": "macos",
+        "model": "E2B",
+        "settings": {
+          "backend": "gpu",
+          "prefill": [
+            128,
+            512,
+            1024
+          ],
+          "decode": 128,
+          "runs": 3,
+          "warmup": 0,
+          "reload": 1,
+          "threads": 0
+        },
+        "bench_id": "bench-e2b-gpu-1797626856",
+        "launch": "IAG_DATA_DIR=<scratch> ./gradlew :composeApp:run --args=\"--iag-route=benchmark:gemma-4-e2b-it --iag-bench-run=1 --iag-bench-exit=1 --iag-bench-id=bench-e2b-gpu-1797626856 --iag-bench-backend=gpu --iag-bench-prefill=128,512,1024 --iag-bench-decode=128 --iag-bench-runs=3 --iag-bench-warmup=0 --iag-bench-reload=1 --iag-bench-context=4096 --iag-bench-sessions=0 --iag-download=1 --iag-accept-license=1 --iag-bench-out=<host path>\"",
+        "exit_code": 0,
+        "sampled_peak": {
+          "resident": 659505152,
+          "footprint": 840957952,
+          "note": "the app's JVM: ps rss and footprint every ~1 s"
+        },
+        "result": {
+          "format": "iagallery-benchmark/1",
+          "id": "bench-e2b-gpu-1797626856",
+          "status": "done",
+          "error": null,
+          "started_at": "2026-12-18T20:47:38.245308Z",
+          "ended_at": "2026-12-18T20:47:52.921402Z",
+          "app": {
+            "package_name": "com.bitlakelab.iagallery",
+            "client": "cavs-mesh",
+            "runtime": "0.6.0"
+          },
+          "platform": {
+            "os": "desktop",
+            "description": "Mac OS X 27.2.1 \u00b7 aarch64",
+            "emulator": false,
+            "ram_bytes": 51539607552,
+            "peak_rss_bytes": null,
+            "runtime_device": {
+              "cpu": {
+                "arch": "aarch64",
+                "cores": 18,
+                "features": [
+                  "neon",
+                  "i8mm"
+                ]
+              },
+              "engines": [
+                "mock",
+                "onnx",
+                "native"
+              ],
+              "gpus": [
+                {
+                  "backend": "metal",
+                  "kind": "IntegratedGpu",
+                  "memory": 0,
+                  "name": "Apple M5 Pro"
+                }
+              ],
+              "memory": {
+                "available": 10828431360,
+                "total": 51539607552
+              },
+              "version": "0.6.0"
+            }
+          },
+          "model": {
+            "id": "gemma-4-e2b-it",
+            "name": "Gemma 4 E2B",
+            "ref": "gemma-4-e2b-it",
+            "catalog_bytes": 2687580471,
+            "bytes_on_disk": 2702502388
+          },
+          "settings": {
+            "model": "gemma-4-e2b-it",
+            "backend": "gpu",
+            "prefill": [
+              128,
+              512,
+              1024
+            ],
+            "decode": 128,
+            "runs": 3,
+            "warmup": 0,
+            "reload": true,
+            "threads": null,
+            "context": 4096,
+            "sessions": 0,
+            "out": "/Volumes/Data/iagallery/ours/work/macos-j8bmq_m6/bench-e2b-gpu-1797626856.json",
+            "exit": true,
+            "id": "bench-e2b-gpu-1797626856"
+          },
+          "prepare": {
+            "wall_ms": 341,
+            "load_ms": 291,
+            "engine": "native",
+            "device": "metal",
+            "bytes_fetched": 0,
+            "offline": false,
+            "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+          },
+          "results": [
+            {
+              "prefill_tokens": 128,
+              "prompt": "perf/p128.txt",
+              "exact_prompt": true,
+              "prompt_sha256": "97df735fab2cb078814643bd0c872cc3a63059c92218e697e0b9fbd7e244aab6",
+              "prompt_characters": 608,
+              "runs": [
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 281,
+                    "load_ms": 248,
+                    "engine": "native",
+                    "device": "metal",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 54,
+                  "prefill_ms": 52,
+                  "prefill_tps": 2628.2721508666586,
+                  "decode_ms": 1123,
+                  "decode_tps": 114.00345394839384,
+                  "prompt_tokens": 137,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 1178,
+                  "wall_ttft_ms": 56,
+                  "wall_decode_tps": 113.19073083778966,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "metal"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 263,
+                    "load_ms": 232,
+                    "engine": "native",
+                    "device": "metal",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 37,
+                  "prefill_ms": 36,
+                  "prefill_tps": 3837.8172064472524,
+                  "decode_ms": 1127,
+                  "decode_tps": 113.57911951812554,
+                  "prompt_tokens": 137,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 1163,
+                  "wall_ttft_ms": 37,
+                  "wall_decode_tps": 112.7886323268206,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "metal"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 284,
+                    "load_ms": 254,
+                    "engine": "native",
+                    "device": "metal",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 47,
+                  "prefill_ms": 45,
+                  "prefill_tps": 3025.9748354631706,
+                  "decode_ms": 1097,
+                  "decode_tps": 116.70275515502213,
+                  "prompt_tokens": 137,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 1143,
+                  "wall_ttft_ms": 47,
+                  "wall_decode_tps": 115.87591240875912,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "metal"
+                }
+              ],
+              "summary": {
+                "prefill_tps": {
+                  "avg": 3164.0213975923602,
+                  "median": 3025.9748354631706,
+                  "min": 2628.2721508666586,
+                  "max": 3837.8172064472524,
+                  "n": 3
+                },
+                "decode_tps": {
+                  "avg": 114.7617762071805,
+                  "median": 114.00345394839384,
+                  "min": 113.57911951812554,
+                  "max": 116.70275515502213,
+                  "n": 3
+                },
+                "ttft_ms": {
+                  "avg": 46.0,
+                  "median": 47.0,
+                  "min": 37.0,
+                  "max": 54.0,
+                  "n": 3
+                },
+                "wall_ttft_ms": {
+                  "avg": 46.666666666666664,
+                  "median": 47.0,
+                  "min": 37.0,
+                  "max": 56.0,
+                  "n": 3
+                },
+                "wall_decode_tps": {
+                  "avg": 113.95175852445647,
+                  "median": 113.19073083778966,
+                  "min": 112.7886323268206,
+                  "max": 115.87591240875912,
+                  "n": 3
+                },
+                "latency_ms": {
+                  "avg": 1161.3333333333333,
+                  "median": 1163.0,
+                  "min": 1143.0,
+                  "max": 1178.0,
+                  "n": 3
+                },
+                "load_ms": {
+                  "avg": 244.66666666666666,
+                  "median": 248.0,
+                  "min": 232.0,
+                  "max": 254.0,
+                  "n": 3
+                },
+                "completion_tokens": {
+                  "avg": 128.0,
+                  "median": 128.0,
+                  "min": 128.0,
+                  "max": 128.0,
+                  "n": 3
+                }
+              }
+            },
+            {
+              "prefill_tokens": 512,
+              "prompt": "perf/p512.txt",
+              "exact_prompt": true,
+              "prompt_sha256": "88552e0d3aa5f2335be1bd45048b122c01eb0aa75341dcaf22b17226853ae15a",
+              "prompt_characters": 2386,
+              "runs": [
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 249,
+                    "load_ms": 219,
+                    "engine": "native",
+                    "device": "metal",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 89,
+                  "prefill_ms": 87,
+                  "prefill_tps": 5983.797255258615,
+                  "decode_ms": 1167,
+                  "decode_tps": 109.65854001219523,
+                  "prompt_tokens": 521,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 1256,
+                  "wall_ttft_ms": 89,
+                  "wall_decode_tps": 108.82604970008569,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "metal"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 257,
+                    "load_ms": 228,
+                    "engine": "native",
+                    "device": "metal",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 88,
+                  "prefill_ms": 86,
+                  "prefill_tps": 6080.1181013343285,
+                  "decode_ms": 1201,
+                  "decode_tps": 106.61290861784566,
+                  "prompt_tokens": 521,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 1288,
+                  "wall_ttft_ms": 88,
+                  "wall_decode_tps": 105.83333333333333,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "metal"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 282,
+                    "load_ms": 248,
+                    "engine": "native",
+                    "device": "metal",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 92,
+                  "prefill_ms": 89,
+                  "prefill_tps": 5838.047453935621,
+                  "decode_ms": 1215,
+                  "decode_tps": 105.31942999689508,
+                  "prompt_tokens": 521,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 1310,
+                  "wall_ttft_ms": 92,
+                  "wall_decode_tps": 104.26929392446634,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "metal"
+                }
+              ],
+              "summary": {
+                "prefill_tps": {
+                  "avg": 5967.320936842855,
+                  "median": 5983.797255258615,
+                  "min": 5838.047453935621,
+                  "max": 6080.1181013343285,
+                  "n": 3
+                },
+                "decode_tps": {
+                  "avg": 107.19695954231197,
+                  "median": 106.61290861784566,
+                  "min": 105.31942999689508,
+                  "max": 109.65854001219523,
+                  "n": 3
+                },
+                "ttft_ms": {
+                  "avg": 89.66666666666667,
+                  "median": 89.0,
+                  "min": 88.0,
+                  "max": 92.0,
+                  "n": 3
+                },
+                "wall_ttft_ms": {
+                  "avg": 89.66666666666667,
+                  "median": 89.0,
+                  "min": 88.0,
+                  "max": 92.0,
+                  "n": 3
+                },
+                "wall_decode_tps": {
+                  "avg": 106.3095589859618,
+                  "median": 105.83333333333333,
+                  "min": 104.26929392446634,
+                  "max": 108.82604970008569,
+                  "n": 3
+                },
+                "latency_ms": {
+                  "avg": 1284.6666666666667,
+                  "median": 1288.0,
+                  "min": 1256.0,
+                  "max": 1310.0,
+                  "n": 3
+                },
+                "load_ms": {
+                  "avg": 231.66666666666666,
+                  "median": 228.0,
+                  "min": 219.0,
+                  "max": 248.0,
+                  "n": 3
+                },
+                "completion_tokens": {
+                  "avg": 128.0,
+                  "median": 128.0,
+                  "min": 128.0,
+                  "max": 128.0,
+                  "n": 3
+                }
+              }
+            },
+            {
+              "prefill_tokens": 1024,
+              "prompt": "perf/p1024.txt",
+              "exact_prompt": true,
+              "prompt_sha256": "07fbe52596ef9289668d8f40a75d731d0e07d1f30d6440825506472c10c4e8ec",
+              "prompt_characters": 4836,
+              "runs": [
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 420,
+                    "load_ms": 368,
+                    "engine": "native",
+                    "device": "metal",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 158,
+                  "prefill_ms": 154,
+                  "prefill_tps": 6722.213319645961,
+                  "decode_ms": 1143,
+                  "decode_tps": 112.03172186607017,
+                  "prompt_tokens": 1033,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 1300,
+                  "wall_ttft_ms": 158,
+                  "wall_decode_tps": 111.20840630472854,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "metal"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 297,
+                    "load_ms": 264,
+                    "engine": "native",
+                    "device": "metal",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 156,
+                  "prefill_ms": 152,
+                  "prefill_tps": 6796.164410598858,
+                  "decode_ms": 1142,
+                  "decode_tps": 112.12241087541975,
+                  "prompt_tokens": 1033,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 1297,
+                  "wall_ttft_ms": 156,
+                  "wall_decode_tps": 111.30587204206836,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "metal"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 264,
+                    "load_ms": 231,
+                    "engine": "native",
+                    "device": "metal",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 146,
+                  "prefill_ms": 142,
+                  "prefill_tps": 7263.2202843447385,
+                  "decode_ms": 1132,
+                  "decode_tps": 113.02815825383618,
+                  "prompt_tokens": 1033,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 1278,
+                  "wall_ttft_ms": 146,
+                  "wall_decode_tps": 112.19081272084806,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "metal"
+                }
+              ],
+              "summary": {
+                "prefill_tps": {
+                  "avg": 6927.1993381965185,
+                  "median": 6796.164410598858,
+                  "min": 6722.213319645961,
+                  "max": 7263.2202843447385,
+                  "n": 3
+                },
+                "decode_tps": {
+                  "avg": 112.39409699844202,
+                  "median": 112.12241087541975,
+                  "min": 112.03172186607017,
+                  "max": 113.02815825383618,
+                  "n": 3
+                },
+                "ttft_ms": {
+                  "avg": 153.33333333333334,
+                  "median": 156.0,
+                  "min": 146.0,
+                  "max": 158.0,
+                  "n": 3
+                },
+                "wall_ttft_ms": {
+                  "avg": 153.33333333333334,
+                  "median": 156.0,
+                  "min": 146.0,
+                  "max": 158.0,
+                  "n": 3
+                },
+                "wall_decode_tps": {
+                  "avg": 111.56836368921499,
+                  "median": 111.30587204206836,
+                  "min": 111.20840630472854,
+                  "max": 112.19081272084806,
+                  "n": 3
+                },
+                "latency_ms": {
+                  "avg": 1291.6666666666667,
+                  "median": 1297.0,
+                  "min": 1278.0,
+                  "max": 1300.0,
+                  "n": 3
+                },
+                "load_ms": {
+                  "avg": 287.6666666666667,
+                  "median": 264.0,
+                  "min": 231.0,
+                  "max": 368.0,
+                  "n": 3
+                },
+                "completion_tokens": {
+                  "avg": 128.0,
+                  "median": 128.0,
+                  "min": 128.0,
+                  "max": 128.0,
+                  "n": 3
+                }
+              }
+            }
+          ]
+        },
+        "wall_s": 17.9,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              10.47,
+              11.94,
+              12.6
+            ],
+            "others_pcpu": 132.8,
+            "top_others": [
+              "38.3 ampdaemon",
+              "15.0 WindowServer",
+              "10.2 idf_tools.py export",
+              "10.1 iTerm2"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              9.51,
+              11.64,
+              12.47
+            ],
+            "others_pcpu": 437.5,
+            "top_others": [
+              "98.1 rustc",
+              "87.4 java",
+              "79.6 ldgen.py",
+              "33.7 ampdaemon"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "hwcap_shim": false,
+  "host_at_end": {
+    "model": "Mac17,8",
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      9.51,
+      11.64,
+      12.47
+    ],
+    "top_processes_pcpu": [
+      "91.2 Python",
+      "37.3 java",
+      "33.3 Python",
+      "31.7 ampdaemon",
+      "21.3 rustc",
+      "14.4 fseventsd",
+      "12.8 iTerm2",
+      "11.5 ampscansvc"
+    ]
+  },
+  "ended_at": "2026-12-18T14:47:54-06:00",
+  "load_note": "final run: declared quiet machine (no builds running)"
+}

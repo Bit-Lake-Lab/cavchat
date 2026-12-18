@@ -33,6 +33,7 @@
 #include "engine.h"
 #include "conversation.h"
 #include "../../common/minijson.h"
+#include "../../common/memsample.h"
 
 #define MAX_RUNS 32
 
@@ -660,6 +661,9 @@ int main(int argc, char** argv) {
   LiteRtLmStatusCode st;
   double started_at = wall_epoch_s();
   MemInfo mem_start = mem_now(), mem_loaded = {-1, -1, -1};
+  MemSampler sampler;
+  mem_sampler_start(&sampler);
+  MemSample split_loaded = {-1, -1, -1, -1};
   double t_settings = 0, t_engine = 0, eng_init_s = 0.0 / 0.0;
   long long prompt_tokens = -1;
   Run runs[MAX_RUNS];
@@ -700,6 +704,7 @@ int main(int argc, char** argv) {
   }
   t_engine = now_s() - t1;
   mem_loaded = mem_now();
+  split_loaded = mem_sample(NULL);
 
   if (prompt) {
     LiteRtLmTokenizeResult* tr = NULL;
@@ -712,26 +717,42 @@ int main(int argc, char** argv) {
   }
 
   if (a.media_jsonl) {
-    // Media mode: every line {"id", "prompt", "image" | "audio"} once, the file beside
-    // the JSONL, in a fresh conversation.
+    // Media mode: every line {"id", "prompt", "image" | "audio"}, the file beside the
+    // JSONL, each in a fresh conversation.
     FILE* f = fopen(a.media_jsonl, "r");
     if (!f) { snprintf(error, sizeof error, "cannot read %s", a.media_jsonl); goto out; }
     char* line = NULL;
     size_t cap = 0;
-    while (getline(&line, &cap, f) > 0 && nanswers < MAX_ANSWERS) {
-      char* text = mj_string(line, "prompt");
-      if (!text[0]) { free(text); continue; }
-      char* image = mj_string(line, "image");
-      char* audio_file = mj_string(line, "audio");
-      char* path = mj_beside(a.media_jsonl, image[0] ? image : audio_file);
-      Answer* an = &answers[nanswers++];
-      an->id = mj_string(line, "id");
-      char* msg = media_message_json(path, image[0] != 0, text);
-      memset(&an->run, 0, sizeof an->run);
-      an->run.eng_ttft_s = an->run.eng_prefill_tps = an->run.eng_decode_tps = 0.0 / 0.0;
-      one_run_conversation(engine, &a, msg, &an->run);
-      if (a.verbose) fprintf(stderr, "%s: %s\n", an->id, an->run.ok ? an->run.finish_reason : an->run.error);
-      free(msg); free(path); free(image); free(audio_file); free(text);
+    // Pass 0: the first image case and the first sound case once each, as "first:<id>"
+    // (the first use of an encoder). Pass 1: every case.
+    for (int pass = 0; pass < 2; pass++) {
+      bool seen_image = false, seen_audio = false;
+      rewind(f);
+      while (getline(&line, &cap, f) > 0 && nanswers < MAX_ANSWERS) {
+        char* text = mj_string(line, "prompt");
+        if (!text[0]) { free(text); continue; }
+        char* image = mj_string(line, "image");
+        char* audio_file = mj_string(line, "audio");
+        bool is_image = image[0] != 0;
+        if (pass == 0 && (is_image ? seen_image : seen_audio)) { free(text); free(image); free(audio_file); continue; }
+        if (is_image) seen_image = true; else seen_audio = true;
+        char* path = mj_beside(a.media_jsonl, is_image ? image : audio_file);
+        Answer* an = &answers[nanswers++];
+        char* id = mj_string(line, "id");
+        if (pass == 0) {
+          an->id = (char*)malloc(strlen(id) + 7);
+          sprintf(an->id, "first:%s", id);
+          free(id);
+        } else {
+          an->id = id;
+        }
+        char* msg = media_message_json(path, is_image, text);
+        memset(&an->run, 0, sizeof an->run);
+        an->run.eng_ttft_s = an->run.eng_prefill_tps = an->run.eng_decode_tps = 0.0 / 0.0;
+        one_run_conversation(engine, &a, msg, &an->run);
+        if (a.verbose) fprintf(stderr, "%s: %s\n", an->id, an->run.ok ? an->run.finish_reason : an->run.error);
+        free(msg); free(path); free(image); free(audio_file); free(text);
+      }
     }
     free(line);
     fclose(f);
@@ -799,6 +820,8 @@ int main(int argc, char** argv) {
 
 out:;
   MemInfo mem_end = mem_now();
+  MemSample split_end = mem_sample(NULL);
+  MemPeaks peaks = mem_sampler_stop(&sampler);
   // ---- JSON
   fprintf(o, "{\n  \"harness\": \"litert_bench\",\n  \"litert_lm_c_api\": \"%d.%d.%d\",\n", vmaj, vmin, vpat);
   fprintf(o, "  \"started_at_unix\": %.3f,\n", started_at);
@@ -864,6 +887,7 @@ out:;
              "\"phys_footprint_after_load_bytes\": %lld, \"phys_footprint_at_end_bytes\": %lld, \"rss_at_start_bytes\": %lld},\n",
           mem_end.peak_rss_bytes, mem_loaded.rss_bytes, mem_end.rss_bytes, mem_loaded.phys_footprint,
           mem_end.phys_footprint, mem_start.rss_bytes);
+  mem_json(o, split_loaded, split_end, peaks);
   if (a.media_jsonl) {
     fputs("  \"vision_backend\": ", o); json_str(o, vision);
     fputs(",\n  \"audio_backend\": ", o); json_str(o, audio); fputs(",\n", o);

@@ -33,6 +33,8 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import adbui  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "common"))
+import procmem  # noqa: E402
 import gallery_results  # noqa: E402
 
 PKG = "com.google.ai.edge.gallery"
@@ -181,14 +183,22 @@ def set_number_fields(values: list[int]) -> None:
         adbui.sh("input keyevent " + " ".join(["KEYCODE_DEL"] * 6))
         adbui.sh(f"input text {value}")
         time.sleep(0.3)
-    # Hide the keyboard; BACK without a keyboard would leave the Benchmark screen.
-    if keyboard_shown():
+    # Hide the keyboard only if it hides the Benchmark button. BACK without a visible
+    # keyboard leaves the Benchmark screen, and the IME can report itself shown while it
+    # draws nothing (seen on the emulator with a hardware keyboard attached).
+    def read() -> tuple[list[str], bool]:
+        nodes = adbui.dump()
+        nums = [n.text for n in sorted(
+            (n for n in nodes if n.clickable and re.fullmatch(r"\d+", n.text or "")),
+            key=lambda n: n.bounds[1],
+        )[:3]]
+        return nums, adbui.find("Benchmark", nodes, exact=True) is not None
+
+    got, button = read()
+    if keyboard_shown() and not button:
         adbui.sh("input keyevent KEYCODE_BACK")
         time.sleep(0.5)
-    got = [n.text for n in sorted(
-        (n for n in adbui.dump() if n.clickable and re.fullmatch(r"\d+", n.text or "")),
-        key=lambda n: n.bounds[1],
-    )[:3]]
+        got, button = read()
     if got != [str(v) for v in values]:
         raise RuntimeError(f"fields are {got}, wanted {values}")
 
@@ -200,6 +210,13 @@ def run_one(accelerator: str, prefill: int, decode: int, runs: int, timeout: flo
     pid = app_pid()
     since = adbui.sh("date +'%m-%d %H:%M:%S.000'", check=False).strip()  # device clock, for logcat -T
     t0 = time.time()
+    sampler = procmem.start([adbui.ADB, "-s", adbui.SERIAL], pid) if pid else None
+    res = run_wait(pid, since, before, t0, timeout)
+    res["memory_peak"] = procmem.peaks(sampler) if sampler else None
+    return res
+
+
+def run_wait(pid: str, since: str, before: set, t0: float, timeout: float) -> dict:
     adbui.tap("Benchmark", exact=True)
     adbui.tap("Continue")
     while time.time() - t0 < timeout:

@@ -17,6 +17,10 @@
 //   --media-jsonl FILE    each line {"id", "prompt", "image" | "audio"} (a PNG or WAV
 //                         beside FILE): one greedy answer each, the file sent as an
 //                         OpenAI content part (image_url data URI, input_audio).
+//   --installed           print what the data directory holds (cavs_mesh_installed);
+//   --remove              delete --model from the data directory (cavs_mesh_remove):
+//                         used to take a model the benchmark downloaded into an app's
+//                         own data back out, with the app stopped.
 //
 // Timings are taken twice: on our wall clock around the C calls, and as the engine
 // reports them (mesh.timings).
@@ -35,6 +39,7 @@
 
 #include "cavs_mesh.h"
 #include "../../common/minijson.h"
+#include "../../common/memsample.h"
 
 #define MAX_RUNS 32
 #define MAX_ANSWERS 256
@@ -349,13 +354,44 @@ static void raw_or_null(FILE* o, const char* s) { fputs(s && *s ? s : "null", o)
 
 // ---------------------------------------------------------------- main
 
+// --installed / --remove: one call on a data directory, its JSON on stdout.
+static int maintenance(int argc, char** argv) {
+  // The source is required by the config; neither call contacts it.
+  const char *dir = NULL, *model = NULL, *source = "http://127.0.0.1:8787";
+  bool remove = false;
+  for (int i = 1; i < argc; i++) {
+    if (!strcmp(argv[i], "--data-dir") && i + 1 < argc) dir = argv[++i];
+    else if (!strcmp(argv[i], "--model") && i + 1 < argc) model = argv[++i];
+    else if (!strcmp(argv[i], "--source") && i + 1 < argc) source = argv[++i];
+    else if (!strcmp(argv[i], "--remove")) remove = true;
+  }
+  if (!dir || (remove && !model)) usage();
+  char cfg[4096];
+  snprintf(cfg, sizeof cfg, "{\"data_dir\": \"%s\", \"source\": \"%s\"}", dir, source);
+  char* err = NULL;
+  CavsMesh* mesh = cavs_mesh_open(cfg, &err);
+  if (!mesh) { fprintf(stderr, "open: %s\n", err ? err : "?"); return 1; }
+  char* out = remove ? cavs_mesh_remove(mesh, model, &err) : cavs_mesh_installed(mesh, &err);
+  int rc = 0;
+  if (out) { puts(out); cavs_mesh_free_string(out); }
+  else { fprintf(stderr, "%s: %s\n", remove ? "remove" : "installed", err ? err : "?"); rc = 1; }
+  if (err) cavs_mesh_free_string(err);
+  cavs_mesh_close(mesh);
+  return rc;
+}
+
 int main(int argc, char** argv) {
+  for (int i = 1; i < argc; i++)
+    if (!strcmp(argv[i], "--installed") || !strcmp(argv[i], "--remove")) return maintenance(argc, argv);
   Args a = parse(argc, argv);
   FILE* o = a.out ? fopen(a.out, "w") : stdout;
   if (!o) { perror(a.out); return 2; }
   double started_at = wall_epoch_s();
   char error[4096] = {0};
   MemInfo mem_start = mem_now(), mem_loaded = {-1, -1, -1};
+  MemSampler sampler;
+  mem_sampler_start(&sampler);
+  MemSample split_loaded = {-1, -1, -1, -1};
   CavsMesh* mesh = NULL;
   char *ensure = NULL, *device_info = NULL, *installed = NULL, *prompt = NULL, *unload = NULL;
   double t_open = 0.0 / 0.0, t_ensure = 0.0 / 0.0, t_unload = 0.0 / 0.0;
@@ -409,6 +445,7 @@ int main(int argc, char** argv) {
     ensure = cavs_mesh_ensure_progress(mesh, a.model, opts, on_event, &pr, &err);
     t_ensure = now_s() - pr.t0;
     mem_loaded = mem_now();
+    split_loaded = mem_sample(NULL);
     if (!ensure) {
       snprintf(error, sizeof error, "ensure: %s", err ? err : "");
       if (err) cavs_mesh_free_string(err);
@@ -426,18 +463,35 @@ int main(int argc, char** argv) {
     if (!f) { snprintf(error, sizeof error, "cannot read %s", a.media_jsonl); goto out; }
     char* line = NULL;
     size_t cap = 0;
-    while (getline(&line, &cap, f) > 0 && nanswers < MAX_ANSWERS) {
-      char* text = mj_string(line, "prompt");
-      if (!text[0]) { free(text); continue; }
-      char* image = mj_string(line, "image");
-      char* audio = mj_string(line, "audio");
-      char* path = mj_beside(a.media_jsonl, image[0] ? image : audio);
-      Answer* an = &answers[nanswers++];
-      an->id = mj_string(line, "id");
-      char* req = media_request(path, image[0] != 0, text, a.max_tokens, an->run.error, sizeof an->run.error);
-      if (req) one_request(mesh, &a, req, true, &an->run);
-      if (a.verbose) fprintf(stderr, "%s: %s\n", an->id, an->run.ok ? an->run.finish_reason : an->run.error);
-      free(req); free(path); free(image); free(audio); free(text);
+    // Pass 0: the first image case and the first sound case once each, as "first:<id>":
+    // the turn that prepares a tower (loaded lazily on the first image or sound). Pass 1:
+    // every case, with the towers ready.
+    for (int pass = 0; pass < 2; pass++) {
+      bool seen_image = false, seen_audio = false;
+      rewind(f);
+      while (getline(&line, &cap, f) > 0 && nanswers < MAX_ANSWERS) {
+        char* text = mj_string(line, "prompt");
+        if (!text[0]) { free(text); continue; }
+        char* image = mj_string(line, "image");
+        char* audio = mj_string(line, "audio");
+        bool is_image = image[0] != 0;
+        if (pass == 0 && (is_image ? seen_image : seen_audio)) { free(text); free(image); free(audio); continue; }
+        if (is_image) seen_image = true; else seen_audio = true;
+        char* path = mj_beside(a.media_jsonl, is_image ? image : audio);
+        Answer* an = &answers[nanswers++];
+        char* id = mj_string(line, "id");
+        if (pass == 0) {
+          an->id = (char*)malloc(strlen(id) + 7);
+          sprintf(an->id, "first:%s", id);
+          free(id);
+        } else {
+          an->id = id;
+        }
+        char* req = media_request(path, is_image, text, a.max_tokens, an->run.error, sizeof an->run.error);
+        if (req) one_request(mesh, &a, req, true, &an->run);
+        if (a.verbose) fprintf(stderr, "%s: %s\n", an->id, an->run.ok ? an->run.finish_reason : an->run.error);
+        free(req); free(path); free(image); free(audio); free(text);
+      }
     }
     free(line);
     fclose(f);
@@ -494,6 +548,8 @@ int main(int argc, char** argv) {
 
 out:;
   MemInfo mem_end = mem_now();
+  MemSample split_end = mem_sample(NULL);
+  MemPeaks peaks = mem_sampler_stop(&sampler);
   if (mesh && ensure) {
     char* err = NULL;
     double t0 = now_s();
@@ -581,6 +637,7 @@ out:;
              "\"phys_footprint_after_load_bytes\": %lld, \"phys_footprint_at_end_bytes\": %lld, \"rss_at_start_bytes\": %lld},\n",
           mem_end.peak_rss_bytes, mem_loaded.rss_bytes, mem_end.rss_bytes, mem_loaded.phys_footprint,
           mem_end.phys_footprint, mem_start.rss_bytes);
+  mem_json(o, split_loaded, split_end, peaks);
   if (a.prompts_jsonl || a.tools_jsonl || a.media_jsonl) {
     fputs("  \"answers\": [", o);
     for (int i = 0; i < nanswers; i++) {

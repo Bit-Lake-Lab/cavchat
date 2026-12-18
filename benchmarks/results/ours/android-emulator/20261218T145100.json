@@ -1,0 +1,720 @@
+{
+  "side": "ours",
+  "platform": "android-emulator",
+  "started_at": "2026-12-18T14:51:01-06:00",
+  "runtime": {
+    "cavs_mesh": {
+      "commit": "2ffd0bdfc4d0494974ba660223887253fd138b62",
+      "tree": "clean",
+      "library": "libmesh_ffi.so aarch64-linux-android",
+      "engine": "native",
+      "features": "jni,native-gpu (as scripts/build-sdk.sh)"
+    },
+    "source": "http://127.0.0.1:8787 (adb reverse to the host's server)",
+    "requires": "signed-by <keys/iagallery.key.pub>",
+    "harness": "benchmarks/ours/harness/mesh_bench.c"
+  },
+  "models": {
+    "E2B": {
+      "model": "gemma-4-e2b-it",
+      "catalog_bytes": 2687580471
+    }
+  },
+  "method": {
+    "sampler": "greedy (temperature 0)",
+    "max_tokens": 128,
+    "runs": 3,
+    "warmup_runs": 1,
+    "aggregate": "median",
+    "prompts": [
+      {
+        "file": "perf/p128.txt",
+        "tokens": 128,
+        "characters": 608,
+        "sha256": "97df735fab2cb078814643bd0c872cc3a63059c92218e697e0b9fbd7e244aab6"
+      },
+      {
+        "file": "perf/p512.txt",
+        "tokens": 512,
+        "characters": 2386,
+        "sha256": "88552e0d3aa5f2335be1bd45048b122c01eb0aa75341dcaf22b17226853ae15a"
+      },
+      {
+        "file": "perf/p1024.txt",
+        "tokens": 1024,
+        "characters": 4836,
+        "sha256": "07fbe52596ef9289668d8f40a75d731d0e07d1f30d6440825506472c10c4e8ec"
+      }
+    ],
+    "threads": "engine default",
+    "chat_template": "model's own (cavs_mesh_chat_stream), thinking off",
+    "prompt_reuse": "off: no session, engine_args.sessions 0 (the engine keeps 4 conversations by default and reuses a shared prefix; off here so every run reads its whole prompt)",
+    "context": 4096
+  },
+  "host": {
+    "model": "Mac17,8",
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      5.98,
+      9.04,
+      11.22
+    ],
+    "top_processes_pcpu": [
+      "43.2 qemu-system-aarch64",
+      "36.9 ampdaemon",
+      "20.6 syspolicyd",
+      "17.5 ampscansvc",
+      "13.7 Google Chrome Helper (Aperitif Renderer)",
+      "11.2 iTerm2",
+      "7.6 com.cisco.endpoint.svc.securityextension",
+      "7.2 WindowServer"
+    ]
+  },
+  "entries": [
+    {
+      "model": "-",
+      "backend": "-",
+      "kind": "app_size",
+      "app": "IA Gallery",
+      "sizes": {
+        "package": "com.bitlakelab.iagallery",
+        "apk_bytes": 65245630,
+        "native_lib_bytes_by_abi": {
+          "arm64-v8a": 55180568,
+          "x86_64": 58651096
+        },
+        "installed_bytes": 120471552,
+        "version": "0.1.0",
+        "apk_release_unsigned_bytes": 53243257,
+        "note": "debug APK installed; the release APK (unsigned, not minified) only measured"
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "iag_app",
+      "raw": {
+        "app": "IA Gallery",
+        "package": "com.bitlakelab.iagallery",
+        "platform": "android",
+        "model": "E2B",
+        "settings": {
+          "backend": "cpu",
+          "prefill": [
+            128,
+            512,
+            1024
+          ],
+          "decode": 128,
+          "runs": 3,
+          "warmup": 0,
+          "reload": 1,
+          "threads": 0
+        },
+        "bench_id": "bench-e2b-cpu-1797627062",
+        "launch": "am start -S -W -n com.bitlakelab.iagallery/.MainActivity --es iag-route benchmark:gemma-4-e2b-it --es iag-bench-run 1 --es iag-bench-exit 1 --es iag-bench-id bench-e2b-cpu-1797627062 --es iag-bench-backend cpu --es iag-bench-prefill 128,512,1024 --es iag-bench-decode 128 --es iag-bench-runs 3 --es iag-bench-warmup 0 --es iag-bench-reload 1 --es iag-bench-context 4096 --es iag-bench-sessions 0 --es iag-download 1 --es iag-accept-license 1",
+        "sampled_peak": {
+          "resident": 1943998464,
+          "hwm": 1987739648,
+          "anon": 1777221632,
+          "file": 227667968,
+          "samples": 337,
+          "note": "the app's /proc/<pid>/status every 100 ms on the device; anon includes RssShmem"
+        },
+        "result": {
+          "format": "iagallery-benchmark/1",
+          "id": "bench-e2b-cpu-1797627062",
+          "status": "done",
+          "error": null,
+          "started_at": "2026-12-18T20:51:04.396167Z",
+          "ended_at": "2026-12-18T20:51:40.821766Z",
+          "app": {
+            "package_name": "com.bitlakelab.iagallery",
+            "client": "cavs-mesh",
+            "runtime": "0.6.0"
+          },
+          "platform": {
+            "os": "android",
+            "description": "Android 15 (API 35) \u00b7 Google sdk_gphone64_arm64 \u00b7 emulator",
+            "emulator": true,
+            "ram_bytes": 16750374912,
+            "peak_rss_bytes": 1987739648,
+            "runtime_device": {
+              "cpu": {
+                "arch": "aarch64",
+                "cores": 8,
+                "features": [
+                  "neon",
+                  "dotprod"
+                ]
+              },
+              "engines": [
+                "mock",
+                "onnx",
+                "native"
+              ],
+              "gpus": [
+                {
+                  "backend": "vulkan",
+                  "kind": "IntegratedGpu",
+                  "memory": 0,
+                  "name": "Apple M5 Pro"
+                }
+              ],
+              "memory": {
+                "available": 14713585664,
+                "total": 16750374912
+              },
+              "version": "0.6.0"
+            }
+          },
+          "model": {
+            "id": "gemma-4-e2b-it",
+            "name": "Gemma 4 E2B",
+            "ref": "gemma-4-e2b-it",
+            "catalog_bytes": 2687580471,
+            "bytes_on_disk": 2702502388
+          },
+          "settings": {
+            "model": "gemma-4-e2b-it",
+            "backend": "cpu",
+            "prefill": [
+              128,
+              512,
+              1024
+            ],
+            "decode": 128,
+            "runs": 3,
+            "warmup": 0,
+            "reload": true,
+            "threads": null,
+            "context": 4096,
+            "sessions": 0,
+            "out": null,
+            "exit": true,
+            "id": "bench-e2b-cpu-1797627062"
+          },
+          "prepare": {
+            "wall_ms": 1138,
+            "load_ms": 539,
+            "engine": "native",
+            "device": "cpu",
+            "bytes_fetched": 0,
+            "offline": false,
+            "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+          },
+          "results": [
+            {
+              "prefill_tokens": 128,
+              "prompt": "perf/p128.txt",
+              "exact_prompt": true,
+              "prompt_sha256": "97df735fab2cb078814643bd0c872cc3a63059c92218e697e0b9fbd7e244aab6",
+              "prompt_characters": 608,
+              "runs": [
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 1052,
+                    "load_ms": 468,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 176,
+                  "prefill_ms": 173,
+                  "prefill_tps": 793.7450571988911,
+                  "decode_ms": 2063,
+                  "decode_tps": 62.05554253894763,
+                  "prompt_tokens": 137,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 2239,
+                  "wall_ttft_ms": 176,
+                  "wall_decode_tps": 61.560833737275814,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 1033,
+                    "load_ms": 450,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 174,
+                  "prefill_ms": 170,
+                  "prefill_tps": 804.7168956620754,
+                  "decode_ms": 2008,
+                  "decode_tps": 63.74247904606185,
+                  "prompt_tokens": 137,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 2182,
+                  "wall_ttft_ms": 174,
+                  "wall_decode_tps": 63.24701195219124,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 1036,
+                    "load_ms": 451,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 155,
+                  "prefill_ms": 151,
+                  "prefill_tps": 905.9133953142086,
+                  "decode_ms": 1970,
+                  "decode_tps": 64.97287537778757,
+                  "prompt_tokens": 137,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 2125,
+                  "wall_ttft_ms": 155,
+                  "wall_decode_tps": 64.46700507614213,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                }
+              ],
+              "summary": {
+                "prefill_tps": {
+                  "avg": 834.7917827250584,
+                  "median": 804.7168956620754,
+                  "min": 793.7450571988911,
+                  "max": 905.9133953142086,
+                  "n": 3
+                },
+                "decode_tps": {
+                  "avg": 63.59029898759902,
+                  "median": 63.74247904606185,
+                  "min": 62.05554253894763,
+                  "max": 64.97287537778757,
+                  "n": 3
+                },
+                "ttft_ms": {
+                  "avg": 168.33333333333334,
+                  "median": 174.0,
+                  "min": 155.0,
+                  "max": 176.0,
+                  "n": 3
+                },
+                "wall_ttft_ms": {
+                  "avg": 168.33333333333334,
+                  "median": 174.0,
+                  "min": 155.0,
+                  "max": 176.0,
+                  "n": 3
+                },
+                "wall_decode_tps": {
+                  "avg": 63.09161692186973,
+                  "median": 63.24701195219124,
+                  "min": 61.560833737275814,
+                  "max": 64.46700507614213,
+                  "n": 3
+                },
+                "latency_ms": {
+                  "avg": 2182.0,
+                  "median": 2182.0,
+                  "min": 2125.0,
+                  "max": 2239.0,
+                  "n": 3
+                },
+                "load_ms": {
+                  "avg": 456.3333333333333,
+                  "median": 451.0,
+                  "min": 450.0,
+                  "max": 468.0,
+                  "n": 3
+                },
+                "completion_tokens": {
+                  "avg": 128.0,
+                  "median": 128.0,
+                  "min": 128.0,
+                  "max": 128.0,
+                  "n": 3
+                }
+              }
+            },
+            {
+              "prefill_tokens": 512,
+              "prompt": "perf/p512.txt",
+              "exact_prompt": true,
+              "prompt_sha256": "88552e0d3aa5f2335be1bd45048b122c01eb0aa75341dcaf22b17226853ae15a",
+              "prompt_characters": 2386,
+              "runs": [
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 1027,
+                    "load_ms": 435,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 573,
+                  "prefill_ms": 567,
+                  "prefill_tps": 918.4603472999672,
+                  "decode_ms": 1972,
+                  "decode_tps": 64.92498351326417,
+                  "prompt_tokens": 521,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 2547,
+                  "wall_ttft_ms": 573,
+                  "wall_decode_tps": 64.33637284701115,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 1067,
+                    "load_ms": 467,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 573,
+                  "prefill_ms": 569,
+                  "prefill_tps": 916.424289445502,
+                  "decode_ms": 2004,
+                  "decode_tps": 63.8610967502361,
+                  "prompt_tokens": 521,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 2579,
+                  "wall_ttft_ms": 573,
+                  "wall_decode_tps": 63.31006979062811,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 1055,
+                    "load_ms": 468,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 563,
+                  "prefill_ms": 556,
+                  "prefill_tps": 936.9957291536836,
+                  "decode_ms": 2058,
+                  "decode_tps": 62.21134098777817,
+                  "prompt_tokens": 521,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 2622,
+                  "wall_ttft_ms": 563,
+                  "wall_decode_tps": 61.68042739193783,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                }
+              ],
+              "summary": {
+                "prefill_tps": {
+                  "avg": 923.9601219663842,
+                  "median": 918.4603472999672,
+                  "min": 916.424289445502,
+                  "max": 936.9957291536836,
+                  "n": 3
+                },
+                "decode_tps": {
+                  "avg": 63.66580708375948,
+                  "median": 63.8610967502361,
+                  "min": 62.21134098777817,
+                  "max": 64.92498351326417,
+                  "n": 3
+                },
+                "ttft_ms": {
+                  "avg": 569.6666666666666,
+                  "median": 573.0,
+                  "min": 563.0,
+                  "max": 573.0,
+                  "n": 3
+                },
+                "wall_ttft_ms": {
+                  "avg": 569.6666666666666,
+                  "median": 573.0,
+                  "min": 563.0,
+                  "max": 573.0,
+                  "n": 3
+                },
+                "wall_decode_tps": {
+                  "avg": 63.1089566765257,
+                  "median": 63.31006979062811,
+                  "min": 61.68042739193783,
+                  "max": 64.33637284701115,
+                  "n": 3
+                },
+                "latency_ms": {
+                  "avg": 2582.6666666666665,
+                  "median": 2579.0,
+                  "min": 2547.0,
+                  "max": 2622.0,
+                  "n": 3
+                },
+                "load_ms": {
+                  "avg": 456.6666666666667,
+                  "median": 467.0,
+                  "min": 435.0,
+                  "max": 468.0,
+                  "n": 3
+                },
+                "completion_tokens": {
+                  "avg": 128.0,
+                  "median": 128.0,
+                  "min": 128.0,
+                  "max": 128.0,
+                  "n": 3
+                }
+              }
+            },
+            {
+              "prefill_tokens": 1024,
+              "prompt": "perf/p1024.txt",
+              "exact_prompt": true,
+              "prompt_sha256": "07fbe52596ef9289668d8f40a75d731d0e07d1f30d6440825506472c10c4e8ec",
+              "prompt_characters": 4836,
+              "runs": [
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 1136,
+                    "load_ms": 537,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 1219,
+                  "prefill_ms": 1211,
+                  "prefill_tps": 852.7177104830937,
+                  "decode_ms": 2293,
+                  "decode_tps": 55.83330438652759,
+                  "prompt_tokens": 1033,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 3515,
+                  "wall_ttft_ms": 1220,
+                  "wall_decode_tps": 55.33769063180828,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 1053,
+                    "load_ms": 467,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 1165,
+                  "prefill_ms": 1159,
+                  "prefill_tps": 891.6169340348787,
+                  "decode_ms": 2125,
+                  "decode_tps": 60.24415706793375,
+                  "prompt_tokens": 1033,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 3293,
+                  "wall_ttft_ms": 1165,
+                  "wall_decode_tps": 59.68045112781955,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                },
+                {
+                  "warmup": false,
+                  "load": {
+                    "wall_ms": 1045,
+                    "load_ms": 464,
+                    "engine": "native",
+                    "device": "cpu",
+                    "bytes_fetched": 0,
+                    "offline": false,
+                    "manifest_id": "2cfa261124b301581540d5608b7cc2a250e50ad5d75053af6bbba1dbdc5d7e03"
+                  },
+                  "ttft_ms": 1168,
+                  "prefill_ms": 1161,
+                  "prefill_tps": 889.4681543307704,
+                  "decode_ms": 2122,
+                  "decode_tps": 60.320024790700785,
+                  "prompt_tokens": 1033,
+                  "completion_tokens": 128,
+                  "reused_tokens": 0,
+                  "latency_ms": 3293,
+                  "wall_ttft_ms": 1168,
+                  "wall_decode_tps": 59.76470588235294,
+                  "finish_reason": "length",
+                  "engine": "native",
+                  "device": "cpu"
+                }
+              ],
+              "summary": {
+                "prefill_tps": {
+                  "avg": 877.9342662829143,
+                  "median": 889.4681543307704,
+                  "min": 852.7177104830937,
+                  "max": 891.6169340348787,
+                  "n": 3
+                },
+                "decode_tps": {
+                  "avg": 58.79916208172071,
+                  "median": 60.24415706793375,
+                  "min": 55.83330438652759,
+                  "max": 60.320024790700785,
+                  "n": 3
+                },
+                "ttft_ms": {
+                  "avg": 1184.0,
+                  "median": 1168.0,
+                  "min": 1165.0,
+                  "max": 1219.0,
+                  "n": 3
+                },
+                "wall_ttft_ms": {
+                  "avg": 1184.3333333333333,
+                  "median": 1168.0,
+                  "min": 1165.0,
+                  "max": 1220.0,
+                  "n": 3
+                },
+                "wall_decode_tps": {
+                  "avg": 58.26094921399359,
+                  "median": 59.68045112781955,
+                  "min": 55.33769063180828,
+                  "max": 59.76470588235294,
+                  "n": 3
+                },
+                "latency_ms": {
+                  "avg": 3367.0,
+                  "median": 3293.0,
+                  "min": 3293.0,
+                  "max": 3515.0,
+                  "n": 3
+                },
+                "load_ms": {
+                  "avg": 489.3333333333333,
+                  "median": 467.0,
+                  "min": 464.0,
+                  "max": 537.0,
+                  "n": 3
+                },
+                "completion_tokens": {
+                  "avg": 128.0,
+                  "median": 128.0,
+                  "min": 128.0,
+                  "max": 128.0,
+                  "n": 3
+                }
+              }
+            }
+          ]
+        },
+        "wall_s": 39.3,
+        "host_load": {
+          "before": {
+            "loadavg": [
+              6.14,
+              9.03,
+              11.2
+            ],
+            "others_pcpu": 337.8,
+            "top_others": [
+              "66.2 cc1plus",
+              "62.6 (cc1plus)",
+              "58.0 ampdaemon",
+              "25.2 cc1plus"
+            ]
+          },
+          "after": {
+            "loadavg": [
+              7.14,
+              8.93,
+              11.07
+            ],
+            "others_pcpu": 397.3,
+            "top_others": [
+              "119.3 fseventsd",
+              "76.2 git",
+              "29.6 ampdaemon",
+              "25.0 Finder"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "device": {
+    "serial": "emulator-5554",
+    "avd": "iag_api35",
+    "fingerprint": "google/sdk_gphone64_arm64/emu64a:15/AE3A.240806.043/12960925:userdebug/dev-keys",
+    "abi": "arm64-v8a",
+    "cpus": 8,
+    "mem_total_kib": 16357788,
+    "cpu_features": "Features\t: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 asimddp sha512 asimdfhm dit uscat ilrcpc flagm sb paca pacg dcpodp sve2 flagm2 frint svei8mm svebf16 bf16 afp smei16i64 smef64f64 smei8i32 smef16f32 smeb16f32 smef32f32 ebf16 sveebf16 sve2p1 sme2 sme2p1 smei16i32 smebi32i32 smeb16b16 smef16f16",
+    "gpu": {
+      "egl": "emulation",
+      "vulkan": "ranchu",
+      "opencl": "none (emulator)"
+    }
+  },
+  "hwcap_shim": false,
+  "host_at_end": {
+    "model": "Mac17,8",
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      7.14,
+      8.93,
+      11.07
+    ],
+    "top_processes_pcpu": [
+      "124.7 fseventsd",
+      "82.0 git",
+      "37.9 qemu-system-aarch64",
+      "35.3 ampdaemon",
+      "23.7 Finder",
+      "22.8 syspolicyd",
+      "14.1 trustd",
+      "13.9 mds"
+    ]
+  },
+  "ended_at": "2026-12-18T14:51:42-06:00",
+  "load_note": "final run: declared quiet machine (no builds running)"
+}

@@ -87,20 +87,70 @@ def host_info() -> dict:
     }
 
 
+# Programs that are the benchmark's own: this runner's descendants (harnesses, adb, xcrun,
+# time), the benchmark's emulator (AVD iag_api35, emulator-5554; any other emulator counts
+# as other load), the simulator's processes and the apps under test (a desktop IA Gallery
+# without benchmark launch keys counts as other load). Their CPU is not "other load".
+BENCH_AVD = os.environ.get("IAG_AVD", "iag_api35")
+# The harnesses by name too: on the simulator `simctl spawn` makes them children of
+# launchd_sim, not of this runner.
+BENCH_NAMES = ("mesh_bench", "litert_bench", "IAGallery", "IA Gallery", "SimRenderServer", "launchd_sim",
+               "simdiskimaged")
+
+
+def load_probe() -> dict:
+    """The 1/5/15-minute load average, and the CPU (%, summed) of programs that are not
+    the benchmark: what decides whether a block ran on a quiet machine."""
+    rows = run(["ps", "-Ao", "pid=,ppid=,pcpu=,command="], check=False).stdout.splitlines()
+    procs = {}
+    for r in rows:
+        parts = r.split(None, 3)
+        if len(parts) == 4:
+            try:
+                procs[int(parts[0])] = (int(parts[1]), float(parts[2]), parts[3])
+            except ValueError:
+                continue
+    mine = {os.getpid()}
+    for _ in range(8):
+        mine |= {pid for pid, (ppid, _, _) in procs.items() if ppid in mine}
+    others = []
+    for pid, (ppid, v, cmd) in procs.items():
+        exe = cmd.split(" -")[0]
+        name = os.path.basename(exe)
+        bench = (pid in mine or "CoreSimulator" in exe or any(b in name for b in BENCH_NAMES)
+                 or (name.startswith("qemu-system") and f"-avd {BENCH_AVD}" in cmd)
+                 or (name == "java" and "--iag-bench-run" in cmd))
+        if v > 0 and not bench:
+            others.append((v, name))
+    others.sort(reverse=True)
+    return {"loadavg": [round(x, 2) for x in os.getloadavg()],
+            "others_pcpu": round(sum(v for v, _ in others), 1),
+            "top_others": [f"{v} {n}" for v, n in others[:4]]}
+
+
 def short_proc(line: str) -> str:
     pcpu, _, cmd = line.strip().partition(" ")
     return f"{pcpu} {os.path.basename(cmd.strip())}"
 
 
+# Process names in the load probes that would only name the operator's own tools.
+PRIVATE_PROCS = {"claude": "agent-cli"}
+
+
 def sanitize(o):
-    """Paths inside the repository become repository-relative; the rest is unchanged."""
+    """Paths inside the repository become repository-relative, and the operator's own tools
+    in process lists ("<cpu> <name>") get a generic name; the rest is unchanged."""
     root = os.path.dirname(BENCH) + os.sep
     if isinstance(o, dict):
         return {k: sanitize(v) for k, v in o.items()}
     if isinstance(o, list):
         return [sanitize(v) for v in o]
-    if isinstance(o, str) and root in o:
-        return o.replace(root, "")
+    if isinstance(o, str):
+        m = re.fullmatch(r"(\d+(?:\.\d+)?) (\S+)", o)
+        if m and m.group(2) in PRIVATE_PROCS:
+            return f"{m.group(1)} {PRIVATE_PROCS[m.group(2)]}"
+        if root in o:
+            return o.replace(root, "")
     return o
 
 
@@ -201,6 +251,7 @@ class Target:
 
     def bench(self, model: str, backend: str, args: list[str], cache: str, label: str, timeout: float) -> dict:
         common = ["--backend", backend, "--cache-dir", cache, "--label", label, *self.extra_args]
+        before = load_probe()
         t0 = time.time()
         if self.name == "android":
             out = f"{DEV_DIR}/out-{label}.json"
@@ -237,7 +288,31 @@ class Target:
         if extra:
             res["time_l"] = extra
         res["wall_s"] = round(time.time() - t0, 3)
+        res["host_load"] = {"before": before, "after": load_probe()}
         return res
+
+
+def android_app_size(pkg: str, apk: str) -> dict:
+    """An APK's size, the native libraries' ABIs and bytes inside it, and the installed
+    app's size on the device (the APK plus extracted libraries, not its data)."""
+    import zipfile
+    out: dict = {"package": pkg, "apk_bytes": os.path.getsize(apk) if os.path.exists(apk) else None}
+    if out["apk_bytes"]:
+        with zipfile.ZipFile(apk) as z:
+            libs: dict = {}
+            for i in z.infolist():
+                if i.filename.startswith("lib/") and i.filename.endswith(".so"):
+                    abi = i.filename.split("/")[1]
+                    libs[abi] = libs.get(abi, 0) + i.file_size
+            out["native_lib_bytes_by_abi"] = libs
+    path = adb_sh(f"pm path {pkg}", check=False).strip().splitlines()
+    if path:
+        d = os.path.dirname(path[0].replace("package:", ""))
+        kb = adb_sh(f"su 0 du -sk {d} | cut -f1", check=False).strip()
+        out["installed_bytes"] = int(kb) * 1024 if kb.isdigit() else None
+        ver = adb_sh(f"dumpsys package {pkg} | grep -m1 versionName", check=False).strip()
+        out["version"] = ver.partition("=")[2] or None
+    return out
 
 
 def parse_time_l(stderr: str) -> dict:
@@ -269,9 +344,19 @@ def summarize(entry: dict) -> dict:
         "prefill_tokens": runs[0]["engine"]["prefill_tokens"] if runs else None,
         "decode_tokens": [r["engine"]["decode_tokens"] for r in runs],
         "peak_rss_bytes": (entry.get("time_l") or {}).get("max_rss_bytes") or mem.get("peak_rss_bytes"),
-        "peak_footprint_bytes": (entry.get("time_l") or {}).get("peak_footprint_bytes"),
+        "peak_footprint_bytes": (entry.get("time_l") or {}).get("peak_footprint_bytes") or split_peak(entry, "footprint"),
+        "peak_anon_bytes": split_peak(entry, "anon"),
+        "peak_file_bytes": split_peak(entry, "file"),
         "error": (entry.get("error") or "")[:300] or None,
     }
+
+
+def split_peak(entry: dict, key: str):
+    """The peak of one part of memory_split: the kernel's own counter where it has one
+    (Apple), else the harness's sampler (every 20 ms)."""
+    ms = entry.get("memory_split") or {}
+    vals = [v for v in ((ms.get("kernel_peak") or {}).get(key), (ms.get("peak") or {}).get(key)) if isinstance(v, (int, float)) and v > 0]
+    return max(vals) if vals else None
 
 
 def main() -> None:
@@ -417,6 +502,9 @@ def main() -> None:
                                                "summary": summarize(e), "raw": e})
                         log(f"{tag} synthetic {n}: {summarize(e)}")
         if args.gallery_app and args.platform == "android":
+            doc["entries"].append({"model": "-", "backend": "-", "kind": "app_size", "app": "AI Edge Gallery 1.0.25",
+                                   "sizes": android_app_size("com.google.ai.edge.gallery",
+                                                             os.path.join(IAG_DATA, "google", "ai_edge_gallery_app.apk"))})
             for model in args.models:
                 for backend in args.backends:
                     out = os.path.join(workdir, f"gallery-{model}-{backend}.json")
@@ -424,15 +512,19 @@ def main() -> None:
                            "--accelerator", backend, "--prefill", *map(str, args.lengths), "--decode",
                            str(args.max_tokens), "--runs", str(args.runs), "--out", out]
                     log(f"Gallery app {model} {backend} (stock)")
+                    before = load_probe()
                     p = run(cmd, timeout=args.timeout * 2, check=False)
                     g = json.load(open(out)) if os.path.exists(out) else {"error": p.stderr[-2000:]}
+                    g["host_load"] = {"before": before, "after": load_probe()}
                     doc["entries"].append({"model": model, "backend": backend, "kind": "gallery_app", "workaround": False, "raw": g})
                     stock_ok = all(r.get("status") == "ok" for r in g.get("results", [])) and g.get("results")
                     if not stock_ok and backend == "cpu":
                         log(f"Gallery app {model} {backend} (with the SVE hwcap workaround)")
                         out2 = out.replace(".json", "-workaround.json")
+                        before = load_probe()
                         p = run(cmd[:-2] + ["--emulator-workaround", "--out", out2], timeout=args.timeout * 2, check=False)
                         g2 = json.load(open(out2)) if os.path.exists(out2) else {"error": p.stderr[-2000:]}
+                        g2["host_load"] = {"before": before, "after": load_probe()}
                         doc["entries"].append({"model": model, "backend": backend, "kind": "gallery_app", "workaround": True, "raw": g2})
     finally:
         target.cleanup(remove_models=not args.keep_device_files)
