@@ -88,3 +88,21 @@ python3 benchmarks/report.py results/google/macos/20261217T235532.json results/g
 - `results/google/android-emulator/20261218T001840.json`: PRELIMINARY: taken while other jobs (Rust/Gradle builds, other agents) were running on the host; load average 34.81 at start, 26.75 at end. Do not compare these numbers with a quiet-machine run. Gallery app entries removed from this file: during this run another app on the shared emulator took the screen, the driver's taps went to it, and its crash logs mixed in earlier crashes. The driver was fixed (focus guard, crash log since run start) and the Gallery part re-run: see 20261218T004858.json and 20261218T010125.json (E4B GPU).
 - `results/google/android-emulator/20261218T004858.json`: PRELIMINARY: taken while other jobs (Rust/Gradle builds, other agents) were running on the host; load average 25.36 at start, 86.92 at end. Do not compare these numbers with a quiet-machine run. Gallery-only pass (--gallery-only). The E4B GPU entry failed in the driver (BACK pressed with no keyboard up, fixed since); it was re-run in 20261218T010125.json.
 - `results/google/android-emulator/20261218T010125.json`: PRELIMINARY: taken while other jobs (Rust/Gradle builds, other agents) were running on the host; load average 63.26 at start, 31.4 at end. Do not compare these numbers with a quiet-machine run.
+
+## Second pass: answers, tools, images and audio (2026-12-18, 01:41 to 02:15)
+
+`bench_google.py --platform <p> --no-prompts --no-synthetic` on each platform ran the
+quality questions, the Gemma 4 tool cases (`prompts/tools/gemma4.jsonl`) and the image
+and audio cases (`prompts/media/cases.jsonl`) for each model and backend. The cold load
+ran first as the gate, as usual. Files: `macos/20261218T014142.json`,
+`ios-simulator/20261218T015728.json`, `android-emulator/20261218T020622.json`.
+
+- Their cold loads replace the first pass's in `../REPORT.md` (`report.py` keeps the
+  newest entry). They were measured while our side ran on macOS too, so they are
+  noisier still.
+- Tools: 5 of 6 on every row that ran. On t06 the model asked for the date instead of
+  working out "next Tuesday" from the system message. We checked that the system
+  message reaches the model; see `../ours/PRELIMINARY.md`.
+- Images and audio: 5 of 5 on every row that ran. Vision ran on the row's backend and
+  audio on the CPU. On the emulator the GPU rows fail at engine creation, as in the
+  first pass.
