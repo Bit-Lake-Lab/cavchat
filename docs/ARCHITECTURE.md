@@ -19,7 +19,7 @@
   engine (with the reason shown on the home screen) when the runtime is missing or fails.
 - **The SDK switch is one place.** `iag.sdk` in `gradle.properties` selects the shim, a
   composite build of `../cavs/cavs-kmp`, or the published artifacts (`composeApp/build.gradle.kts`);
-  the published cavs-kmp 0.1.6 is the default. Model references are bare names (`gemma-3-1b-it`):
+  the published cavs-kmp 0.1.7 is the default. Model references are bare names (`gemma-3-1b-it`):
   the source has no `latest` tag. Models are always ensured with the `native` engine (with
   `llama-server` on PATH, auto would pick llama.cpp, which does not run Gemma 4 with its towers).
   A catalog that changes an entry's model reference (a new version) makes the open screens load
