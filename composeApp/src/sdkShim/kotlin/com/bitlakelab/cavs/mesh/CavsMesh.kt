@@ -26,6 +26,8 @@ class CavsMesh private constructor() : AutoCloseable {
     suspend fun transcribe(model: String, wav: ByteArray, language: String? = null, timestamps: Boolean = false): Transcript = unavailable()
     suspend fun speak(model: String, text: String, voice: String? = null, speed: Float = 1f): Speech = unavailable()
     suspend fun segment(model: String, image: Part.Image, points: List<Point>): Mask = unavailable()
+    @kotlin.jvm.JvmName("segmentStrokes")
+    suspend fun segment(model: String, image: Part.Image, strokes: List<Stroke>): Mask = unavailable()
     suspend fun resetSession(session: String): Unit = unavailable()
     suspend fun deviceInfo(): DeviceInfo = unavailable()
     override fun close() {}
@@ -169,8 +171,10 @@ data class Timings(
 
 class CavsMeshException(val code: String, message: String) : RuntimeException(message)
 
-data class Transcript(val text: String, val segments: List<Segment>)
+data class Transcript(val text: String, val segments: List<Segment>, val words: List<Segment> = emptyList())
 data class Segment(val startMs: Long, val endMs: Long, val text: String)
 class Speech(val wav: ByteArray, val sampleRate: Int, val voices: List<String>)
 data class Point(val x: Float, val y: Float)
-class Mask(val width: Int, val height: Int, val alpha: ByteArray)
+enum class Brush { Positive, Negative, Lasso }
+data class Stroke(val points: List<Point>, val brush: Brush = Brush.Positive)
+class Mask(val width: Int, val height: Int, val alpha: ByteArray, val coverage: Float = 0f)
