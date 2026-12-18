@@ -283,8 +283,12 @@ def main() -> None:
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--warmup", type=int, default=1)
     ap.add_argument("--max-tokens", type=int, default=128)
+    ap.add_argument("--no-prompts", action="store_true",
+                    help="skip the timed prompt runs (the cold load still runs, as the gate)")
     ap.add_argument("--no-synthetic", action="store_true", help="skip LiteRT-LM's benchmark mode")
     ap.add_argument("--no-quality", action="store_true", help="skip the fixed question set")
+    ap.add_argument("--no-tools", action="store_true", help="skip the Gemma 4 tool-calling cases")
+    ap.add_argument("--no-media", action="store_true", help="skip the image and audio questions")
     ap.add_argument("--quality-max-tokens", type=int, default=256)
     ap.add_argument("--gallery-app", action="store_true", help="android: also run Gallery 1.0.25's Benchmark screen")
     ap.add_argument("--gallery-only", action="store_true", help="android: only Gallery's Benchmark screen, no harness runs")
@@ -310,6 +314,10 @@ def main() -> None:
     prompts_dir = os.path.join(BENCH, "prompts", "perf")
     prompts = [os.path.join(prompts_dir, f"p{n}.txt") for n in args.lengths]
     questions = os.path.join(BENCH, "prompts", "quality", "questions.jsonl")
+    tools_g4 = os.path.join(BENCH, "prompts", "tools", "gemma4.jsonl")
+    media = os.path.join(BENCH, "prompts", "media", "cases.jsonl")
+    media_files = [os.path.join(BENCH, "prompts", "media", json.loads(l).get("image") or json.loads(l).get("audio"))
+                   for l in open(media) if l.strip()]
     manifest = json.load(open(os.path.join(BENCH, "prompts", "manifest.json")))
     target = Target(args.platform, workdir)
     if args.speculative != "default":
@@ -352,7 +360,7 @@ def main() -> None:
 
     try:
         if not args.gallery_only:
-            target.prepare(args.models, prompts + [questions])
+            target.prepare(args.models, prompts + [questions, tools_g4, media] + media_files)
         for model in [] if args.gallery_only else args.models:
             for backend in args.backends:
                 tag = f"{model}-{backend}"
@@ -366,7 +374,7 @@ def main() -> None:
                 log(f"  -> {summarize(e)}")
                 if e.get("status") != "ok":
                     continue  # backend does not work here: recorded once, skip the rest
-                for n, p in zip(args.lengths, prompts):
+                for n, p in zip(args.lengths, prompts) if not args.no_prompts else []:
                     e = target.bench(model, backend, ["--prompt", rel_prompt(args.platform, p), "--runs", str(args.runs),
                                                       "--warmup", str(args.warmup), "--max-tokens", str(args.max_tokens)],
                                      cache, f"{tag}-p{n}", args.timeout)
@@ -383,6 +391,23 @@ def main() -> None:
                     doc["entries"].append({"model": model, "backend": backend, "kind": "quality",
                                            "answers": e.get("answers"), "raw": {k: v for k, v in e.items() if k != "answers"}})
                     log(f"{tag} quality: {e.get('status')} {len(e.get('answers') or [])} answers")
+                if not args.no_tools:
+                    e = target.bench(model, backend, ["--tools-jsonl", rel_prompt(args.platform, tools_g4),
+                                                      "--max-tokens", str(args.quality_max_tokens)],
+                                     cache, f"{tag}-tools", args.timeout)
+                    doc["entries"].append({"model": model, "backend": backend, "kind": "tools", "cases": "gemma4",
+                                           "answers": e.get("answers"), "raw": {k: v for k, v in e.items() if k != "answers"}})
+                    log(f"{tag} tools: {e.get('status')} {len(e.get('answers') or [])} answers")
+                if not args.no_media:
+                    # Vision encoder on the row's backend (Gallery's own default is GPU), audio on
+                    # the CPU as in Gallery, so a CPU row runs on the CPU alone.
+                    e = target.bench(model, backend, ["--media-jsonl", rel_prompt(args.platform, media),
+                                                      "--max-tokens", str(args.quality_max_tokens)],
+                                     cache, f"{tag}-media", args.timeout)
+                    doc["entries"].append({"model": model, "backend": backend, "kind": "media",
+                                           "answers": e.get("answers"), "raw": {k: v for k, v in e.items() if k != "answers"}})
+                    ok = sum(1 for a in e.get("answers") or [] if a.get("ok"))
+                    log(f"{tag} media: {e.get('status')} {ok}/{len(e.get('answers') or [])} answered")
                 if not args.no_synthetic:
                     for n in args.lengths:
                         e = target.bench(model, backend, ["--synthetic-prefill", str(n), "--runs", str(args.runs),

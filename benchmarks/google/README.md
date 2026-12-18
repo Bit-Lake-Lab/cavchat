@@ -49,6 +49,7 @@ Any extra argument to `run-all.sh` is passed to every `bench_google.py` run, for
 ```
 --models E4B E2B        --backends cpu gpu       --lengths 128 512 1024
 --runs 3  --warmup 1    --max-tokens 128         --no-synthetic  --no-quality
+--no-tools              --no-media
 --speculative default|off|on|adaptive            --threads N
 --keep-device-files     --timeout 3600
 --gallery-only          (android: only Gallery's Benchmark screen)
@@ -70,6 +71,8 @@ For each model × backend:
 | `cold_load` | p128, 1 run, no warm-up | cold: a new, empty LiteRT-LM cache directory, and the page cache dropped where possible |
 | `prompt` | p128, p512, p1024: `--warmup` runs, then `--runs` measured runs; the summary is the median | warm: the same cache directory, already filled |
 | `quality` | the 12 questions of `prompts/quality/questions.jsonl`, up to 256 tokens each, answers stored verbatim | warm |
+| `tools` | `prompts/tools/gemma4.jsonl`: tools set with `litert_lm_conversation_config_set_tools`, the system message (when a case has one) as the conversation's first message, one blocking `send_message`; the whole JSON response is stored | warm |
+| `media` | `prompts/media/cases.jsonl`: the image or WAV by path in the user message, vision encoder on the row's backend, audio encoder on the CPU (as Gallery) | warm |
 | `synthetic` | LiteRT-LM's benchmark mode: N synthetic prefill tokens, 128 decode tokens | warm |
 | `cache_dir` | size of the LiteRT-LM cache directory after the runs (XNNPACK weight cache, compiled GPU programs) | |
 | `gallery_app` | Android only: Gallery 1.0.25's Benchmark screen with prefill 128/512/1024, decode 128, `--runs` runs | the app's own |
@@ -105,6 +108,12 @@ Android and `ru_maxrss` plus `phys_footprint` on Apple platforms; on macOS,
 Note on templating: the Conversation API applies Gemma 4's template correctly (prompt
 p128 gives 137 prefill tokens). The lower-level Session API with
 `apply_prompt_template` does not: it gave 129 tokens and degenerate output.
+
+Note on system messages: `litert_lm_conversation_config_set_system_message` had no
+visible effect in v0.21.0 (a system message asking for answers in French was ignored,
+whether its content was a string or a list of parts). Passed with
+`litert_lm_conversation_config_set_messages` as the conversation's first message, it
+works (the answer came back in French), so the tool cases send it that way.
 
 ## Platform notes
 
