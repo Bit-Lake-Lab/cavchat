@@ -6,6 +6,7 @@ import com.bitlakelab.iagallery.catalog.DeviceFit
 import com.bitlakelab.iagallery.catalog.formatBytes
 import com.bitlakelab.iagallery.catalog.parseCatalog
 import com.bitlakelab.iagallery.engine.EngineManager
+import com.bitlakelab.iagallery.settings.Accelerator
 import com.bitlakelab.iagallery.settings.AppSettings
 import com.bitlakelab.iagallery.settings.EngineMode
 import com.bitlakelab.iagallery.settings.SettingsRepository
@@ -60,6 +61,10 @@ class CatalogTest {
         assertEquals(true, g.license?.mustAccept)
         assertTrue(g.downloadable)
         assertFalse(c.models[1].downloadable)
+        // "gpu" first in the catalog is where it can run: the runtime picks the faster device
+        assertEquals(Accelerator.Auto, SettingsRepository.defaultConfig(g).accelerator)
+        val cpuOnly = g.copy(defaults = g.defaults.copy(devices = listOf("cpu")))
+        assertEquals(Accelerator.Cpu, SettingsRepository.defaultConfig(cpuOnly).accelerator)
     }
 
     @Test

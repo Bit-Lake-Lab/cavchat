@@ -5,13 +5,20 @@ import com.bitlakelab.iagallery.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** What runs once when the app starts: launch options, the catalog, then what the source serves. */
+/**
+ * What runs once when the app starts: launch options, the catalog, then what the source serves.
+ *
+ * The catalog is reached when first needed: it opens the engine, which must find the launch
+ * options' engine and source already in the settings (opened with the old ones and then the new,
+ * the runtime was open twice on its data directory).
+ */
 class AppStartup(
-    private val catalog: CatalogRepository,
+    catalog: () -> CatalogRepository,
     private val settings: SettingsRepository,
     private val launch: LaunchRequests,
     private val scope: CoroutineScope,
 ) {
+    private val catalog by lazy(catalog)
     private var started = false
 
     fun start(options: LaunchOptions = LaunchOptions()) {

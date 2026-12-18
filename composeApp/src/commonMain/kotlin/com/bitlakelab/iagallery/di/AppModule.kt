@@ -63,7 +63,8 @@ val appModule = module {
     single { AgentToolbox(get(), get(), get(), get(), get<Platform>().dataDir) }
     single { LaunchRequests() }
     single { com.bitlakelab.iagallery.feature.voice.VoiceService(get(), get(), get(), get(), get(), get(), get(APP_SCOPE)) }
-    single { AppStartup(get(), get(), get(), get(APP_SCOPE)) }
+    // the catalog (and with it the engine) made after the launch options are in the settings
+    single { AppStartup({ get<CatalogRepository>() }, get(), get(), get(APP_SCOPE)) }
     viewModel { HomeViewModel(get(), get()) }
     viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { p -> ModelsViewModel(p.getOrNull(), get(), get(), get(), get(), get()) }
