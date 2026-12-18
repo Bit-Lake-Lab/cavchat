@@ -1,0 +1,486 @@
+{
+  "schema": 1,
+  "originals": [
+    {
+      "id": "gemma-4-e2b-it",
+      "repo": "google/gemma-4-E2B-it",
+      "revision": "4adf15748de9e1a0097b6274cee9c15836c41c37",
+      "files": [
+        "README.md",
+        "chat_template.jinja",
+        "config.json",
+        "generation_config.json",
+        "model.safetensors",
+        "processor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json"
+      ],
+      "dir": "hf/google__gemma-4-E2B-it"
+    },
+    {
+      "id": "gemma-4-e4b-it",
+      "repo": "google/gemma-4-E4B-it",
+      "revision": "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c",
+      "files": [
+        "README.md",
+        "chat_template.jinja",
+        "config.json",
+        "generation_config.json",
+        "model.safetensors",
+        "processor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json"
+      ],
+      "dir": "hf/google__gemma-4-E4B-it"
+    },
+    {
+      "id": "gemma-3n-e2b-it",
+      "repo": "unsloth/gemma-3n-E2B-it",
+      "revision": "c4291af6285b4f90d88bdf6f9a634a8d2f262cc8",
+      "files": [
+        "README.md",
+        "chat_template.jinja",
+        "config.json",
+        "generation_config.json",
+        "model-00001-of-00003.safetensors",
+        "model-00002-of-00003.safetensors",
+        "model-00003-of-00003.safetensors",
+        "model.safetensors.index.json",
+        "preprocessor_config.json",
+        "processor_config.json",
+        "special_tokens_map.json",
+        "tokenizer.json",
+        "tokenizer.model",
+        "tokenizer_config.json"
+      ],
+      "same_weights_as": {
+        "repo": "google/gemma-3n-E2B-it",
+        "revision": "5e092ebca197cdcd8d8b195040accf22693501bc"
+      },
+      "dir": "hf/unsloth__gemma-3n-E2B-it"
+    },
+    {
+      "id": "gemma-3n-e4b-it",
+      "repo": "unsloth/gemma-3n-E4B-it",
+      "revision": "45e9fb1dd0e34db5ff9db1f43a49ac5d8e8b8778",
+      "files": [
+        "README.md",
+        "chat_template.jinja",
+        "config.json",
+        "generation_config.json",
+        "model-00001-of-00004.safetensors",
+        "model-00002-of-00004.safetensors",
+        "model-00003-of-00004.safetensors",
+        "model-00004-of-00004.safetensors",
+        "model.safetensors.index.json",
+        "preprocessor_config.json",
+        "processor_config.json",
+        "special_tokens_map.json",
+        "tokenizer.json",
+        "tokenizer.model",
+        "tokenizer_config.json"
+      ],
+      "same_weights_as": {
+        "repo": "google/gemma-3n-E4B-it",
+        "revision": "c1221e9c62e34a43ab7ffacd1be0ea71f126ef10"
+      },
+      "dir": "hf/unsloth__gemma-3n-E4B-it"
+    },
+    {
+      "id": "gemma-3-1b-it",
+      "repo": "unsloth/gemma-3-1b-it",
+      "revision": "5b11413a10db4e486ef16a20101fd028f8f2499c",
+      "files": [
+        "README.md",
+        "added_tokens.json",
+        "chat_template.jinja",
+        "config.json",
+        "generation_config.json",
+        "model.safetensors",
+        "special_tokens_map.json",
+        "tokenizer.json",
+        "tokenizer.model",
+        "tokenizer_config.json"
+      ],
+      "same_weights_as": {
+        "repo": "google/gemma-3-1b-it",
+        "revision": "dcc83ea841ab6100d6b47a070329e1ba4cf78752"
+      },
+      "dir": "hf/unsloth__gemma-3-1b-it"
+    },
+    {
+      "id": "functiongemma-270m-it",
+      "repo": "unsloth/functiongemma-270m-it",
+      "revision": "79eaaa84125b897f5a0ad6638362b864fec813ad",
+      "files": [
+        "README.md",
+        "added_tokens.json",
+        "chat_template.jinja",
+        "config.json",
+        "generation_config.json",
+        "model.safetensors",
+        "special_tokens_map.json",
+        "tokenizer.json",
+        "tokenizer.model",
+        "tokenizer_config.json"
+      ],
+      "same_weights_as": {
+        "repo": "google/functiongemma-270m-it",
+        "revision": "39eccb091651513a5dfb56892d3714c1b5b8276c"
+      },
+      "dir": "hf/unsloth__functiongemma-270m-it"
+    },
+    {
+      "id": "functiongemma-270m-mobile-actions",
+      "repo": "litert-community/FunctionGemma_270M_Mobile_Actions",
+      "revision": "e2226c1def35c5443942ebdb90a1da2a9eda836a",
+      "files": [
+        "README.md",
+        "added_tokens.json",
+        "chat_template.jinja",
+        "config.json",
+        "generation_config.json",
+        "model.safetensors",
+        "special_tokens_map.json",
+        "tokenizer.json",
+        "tokenizer.model",
+        "tokenizer_config.json",
+        "README.md"
+      ],
+      "dir": "hf/litert-community__FunctionGemma_270M_Mobile_Actions"
+    },
+    {
+      "id": "embeddinggemma-2",
+      "repo": "google/embeddinggemma-2",
+      "revision": "f9972ac22e696a105c482202646979e33e4b5a1e",
+      "files": [
+        "1_Pooling/config.json",
+        "2_Normalize/config.json",
+        "README.md",
+        "chat_template.jinja",
+        "config.json",
+        "config_sentence_transformers.json",
+        "model.safetensors",
+        "modules.json",
+        "preprocessor_config.json",
+        "processor_config.json",
+        "sentence_bert_config.json",
+        "tokenizer.json",
+        "tokenizer.model",
+        "tokenizer_config.json"
+      ],
+      "dir": "hf/google__embeddinggemma-2"
+    },
+    {
+      "id": "kokoro-82m",
+      "repo": "hexgrad/Kokoro-82M",
+      "revision": "f3ff3571791e39611d31c381e3a41a3af07b4987",
+      "files": [
+        "README.md",
+        "VOICES.md",
+        "config.json",
+        "kokoro-v1_0.pth",
+        "voices/af_alloy.pt",
+        "voices/af_aoede.pt",
+        "voices/af_bella.pt",
+        "voices/af_heart.pt",
+        "voices/af_jessica.pt",
+        "voices/af_kore.pt",
+        "voices/af_nicole.pt",
+        "voices/af_nova.pt",
+        "voices/af_river.pt",
+        "voices/af_sarah.pt",
+        "voices/af_sky.pt",
+        "voices/am_adam.pt",
+        "voices/am_echo.pt",
+        "voices/am_eric.pt",
+        "voices/am_fenrir.pt",
+        "voices/am_liam.pt",
+        "voices/am_michael.pt",
+        "voices/am_onyx.pt",
+        "voices/am_puck.pt",
+        "voices/am_santa.pt",
+        "voices/bf_alice.pt",
+        "voices/bf_emma.pt",
+        "voices/bf_isabella.pt",
+        "voices/bf_lily.pt",
+        "voices/bm_daniel.pt",
+        "voices/bm_fable.pt",
+        "voices/bm_george.pt",
+        "voices/bm_lewis.pt",
+        "voices/ef_dora.pt",
+        "voices/em_alex.pt",
+        "voices/em_santa.pt",
+        "voices/ff_siwis.pt",
+        "voices/hf_alpha.pt",
+        "voices/hf_beta.pt",
+        "voices/hm_omega.pt",
+        "voices/hm_psi.pt",
+        "voices/if_sara.pt",
+        "voices/im_nicola.pt",
+        "voices/jf_alpha.pt",
+        "voices/jf_gongitsune.pt",
+        "voices/jf_nezumi.pt",
+        "voices/jf_tebukuro.pt",
+        "voices/jm_kumo.pt",
+        "voices/pf_dora.pt",
+        "voices/pm_alex.pt",
+        "voices/pm_santa.pt",
+        "voices/zf_xiaobei.pt",
+        "voices/zf_xiaoni.pt",
+        "voices/zf_xiaoxiao.pt",
+        "voices/zf_xiaoyi.pt",
+        "voices/zm_yunjian.pt",
+        "voices/zm_yunxi.pt",
+        "voices/zm_yunxia.pt",
+        "voices/zm_yunyang.pt"
+      ],
+      "dir": "hf/hexgrad__Kokoro-82M"
+    },
+    {
+      "id": "pocket-tts",
+      "repo": "kyutai/pocket-tts-without-voice-cloning",
+      "revision": "0fc18535ef60b43603130f82832a2b6dbbe6b04b",
+      "files": [
+        "languages/english/model.safetensors",
+        "languages/english/tokenizer.json",
+        "languages/english/tokenizer.model",
+        "languages/english/embeddings/alba.safetensors",
+        "languages/english/embeddings/marius.safetensors",
+        "languages/english/embeddings/javert.safetensors",
+        "languages/english/embeddings/jean.safetensors",
+        "languages/english/embeddings/fantine.safetensors",
+        "languages/english/embeddings/cosette.safetensors",
+        "languages/english/embeddings/eponine.safetensors",
+        "languages/english/embeddings/azelma.safetensors",
+        "languages/french/model.safetensors",
+        "languages/french/tokenizer.json",
+        "languages/french/tokenizer.model",
+        "languages/french/embeddings/estelle.safetensors",
+        "languages/french/embeddings/alba.safetensors",
+        "languages/german/model.safetensors",
+        "languages/german/tokenizer.json",
+        "languages/german/tokenizer.model",
+        "languages/german/embeddings/juergen.safetensors",
+        "languages/german/embeddings/alba.safetensors",
+        "languages/spanish/model.safetensors",
+        "languages/spanish/tokenizer.json",
+        "languages/spanish/tokenizer.model",
+        "languages/spanish/embeddings/lola.safetensors",
+        "languages/spanish/embeddings/alba.safetensors",
+        "languages/italian/model.safetensors",
+        "languages/italian/tokenizer.json",
+        "languages/italian/tokenizer.model",
+        "languages/italian/embeddings/giovanni.safetensors",
+        "languages/italian/embeddings/alba.safetensors",
+        "languages/portuguese/model.safetensors",
+        "languages/portuguese/tokenizer.json",
+        "languages/portuguese/tokenizer.model",
+        "languages/portuguese/embeddings/rafael.safetensors",
+        "languages/portuguese/embeddings/alba.safetensors",
+        "languages/dutch/model.safetensors",
+        "languages/dutch/tokenizer.json",
+        "languages/dutch/tokenizer.model",
+        "languages/dutch/embeddings/daan.safetensors",
+        "languages/dutch/embeddings/alba.safetensors",
+        "README.md"
+      ],
+      "dir": "hf/kyutai__pocket-tts-without-voice-cloning"
+    },
+    {
+      "id": "phonon-31m-en",
+      "repo": "gradium/phonon-31m-en",
+      "revision": "0a1604157a6c659480e779361a61f809451d0d49",
+      "files": [
+        "LICENSE",
+        "README.md",
+        "chat_template.jinja",
+        "config.json",
+        "default-voice.safetensors",
+        "generation_config.json",
+        "model.q4k.gguf",
+        "model.q8.gguf",
+        "model.safetensors",
+        "processor_config.json",
+        "tokenizer.5.0.0.json",
+        "tokenizer.json",
+        "tokenizer.model",
+        "tokenizer_config.json"
+      ],
+      "dir": "hf/gradium__phonon-31m-en"
+    },
+    {
+      "id": "parakeet-tdt-0.6b-v3",
+      "repo": "nvidia/parakeet-tdt-0.6b-v3",
+      "revision": "541d1f99c6b0c3cd0b11a95167540bb8edefd82b",
+      "files": [
+        "README.md",
+        "config.json",
+        "generation_config.json",
+        "model.safetensors",
+        "parakeet-tdt-0.6b-v3.q8_0.gguf",
+        "processor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json"
+      ],
+      "dir": "hf/nvidia__parakeet-tdt-0.6b-v3"
+    }
+  ],
+  "google": [
+    {
+      "id": "gemma-4-e2b-it",
+      "repo": "litert-community/gemma-4-E2B-it-litert-lm",
+      "revision": "6e5c4f1e395deb959c494953478fa5cec4b8008f",
+      "files": [
+        "gemma-4-E2B-it.litertlm"
+      ],
+      "size": 2588147712,
+      "dir": "litertlm/gemma-4-e2b-it@6e5c4f1"
+    },
+    {
+      "id": "gemma-4-e2b-it-mtp",
+      "repo": "litert-community/gemma-4-E2B-it-litert-lm",
+      "revision": "7fa1d78473894f7e736a21d920c3aa80f950c0db",
+      "files": [
+        "gemma-4-E2B-it.litertlm"
+      ],
+      "size": 2583085056,
+      "dir": "litertlm/gemma-4-e2b-it-mtp@7fa1d78"
+    },
+    {
+      "id": "gemma-4-e4b-it",
+      "repo": "litert-community/gemma-4-E4B-it-litert-lm",
+      "revision": "28299f30ee4d43294517a4ac93abd6163412f07f",
+      "files": [
+        "gemma-4-E4B-it.litertlm"
+      ],
+      "size": 3659530240,
+      "dir": "litertlm/gemma-4-e4b-it@28299f3"
+    },
+    {
+      "id": "gemma-4-e4b-it-mtp",
+      "repo": "litert-community/gemma-4-E4B-it-litert-lm",
+      "revision": "9695417f248178c63a9f318c6e0c56cb917cb837",
+      "files": [
+        "gemma-4-E4B-it.litertlm"
+      ],
+      "size": 3654467584,
+      "dir": "litertlm/gemma-4-e4b-it-mtp@9695417"
+    },
+    {
+      "id": "embeddinggemma-2",
+      "repo": "litert-community/embeddinggemma-2-740m-litert-lm",
+      "revision": "86b903a293f96d042bb92e1b7af333d94114458f",
+      "files": [
+        "embeddinggemma-2-740m.litertlm"
+      ],
+      "size": 484622336,
+      "dir": "litertlm/embeddinggemma-2@86b903a"
+    },
+    {
+      "id": "gemma-3n-e2b-it",
+      "repo": "google/gemma-3n-E2B-it-litert-lm",
+      "revision": "ba9ca88da013b537b6ed38108be609b8db1c3a16",
+      "files": [
+        "gemma-3n-E2B-it-int4.litertlm"
+      ],
+      "size": 3655827456,
+      "dir": "litertlm/gemma-3n-e2b-it@ba9ca88",
+      "gated": "manual"
+    },
+    {
+      "id": "gemma-3n-e4b-it",
+      "repo": "google/gemma-3n-E4B-it-litert-lm",
+      "revision": "297ed75955702dec3503e00c2c2ecbbf475300bc",
+      "files": [
+        "gemma-3n-E4B-it-int4.litertlm"
+      ],
+      "size": 4919541760,
+      "dir": "litertlm/gemma-3n-e4b-it@297ed75",
+      "gated": "manual"
+    },
+    {
+      "id": "gemma-3-1b-it",
+      "repo": "litert-community/Gemma3-1B-IT",
+      "revision": "42d538a932e8d5b12e6b3b455f5572560bd60b2c",
+      "files": [
+        "gemma3-1b-it-int4.litertlm"
+      ],
+      "size": 584417280,
+      "dir": "litertlm/gemma-3-1b-it@42d538a",
+      "gated": "auto"
+    },
+    {
+      "id": "tiny-garden",
+      "repo": "litert-community/functiongemma-270m-ft-tiny-garden",
+      "revision": "c205853ff82da86141a1105faa2344a8b176dfe7",
+      "files": [
+        "tiny_garden_q8_ekv1024.litertlm"
+      ],
+      "size": 288964608,
+      "dir": "litertlm/tiny-garden@c205853",
+      "gated": "auto"
+    },
+    {
+      "id": "mobile-actions",
+      "repo": "litert-community/functiongemma-270m-ft-mobile-actions",
+      "revision": "38942192c9b723af836d489074823ff33d4a3e7a",
+      "files": [
+        "mobile_actions_q8_ekv1024.litertlm"
+      ],
+      "size": 288964608,
+      "dir": "litertlm/mobile-actions@3894219",
+      "gated": "auto"
+    },
+    {
+      "id": "kokoro-82m",
+      "repo": "litert-community/Kokoro-82M",
+      "revision": "81e43a025bccabcbbd487f08bc3ebd65b5fc7295",
+      "files": [
+        "kokoro_int8_gpu_fp16.litertlm"
+      ],
+      "size": 294750530,
+      "dir": "litertlm/kokoro-82m@81e43a0"
+    },
+    {
+      "id": "pocket-tts",
+      "repo": "litert-community/pocket-tts",
+      "revision": "bca93d6756489f9403f94d66826cfa65f80023a1",
+      "files": [
+        "pocket_tts_int8.litertlm"
+      ],
+      "size": 760061960,
+      "dir": "litertlm/pocket-tts@bca93d6"
+    },
+    {
+      "id": "phonon-31m-en",
+      "repo": "litert-community/phonon-31m-en",
+      "revision": "5831f6fe488a37eae179c2a22bb297f9bc175a5c",
+      "files": [
+        "phonon_int8.litertlm"
+      ],
+      "size": 87205888,
+      "dir": "litertlm/phonon-31m-en@5831f6f"
+    },
+    {
+      "id": "parakeet-tdt-0.6b-v3",
+      "repo": "litert-community/parakeet-tdt-0.6b-v3",
+      "revision": "3ce205aa928f443f423214195cfe83ebe4802826",
+      "files": [
+        "parakeet_tdt_0.6b_v3_5s_i8_stateful.litertlm"
+      ],
+      "size": 614588752,
+      "dir": "litertlm/parakeet-tdt-0.6b-v3@3ce205a"
+    },
+    {
+      "id": "magic-touch",
+      "url": "https://storage.googleapis.com/mediapipe-models/interactive_segmenter_v2/magic_touch/int8/latest/interactive_segmentation.task",
+      "version": "20260810",
+      "files": [
+        "interactive_segmentation.task"
+      ],
+      "size": 30525312,
+      "dir": "litertlm/magic-touch@20260810"
+    }
+  ]
+}
