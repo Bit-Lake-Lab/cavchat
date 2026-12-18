@@ -8,12 +8,21 @@ Status: in development. The plan, the feature map and the comparison method are 
 [docs/PLAN.md](docs/PLAN.md); how the app is put together is in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Interface
+
+Chat is the home screen. A sidebar (a drawer on phones) holds new chat, search, the chat history
+grouped by date with pin, rename and delete, the tools, Models and Settings; the top bar picks the
+model. Answers render Markdown (code with a copy button, tables, lists) with copy, regenerate,
+read aloud and stats under each one. On a physical keyboard Enter sends and Shift+Enter adds a
+line; Cmd/Ctrl+N starts a chat, Cmd/Ctrl+K searches chats, Esc stops an answer. Screenshots of
+the current interface are the `00-ui-*` files in [docs/screenshots](docs/screenshots).
+
 ## Features
 
 | feature | state |
 |---|---|
 | Model manager | catalog from the CAVS DB server, download with progress, licences, per-model settings |
-| AI Chat | streaming, stop, multi-turn sessions, history, thinking, stats |
+| AI Chat | streaming, stop, multi-turn sessions, history (search, pin, rename), regenerate, edit and resend, thinking, stats |
 | Prompt Lab | Gallery's templates, one-turn runs, history |
 | Ask Image, Audio Scribe | photos, camera, files, microphone; gated on what the runtime runs |
 | Mobile Actions | FunctionGemma's calls done by the platform: flashlight, contact, email, calendar event, map, Wi-Fi settings |
@@ -54,7 +63,8 @@ xcrun simctl launch <udid> com.bitlakelab.iagallery
 ```
 
 Desktop screens can be rendered without a window:
-`IAG_DATA_DIR=/tmp/iag ./gradlew :composeApp:snapshot --args="/tmp/shots 1100x820 home settings"`.
+`IAG_DATA_DIR=/tmp/iag ./gradlew :composeApp:snapshot --args="/tmp/shots 1100x820 home settings"`
+(`--open=<conversation id>` opens a saved chat; below 1260 px wide, 840 dp at the tool's density of 1.5, it renders the phone layout).
 With launch options and `--wait=<seconds>` it runs a feature first, with the real runtime:
 
 ```sh
@@ -69,7 +79,7 @@ the same everywhere:
 
 | key | value |
 |---|---|
-| `route` | `home`, `settings`, `models[:<task>]`, `info:<model>`, `task:<task>[:<model>]`, `benchmark[:<model>]` |
+| `route` | `home` (AI Chat), `explore` (all tools), `settings`, `models[:<task>]`, `info:<model>`, `task:<task>[:<model>]`, `benchmark[:<model>]` |
 | `prompt` | sent once to the chat-shaped screen `route` opens, when its model is ready; for Instant Media Search, Video Moment Finder and Decision Lab it is the query or input, for Biosafety Docs the question |
 | `download` | `1`: download the model of that screen first |
 | `accept-license` | `1`: whoever runs the script accepts the licence of that model (Gemma's terms); without it a model that asks for acceptance is not downloaded |

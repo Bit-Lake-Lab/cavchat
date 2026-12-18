@@ -1,5 +1,6 @@
 package com.bitlakelab.iagallery.ui.models
 
+import com.bitlakelab.iagallery.ui.common.centeredContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +90,7 @@ fun ModelsScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).centeredContent()) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = task == null, onClick = { vm.setTask(null) }, label = { Text("All") })
                 (Tasks.all + Tasks.speech).filter { t -> t.modelTasks.size == 1 }.forEach { t ->

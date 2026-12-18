@@ -1,5 +1,6 @@
 package com.bitlakelab.iagallery.ui.scrapbook
 
+import com.bitlakelab.iagallery.ui.common.centeredContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -88,7 +89,7 @@ fun ScrapbookScreen(vm: ScrapbookViewModel, onBack: () -> Unit, onOpenModels: ()
             )
         },
     ) { p ->
-        Box(Modifier.fillMaxSize().padding(p)) {
+        Box(Modifier.fillMaxSize().padding(p).centeredContent()) {
             ModelGate(vm.host, onOpenModels) {
                 Column(Modifier.fillMaxSize()) {
                     state.message?.let { m ->
