@@ -1,0 +1,409 @@
+"""Google side of the IA Gallery comparison: LiteRT-LM v0.21.0 (and the Gallery 1.0.25
+app on Android) with Gemma 4 E4B and E2B, on the Android emulator, the iOS simulator and
+macOS. Writes one JSON file per platform run to benchmarks/results/google/<platform>/.
+
+    python3 benchmarks/google/bench_google.py --platform android   # emulator-5554
+    python3 benchmarks/google/bench_google.py --platform macos
+    python3 benchmarks/google/bench_google.py --platform iossim    # iag-iPhone
+
+Per model and backend:
+  1. cold load: a fresh LiteRT-LM cache directory (and, where allowed, the OS page cache
+     dropped), one run of the 128-token prompt, no warm-up;
+  2. for each prompt (128, 512, 1024 tokens): a new process (warm load), 1 warm-up run,
+     then --runs measured runs (greedy, 128 generated tokens), median reported;
+  3. LiteRT-LM's own benchmark mode with the same lengths (synthetic tokens), the
+     numbers Gallery's Benchmark screen shows;
+  4. on Android with --gallery-app, Gallery 1.0.25's Benchmark screen itself.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import platform as pyplatform
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BENCH = os.path.dirname(HERE)
+IAG_DATA = os.environ.get("IAG_DATA", "/Volumes/Data/iagallery")
+BIN = os.environ.get("IAG_BIN", os.path.join(IAG_DATA, "google", "bin"))
+ADB = os.environ.get("ADB", os.path.expanduser("~/Library/Android/sdk/platform-tools/adb"))
+SERIAL = os.environ.get("ANDROID_SERIAL", "emulator-5554")
+SIM = os.environ.get("IAG_SIM_UDID", "A72E8643-60BE-4FA1-B9F0-C88C9B6551A5")  # iag-iPhone
+DEV_DIR = "/data/local/tmp/iag-google"
+MODELS = {"E4B": "gemma-4-E4B-it.litertlm", "E2B": "gemma-4-E2B-it.litertlm"}
+LENGTHS = (128, 512, 1024)
+
+
+def log(msg: str) -> None:
+    print(f"[google] {msg}", file=sys.stderr, flush=True)
+
+
+def run(cmd: list[str], timeout: float | None = None, check: bool = True, **kw) -> subprocess.CompletedProcess:
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, **kw)
+    if check and p.returncode != 0:
+        raise RuntimeError(f"{' '.join(cmd)} failed ({p.returncode}): {p.stderr[-2000:]}")
+    return p
+
+
+def adb(*args: str, timeout: float | None = 600, check: bool = True) -> str:
+    return run([ADB, "-s", SERIAL, *args], timeout=timeout, check=check).stdout
+
+
+def adb_sh(cmd: str, timeout: float | None = 3600, check: bool = True) -> str:
+    return adb("shell", cmd, timeout=timeout, check=check)
+
+
+def sha256(path: str) -> str:
+    return run(["shasum", "-a", "256", path]).stdout.split()[0]
+
+
+# ------------------------------------------------------------------ machine and load
+
+
+def host_info() -> dict:
+    def sysctl(k: str) -> str:
+        return run(["sysctl", "-n", k], check=False).stdout.strip()
+
+    load = os.getloadavg()
+    top = run(["ps", "-Ao", "pcpu,comm", "-r"], check=False).stdout.splitlines()[1:9]
+    return {
+        "host": pyplatform.node(),
+        "cpu": sysctl("machdep.cpu.brand_string"),
+        "cores": int(sysctl("hw.ncpu") or 0),
+        "memory_bytes": int(sysctl("hw.memsize") or 0),
+        "macos": run(["sw_vers", "-productVersion"], check=False).stdout.strip(),
+        "loadavg_1_5_15": [round(x, 2) for x in load],
+        "top_processes_pcpu": [t.strip() for t in top],
+    }
+
+
+def load_note(start: dict, end: dict, quiet: bool) -> str:
+    if quiet:
+        return "final run: declared quiet machine (no builds running)"
+    return (
+        "PRELIMINARY: taken while other jobs (Rust/Gradle builds, other agents) were running on "
+        f"the host; load average {start['loadavg_1_5_15'][0]} at start, {end['loadavg_1_5_15'][0]} at end. "
+        "Do not compare these numbers with a quiet-machine run."
+    )
+
+
+def android_info() -> dict:
+    g = lambda k: adb_sh(f"getprop {k}", check=False).strip()  # noqa: E731
+    mem = adb_sh("head -1 /proc/meminfo", check=False).split()
+    return {
+        "serial": SERIAL,
+        "avd": adb("emu", "avd", "name", check=False).splitlines()[0].strip() if SERIAL.startswith("emulator") else "",
+        "fingerprint": g("ro.build.fingerprint"),
+        "abi": g("ro.product.cpu.abi"),
+        "cpus": int(adb_sh("nproc", check=False).strip() or 0),
+        "mem_total_kib": int(mem[1]) if len(mem) > 1 else 0,
+        "cpu_features": adb_sh("grep -m1 Features /proc/cpuinfo", check=False).strip(),
+        "gpu": {"egl": g("ro.hardware.egl"), "vulkan": g("ro.hardware.vulkan"), "opencl": "none (emulator)"},
+    }
+
+
+def ios_info() -> dict:
+    out = run(["xcrun", "simctl", "list", "devices", "-j"]).stdout
+    for runtime, devs in json.loads(out)["devices"].items():
+        for d in devs:
+            if d["udid"] == SIM:
+                return {"udid": SIM, "name": d["name"], "runtime": runtime, "state": d["state"]}
+    return {"udid": SIM}
+
+
+# ------------------------------------------------------------------ one harness process
+
+
+class Target:
+    """Where litert_bench runs: android (adb), macos (host), iossim (simctl spawn)."""
+
+    def __init__(self, name: str, workdir: str):
+        self.name = name
+        self.workdir = workdir  # host dir for macos/iossim outputs and caches
+
+    def prepare(self, models: list[str], prompts: list[str]) -> None:
+        if self.name == "android":
+            adb_sh(f"mkdir -p {DEV_DIR}/prompts {DEV_DIR}/cache")
+            for f in ("litert_bench", "liblitert-lm.so", "libhwcap_mask.so"):
+                adb("push", os.path.join(BIN, "android", f), f"{DEV_DIR}/")
+            for p in prompts:
+                adb("push", p, f"{DEV_DIR}/prompts/")
+            for m in models:
+                local = os.path.join(IAG_DATA, "litertlm", MODELS[m])
+                size = os.path.getsize(local)
+                have = adb_sh(f"stat -c %s {DEV_DIR}/{MODELS[m]} 2>/dev/null", check=False).strip()
+                if have != str(size):
+                    log(f"pushing {MODELS[m]} to {DEV_DIR}")
+                    adb("push", local, f"{DEV_DIR}/", timeout=1800)
+
+    def cleanup(self, remove_models: bool) -> None:
+        if self.name == "android":
+            adb_sh(f"rm -rf {DEV_DIR}/cache {DEV_DIR}/out-*.json", check=False)
+            if remove_models:
+                adb_sh(f"rm -rf {DEV_DIR}", check=False)
+                # Model files pushed into Gallery's storage by gallery_bench.py.
+                adb_sh("rm -rf /sdcard/Android/data/com.google.ai.edge.gallery/files/Gemma_4_E*_it", check=False)
+
+    def fresh_cache(self, tag: str) -> str:
+        if self.name == "android":
+            path = f"{DEV_DIR}/cache/{tag}"
+            adb_sh(f"rm -rf {path} && mkdir -p {path}")
+            return path
+        path = os.path.join(self.workdir, "cache", tag)
+        shutil.rmtree(path, ignore_errors=True)
+        os.makedirs(path)
+        return path
+
+    def cache_bytes(self, path: str) -> int:
+        if self.name == "android":
+            out = adb_sh(f"du -sk {path} | cut -f1", check=False).strip()
+        else:
+            out = run(["du", "-sk", path], check=False).stdout.split("\t")[0].strip()
+        return int(out) * 1024 if out.isdigit() else -1
+
+    def drop_page_cache(self) -> str:
+        if self.name == "android":
+            r = adb_sh("su 0 sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches' && echo ok", check=False).strip()
+            return "dropped (echo 3 > drop_caches)" if r.endswith("ok") else "not dropped"
+        r = run(["sudo", "-n", "/usr/sbin/purge"], check=False)
+        return "purged (sudo purge)" if r.returncode == 0 else "not dropped (purge needs sudo)"
+
+    extra_args: list[str] = []
+
+    def bench(self, model: str, backend: str, args: list[str], cache: str, label: str, timeout: float) -> dict:
+        common = ["--backend", backend, "--cache-dir", cache, "--label", label, *self.extra_args]
+        t0 = time.time()
+        if self.name == "android":
+            out = f"{DEV_DIR}/out-{label}.json"
+            cmd = (
+                f"cd {DEV_DIR} && LD_LIBRARY_PATH={DEV_DIR} LD_PRELOAD={DEV_DIR}/libhwcap_mask.so "
+                f"./litert_bench --model {DEV_DIR}/{MODELS[model]} "
+                + " ".join(common + args)
+                + f" --out {out}"
+            )
+            p = run([ADB, "-s", SERIAL, "shell", cmd], timeout=timeout, check=False)
+            text = adb_sh(f"cat {out} 2>/dev/null", check=False)
+            adb_sh(f"rm -f {out}", check=False)
+            extra = {}
+        else:
+            out = os.path.join(self.workdir, f"out-{label}.json")
+            model_path = os.path.join(IAG_DATA, "litertlm", MODELS[model])
+            exe = os.path.join(BIN, "macos" if self.name == "macos" else "iossim", "litert_bench")
+            harness = [exe, "--model", model_path, *common, *args, "--out", out]
+            if self.name == "macos":
+                cmd = ["/usr/bin/time", "-l", *harness]
+            else:
+                cmd = ["xcrun", "simctl", "spawn", SIM, *harness]
+            p = run(cmd, timeout=timeout, check=False)
+            text = open(out).read() if os.path.exists(out) else ""
+            extra = parse_time_l(p.stderr) if self.name == "macos" else {}
+        try:
+            res = json.loads(text)
+        except json.JSONDecodeError:
+            res = {"status": "error", "error": f"no JSON (exit {p.returncode})"}
+        if p.returncode != 0:
+            res.setdefault("process", {})["exit_code"] = p.returncode
+            tail = [l for l in p.stderr.splitlines() if l.strip() and not l.startswith(("INFO", "I0000", "VERBOSE"))]
+            res["process"]["stderr_tail"] = tail[-15:]
+        if extra:
+            res["time_l"] = extra
+        res["wall_s"] = round(time.time() - t0, 3)
+        return res
+
+
+def parse_time_l(stderr: str) -> dict:
+    out = {}
+    for key, pat in (
+        ("max_rss_bytes", r"(\d+)\s+maximum resident set size"),
+        ("peak_footprint_bytes", r"(\d+)\s+peak memory footprint"),
+    ):
+        m = re.search(pat, stderr)
+        if m:
+            out[key] = int(m.group(1))
+    return out
+
+
+# ------------------------------------------------------------------ summary
+
+
+def summarize(entry: dict) -> dict:
+    m = entry.get("median") or {}
+    mem = entry.get("memory") or {}
+    runs = [r for r in entry.get("runs", []) if r.get("ok")]
+    return {
+        "status": entry.get("status"),
+        "load_s": (entry.get("load") or {}).get("total_s"),
+        "ttft_s": m.get("ttft_s") if m.get("ttft_s") is not None else m.get("engine_ttft_s"),
+        "prefill_tps": m.get("engine_prefill_tps"),
+        "decode_tps": m.get("decode_tps_wall") if m.get("decode_tps_wall") is not None else m.get("engine_decode_tps"),
+        "decode_tps_engine": m.get("engine_decode_tps"),
+        "prefill_tokens": runs[0]["engine"]["prefill_tokens"] if runs else None,
+        "decode_tokens": [r["engine"]["decode_tokens"] for r in runs],
+        "peak_rss_bytes": (entry.get("time_l") or {}).get("max_rss_bytes") or mem.get("peak_rss_bytes"),
+        "peak_footprint_bytes": (entry.get("time_l") or {}).get("peak_footprint_bytes"),
+        "error": (entry.get("error") or "")[:300] or None,
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--platform", choices=["android", "macos", "iossim"], required=True)
+    ap.add_argument("--models", nargs="+", default=["E4B", "E2B"], choices=sorted(MODELS))
+    ap.add_argument("--backends", nargs="+", default=["cpu", "gpu"])
+    ap.add_argument("--lengths", nargs="+", type=int, default=list(LENGTHS))
+    ap.add_argument("--runs", type=int, default=3)
+    ap.add_argument("--warmup", type=int, default=1)
+    ap.add_argument("--max-tokens", type=int, default=128)
+    ap.add_argument("--no-synthetic", action="store_true", help="skip LiteRT-LM's benchmark mode")
+    ap.add_argument("--no-quality", action="store_true", help="skip the fixed question set")
+    ap.add_argument("--quality-max-tokens", type=int, default=256)
+    ap.add_argument("--gallery-app", action="store_true", help="android: also run Gallery 1.0.25's Benchmark screen")
+    ap.add_argument("--speculative", default="default", choices=["default", "off", "on", "adaptive"],
+                    help="LiteRT-LM speculative decoding (MTP); default leaves the library's choice")
+    ap.add_argument("--threads", type=int, default=0, help="CPU threads; 0 leaves the library's default")
+    ap.add_argument("--quiet-machine", action="store_true", help="declare that no other jobs are running")
+    ap.add_argument("--keep-device-files", action="store_true")
+    ap.add_argument("--timeout", type=float, default=3600)
+    ap.add_argument("--out-dir", default=os.path.join(BENCH, "results", "google"))
+    args = ap.parse_args()
+    # A stopped run still writes what it measured (the `finally` below).
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+
+    stamp = dt.datetime.now().strftime("%Y%m%dT%H%M%S")
+    plat_dir = {"android": "android-emulator", "macos": "macos", "iossim": "ios-simulator"}[args.platform]
+    out_path = os.path.join(args.out_dir, plat_dir, f"{stamp}.json")
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    os.makedirs(os.path.join(IAG_DATA, "google", "work"), exist_ok=True)
+    workdir = tempfile.mkdtemp(prefix=f"{args.platform}-", dir=os.path.join(IAG_DATA, "google", "work"))
+
+    prompts_dir = os.path.join(BENCH, "prompts", "perf")
+    prompts = [os.path.join(prompts_dir, f"p{n}.txt") for n in args.lengths]
+    questions = os.path.join(BENCH, "prompts", "quality", "questions.jsonl")
+    manifest = json.load(open(os.path.join(BENCH, "prompts", "manifest.json")))
+    target = Target(args.platform, workdir)
+    if args.speculative != "default":
+        target.extra_args += ["--speculative", args.speculative]
+    if args.threads > 0:
+        target.extra_args += ["--threads", str(args.threads)]
+    started = host_info()
+    doc: dict = {
+        "side": "google",
+        "platform": plat_dir,
+        "started_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "runtime": {
+            "litert_lm": "v0.21.0 (C API 1.2.0), Google's prebuilt release binaries",
+            "library": {
+                "android": "liblitert-lm.so android_arm64 from litert_lm_c_api-1.2.0.zip",
+                "macos": "liblitert-lm.dylib macos_arm64 from litert_lm_c_api-1.2.0.zip",
+                "iossim": "CLiteRTLM.xcframework ios-arm64-simulator (v0.21.0)",
+            }[args.platform],
+            "harness": "benchmarks/google/harness/litert_bench.c",
+        },
+        "models": {m: {"file": MODELS[m], "sha256": open(os.path.join(IAG_DATA, "litertlm", MODELS[m] + ".sha256-ok")).read().strip(),
+                       "bytes": os.path.getsize(os.path.join(IAG_DATA, "litertlm", MODELS[m]))} for m in args.models},
+        "method": {
+            "sampler": "greedy", "max_tokens": args.max_tokens, "runs": args.runs, "warmup_runs": args.warmup,
+            "aggregate": "median", "prompts": manifest["prompts"], "speculative_decoding": args.speculative,
+            "threads": args.threads or "library default", "chat_template": "model's own (Conversation API), thinking off",
+        },
+        "host": started,
+        "entries": [],
+    }
+    if args.platform == "android":
+        doc["device"] = android_info()
+        doc["device"]["workaround"] = (
+            "litert_bench runs with LD_PRELOAD=libhwcap_mask.so: the emulator advertises SVE2 hwcaps "
+            "the Apple Silicon host cannot execute (SIGILL in XNNPACK sve2 kernels otherwise)"
+        )
+    elif args.platform == "iossim":
+        doc["device"] = ios_info()
+        doc["device"]["note"] = "litert_bench runs as an iOS-simulator process via `xcrun simctl spawn` (no app bundle)"
+
+    try:
+        target.prepare(args.models, prompts + [questions])
+        for model in args.models:
+            for backend in args.backends:
+                tag = f"{model}-{backend}"
+                cache = target.fresh_cache(tag)
+                page = target.drop_page_cache()
+                log(f"{tag}: cold load ({page})")
+                e = target.bench(model, backend, ["--prompt", rel_prompt(args.platform, prompts[0]), "--runs", "1",
+                                                  "--max-tokens", str(args.max_tokens)], cache, f"{tag}-cold", args.timeout)
+                doc["entries"].append({"model": model, "backend": backend, "kind": "cold_load", "page_cache": page,
+                                       "prompt_tokens": args.lengths[0], "summary": summarize(e), "raw": e})
+                log(f"  -> {summarize(e)}")
+                if e.get("status") != "ok":
+                    continue  # backend does not work here: recorded once, skip the rest
+                for n, p in zip(args.lengths, prompts):
+                    e = target.bench(model, backend, ["--prompt", rel_prompt(args.platform, p), "--runs", str(args.runs),
+                                                      "--warmup", str(args.warmup), "--max-tokens", str(args.max_tokens)],
+                                     cache, f"{tag}-p{n}", args.timeout)
+                    doc["entries"].append({"model": model, "backend": backend, "kind": "prompt", "prompt_tokens": n,
+                                           "summary": summarize(e), "raw": e})
+                    log(f"{tag} p{n}: {summarize(e)}")
+                doc["entries"].append({"model": model, "backend": backend, "kind": "cache_dir",
+                                       "bytes": target.cache_bytes(cache),
+                                       "note": "LiteRT-LM cache directory (compiled/weight caches) after the runs"})
+                if not args.no_quality:
+                    e = target.bench(model, backend, ["--prompts-jsonl", rel_prompt(args.platform, questions),
+                                                      "--max-tokens", str(args.quality_max_tokens)],
+                                     cache, f"{tag}-quality", args.timeout)
+                    doc["entries"].append({"model": model, "backend": backend, "kind": "quality",
+                                           "answers": e.get("answers"), "raw": {k: v for k, v in e.items() if k != "answers"}})
+                    log(f"{tag} quality: {e.get('status')} {len(e.get('answers') or [])} answers")
+                if not args.no_synthetic:
+                    for n in args.lengths:
+                        e = target.bench(model, backend, ["--synthetic-prefill", str(n), "--runs", str(args.runs),
+                                                          "--warmup", str(args.warmup), "--max-tokens", str(args.max_tokens)],
+                                         cache, f"{tag}-s{n}", args.timeout)
+                        doc["entries"].append({"model": model, "backend": backend, "kind": "synthetic", "prompt_tokens": n,
+                                               "summary": summarize(e), "raw": e})
+                        log(f"{tag} synthetic {n}: {summarize(e)}")
+        if args.gallery_app and args.platform == "android":
+            for model in args.models:
+                for backend in args.backends:
+                    out = os.path.join(workdir, f"gallery-{model}-{backend}.json")
+                    cmd = [sys.executable, os.path.join(HERE, "android", "gallery_bench.py"), "--model", model,
+                           "--accelerator", backend, "--prefill", *map(str, args.lengths), "--decode",
+                           str(args.max_tokens), "--runs", str(args.runs), "--out", out]
+                    log(f"Gallery app {model} {backend} (stock)")
+                    p = run(cmd, timeout=args.timeout * 2, check=False)
+                    g = json.load(open(out)) if os.path.exists(out) else {"error": p.stderr[-2000:]}
+                    doc["entries"].append({"model": model, "backend": backend, "kind": "gallery_app", "workaround": False, "raw": g})
+                    stock_ok = all(r.get("status") == "ok" for r in g.get("results", [])) and g.get("results")
+                    if not stock_ok and backend == "cpu":
+                        log(f"Gallery app {model} {backend} (with the SVE hwcap workaround)")
+                        out2 = out.replace(".json", "-workaround.json")
+                        p = run(cmd[:-2] + ["--emulator-workaround", "--out", out2], timeout=args.timeout * 2, check=False)
+                        g2 = json.load(open(out2)) if os.path.exists(out2) else {"error": p.stderr[-2000:]}
+                        doc["entries"].append({"model": model, "backend": backend, "kind": "gallery_app", "workaround": True, "raw": g2})
+    finally:
+        target.cleanup(remove_models=not args.keep_device_files)
+        ended = host_info()
+        doc["host_at_end"] = ended
+        doc["ended_at"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
+        doc["load_note"] = load_note(started, ended, args.quiet_machine)
+        with open(out_path, "w") as f:
+            json.dump(doc, f, indent=2)
+            f.write("\n")
+        shutil.rmtree(workdir, ignore_errors=True)
+        log(f"wrote {out_path}")
+
+
+def rel_prompt(platform: str, host_path: str) -> str:
+    if platform == "android":
+        return f"{DEV_DIR}/prompts/{os.path.basename(host_path)}"
+    return host_path
+
+
+if __name__ == "__main__":
+    main()

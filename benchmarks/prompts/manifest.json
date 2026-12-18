@@ -1,0 +1,28 @@
+{
+  "tokenizer": "Gemma 4 (google/gemma-4-E4B-it tokenizer.json)",
+  "tokenizer_sha256": "91d9cf86906f78e197021fda88214d448e5c120665d0243a8e776e046986c6bc",
+  "counted_without_special_tokens_or_chat_template": true,
+  "instruction": "Using only the notes above, write a detailed report for the town newsletter. Retell the work in order, explain why each repair was needed and how it was done, and finish with a paragraph about what still has to be checked. Write at least five paragraphs.",
+  "generated_tokens": 128,
+  "sampling": "greedy",
+  "prompts": [
+    {
+      "file": "perf/p128.txt",
+      "tokens": 128,
+      "characters": 608,
+      "sha256": "97df735fab2cb078814643bd0c872cc3a63059c92218e697e0b9fbd7e244aab6"
+    },
+    {
+      "file": "perf/p512.txt",
+      "tokens": 512,
+      "characters": 2386,
+      "sha256": "88552e0d3aa5f2335be1bd45048b122c01eb0aa75341dcaf22b17226853ae15a"
+    },
+    {
+      "file": "perf/p1024.txt",
+      "tokens": 1024,
+      "characters": 4836,
+      "sha256": "07fbe52596ef9289668d8f40a75d731d0e07d1f30d6440825506472c10c4e8ec"
+    }
+  ]
+}
