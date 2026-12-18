@@ -34,6 +34,30 @@ CC_BY = {"id": "cc-by-4.0", "url": "https://creativecommons.org/licenses/by/4.0/
 LLM_TASKS4 = ["llm_chat", "llm_prompt_lab", "llm_agent_chat", "llm_ask_image", "llm_ask_audio"]
 
 
+# Kyutai's Pocket TTS: Gallery has one entry for its seven languages; the runtime runs a model
+# for each (languages/<language>). The English one keeps Gallery's id.
+POCKET_LANGUAGES = [
+    ("en", "English", "alba, azelma, cosette, eponine, fantine, javert, jean and marius"),
+    ("fr", "French", "alba and estelle"),
+    ("de", "German", "alba and juergen"),
+    ("es", "Spanish", "alba and lola"),
+    ("it", "Italian", "alba and giovanni"),
+    ("pt", "Portuguese", "alba and rafael"),
+    ("nl", "Dutch", "alba and daan"),
+]
+POCKET_TTS = [
+    dict(id="pocket-tts-100m" if code == "en" else f"pocket-tts-100m-{code}",
+         displayName=f"PocketTTS 100M ({language})",
+         description=f"Kyutai PocketTTS 100M, {language} text to speech; voices {voices}. Speaks "
+                     "at its own pace (speed 1 only).",
+         model=f"pocket-tts-{code}", minRamGb=4, tasks=["tts"], capabilities=["speak"],
+         defaults={"devices": ["cpu"]},
+         license=CC_BY, origin=("kyutai/pocket-tts-without-voice-cloning", "0fc18535ef60b43603130f82832a2b6dbbe6b04b"),
+         status="ready")
+    for code, language, voices in POCKET_LANGUAGES
+]
+
+
 def llm_defaults(top_k, top_p, temperature, max_tokens, devices, max_context=None):
     d = {"topK": top_k, "topP": top_p, "temperature": temperature, "maxTokens": max_tokens}
     if max_context:
@@ -67,25 +91,37 @@ ENTRIES = [
          capabilities=["embed", "embed_image"],
          defaults={"devices": ["gpu", "cpu"]},
          license=APACHE, origin=("google/embeddinggemma-2", "f9972ac22e696a105c482202646979e33e4b5a1e"),
-         status="runtime-pending"),
+         status="ready"),  # its images and sounds since cavs-mesh #211
+    # Not in Gallery 1.0.25: a text embedder, for the features that embed text only.
+    dict(id="embeddinggemma-300m", displayName="EmbeddingGemma 300M",
+         description="EmbeddingGemma 300M: text embeddings (768 dimensions, over 100 languages) "
+                     "for search, retrieval and decisions over text. No images or sounds.",
+         model="embeddinggemma-300m", minRamGb=2,
+         tasks=["decision_lab", "biosafety_docs"],
+         capabilities=["embed"],
+         defaults={"devices": ["cpu"]},
+         license=GEMMA_LICENSE, origin=("unsloth/embeddinggemma-300m", "bfa3c846ac738e62aa61806ef9112d34acb1dc5a"),
+         status="ready"),
+    # Gemma 3n: text only for now. The runtime does not read its vision and audio towers yet
+    # (they are stored, in the model's `#hf`), nor run it on the GPU.
     dict(id="gemma-3n-e2b-it", displayName="Gemma 3n E2B",
-         description="Gemma 3n E2B, instruction-tuned: text, image and audio input, 4096 tokens "
-                     "of context.",
+         description="Gemma 3n E2B, instruction-tuned, 4096 tokens of context. Text only for "
+                     "now: images and audio are not read yet.",
          model="gemma-3n-e2b-it", minRamGb=8,
-         tasks=["llm_chat", "llm_prompt_lab", "llm_ask_image", "llm_ask_audio"],
-         capabilities=["text", "image", "audio"],
-         defaults=llm_defaults(64, 0.95, 1.0, 4096, ["cpu", "gpu"]),
+         tasks=["llm_chat", "llm_prompt_lab"],
+         capabilities=["text"],
+         defaults=llm_defaults(64, 0.95, 1.0, 4096, ["cpu"]),
          license=GEMMA_LICENSE, origin=("unsloth/gemma-3n-E2B-it", "c4291af6285b4f90d88bdf6f9a634a8d2f262cc8"),
-         status="runtime-pending"),
+         status="ready"),
     dict(id="gemma-3n-e4b-it", displayName="Gemma 3n E4B",
-         description="Gemma 3n E4B, instruction-tuned: text, image and audio input, 4096 tokens "
-                     "of context.",
+         description="Gemma 3n E4B, instruction-tuned, 4096 tokens of context. Text only for "
+                     "now: images and audio are not read yet.",
          model="gemma-3n-e4b-it", minRamGb=12,
-         tasks=["llm_chat", "llm_prompt_lab", "llm_ask_image", "llm_ask_audio"],
-         capabilities=["text", "image", "audio"],
-         defaults=llm_defaults(64, 0.95, 1.0, 4096, ["cpu", "gpu"]),
+         tasks=["llm_chat", "llm_prompt_lab"],
+         capabilities=["text"],
+         defaults=llm_defaults(64, 0.95, 1.0, 4096, ["cpu"]),
          license=GEMMA_LICENSE, origin=("unsloth/gemma-3n-E4B-it", "45e9fb1dd0e34db5ff9db1f43a49ac5d8e8b8778"),
-         status="runtime-pending"),
+         status="ready"),
     dict(id="gemma-3-1b-it", displayName="Gemma 3 1B",
          description="Gemma 3 1B, instruction-tuned, 4-bit: a small, fast text model.",
          model="gemma-3-1b-it", minRamGb=6, tasks=["llm_chat", "llm_prompt_lab"],
@@ -124,26 +160,23 @@ ENTRIES = [
                      "AVSpeechSynthesizer on iOS and macOS.",
          model="", minRamGb=0, tasks=["tts"], capabilities=["speak"], defaults={},
          license={"id": "platform", "url": "", "mustAccept": False}, origin=("", ""), status="system"),
+    # Speech runs on the CPU (the runtime refuses the GPU for it).
     dict(id="kokoro-82m", displayName="Kokoro 82M",
-         description="Kokoro 82M text to speech, 54 voices (en-US, en-GB, es, fr, hi, it, pt-BR, "
-                     "ja, zh).",
+         description="Kokoro 82M text to speech, 54 voices. It reads English text (American and "
+                     "British voices); its Spanish, French, Hindi, Italian, Portuguese, Japanese "
+                     "and Chinese voices take phonemes, not text.",
          model="kokoro-82m", minRamGb=4, tasks=["tts"], capabilities=["speak"],
-         defaults={"devices": ["gpu", "cpu"]},
-         license=APACHE, origin=("hexgrad/Kokoro-82M", "f3ff3571791e39611d31c381e3a41a3af07b4987"),
-         status="runtime-pending"),
-    dict(id="pocket-tts-100m", displayName="PocketTTS 100M",
-         description="Kyutai PocketTTS 100M (English model; French, German, Spanish, Italian, "
-                     "Portuguese and Dutch are pocket-tts-fr, -de, -es, -it, -pt and -nl).",
-         model="pocket-tts-en", minRamGb=4, tasks=["tts"], capabilities=["speak"],
          defaults={"devices": ["cpu"]},
-         license=CC_BY, origin=("kyutai/pocket-tts-without-voice-cloning", "0fc18535ef60b43603130f82832a2b6dbbe6b04b"),
-         status="runtime-pending"),
+         license=APACHE, origin=("hexgrad/Kokoro-82M", "f3ff3571791e39611d31c381e3a41a3af07b4987"),
+         status="ready"),
+    *POCKET_TTS,
     dict(id="phonon-31m-en", displayName="Phonon 31M",
-         description="Gradium Phonon 31M English text to speech.",
+         description="Gradium Phonon 31M English text to speech, one voice. Speaks at its own "
+                     "pace (speed 1 only).",
          model="phonon-31m-en", minRamGb=4, tasks=["tts"], capabilities=["speak"],
          defaults={"devices": ["cpu"]},
          license=APACHE, origin=("gradium/phonon-31m-en", "0a1604157a6c659480e779361a61f809451d0d49"),
-         status="runtime-pending"),
+         status="ready"),
     dict(id="system-asr", displayName="System ASR",
          description="The platform's speech recognition (Gallery's ML Kit ASR): Android "
                      "SpeechRecognizer, SFSpeechRecognizer on iOS and macOS.",

@@ -6,7 +6,8 @@ For each entry it asks the Hugging Face API for the files at the pinned revision
 each file: keeps it if a previous run checked it already, clones an identical file found in
 the data directory or in a seed directory (APFS clone, so no space is used twice), and
 downloads it otherwise (`hf download`, or curl when the `hf` CLI is missing). Every file is
-then checked: LFS files by their SHA-256, small files by their git blob id. An entry with
+then checked: LFS files by their SHA-256, small files by their git blob id, a file of a
+plain URL by the size and SHA-256 its entry gives. An entry with
 `same_weights_as` must also hold the very weights of that (gated) repository: each of its
 LFS files must have the SHA-256 the original publishes.
 """
@@ -220,7 +221,7 @@ def fetch_entry(entry, data, copies, kind):
             "set HF_TOKEN to a token whose account accepted its licence")
         return {"id": entry["id"], "skipped": "gated"}
     if "url" in entry:
-        expect_all = {entry["files"][0]: {"size": entry.get("size")}}
+        expect_all = {entry["files"][0]: {"size": entry.get("size"), "sha256": entry.get("sha256")}}
     else:
         info = revision_info(data, entry["repo"], entry["revision"])
         expect_all = info["files"]

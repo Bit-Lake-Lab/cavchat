@@ -11,9 +11,10 @@ IAG_DATA="${IAG_DATA:-/Volumes/Data/iagallery}"
 CAVS_DB_SRC="${CAVS_DB_SRC:-/Volumes/Data/repository/bitlakelab/cavs/cavs-db}"
 CAVS_DB_REF="${CAVS_DB_REF:-v0.18.0}"
 CAVS_MESH_SRC="${CAVS_MESH_SRC:-/Volumes/Data/repository/bitlakelab/cavs/cavs-mesh}"
-# main after #203 (import --tensor-type), #205 (containers), #206 and #210 (Gemma 4's vision
-# and audio towers, kept by the converter)
-CAVS_MESH_REF="${CAVS_MESH_REF:-b193f579c4935112ba98500c909c7ab7defce7c6}"
+# main after #203 (import --tensor-type), #205 (containers), #206 and #210 (Gemma 4's
+# towers), #211-#213 (EmbeddingGemma 2's towers, Kokoro, EmbeddingGemma 300M), #216 (Gemma
+# 3n's language model) and #217 (Pocket TTS, Phonon)
+CAVS_MESH_REF="${CAVS_MESH_REF:-c77005e1cdc9c8aae59027fa3d688b33642b993b}"
 bin="$IAG_DATA/bin"
 build="$IAG_DATA/build"
 mkdir -p "$bin" "$build"
