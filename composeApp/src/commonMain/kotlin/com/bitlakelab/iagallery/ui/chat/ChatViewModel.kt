@@ -142,13 +142,16 @@ open class ChatViewModel(
         entry: CatalogEntry,
         tools: List<com.bitlakelab.cavs.mesh.ToolSpec> = emptyList(),
         extraSystem: String? = null,
+        /** Send only the last user message (FunctionGemma's tasks take one command at a time, as in Gallery). */
+        lastTurnOnly: Boolean = false,
     ): ChatMessageRecord? {
         val config = settings.modelConfig(entry)
         val system = listOf(config.systemPrompt.ifBlank { feature.defaultSystemPrompt }, extraSystem.orEmpty())
             .filter { it.isNotBlank() }.joinToString("\n\n")
         val c = _conversation.value
+        val history = if (lastTurnOnly) listOfNotNull(c.messages.lastOrNull { it.role == MessageRole.User }) else c.messages
         val messages = ChatRequests.messages(
-            c.messages, system, store::read,
+            history, system, store::read,
             images = support.supports(entry, Capability.IMAGE), audio = support.supports(entry, Capability.AUDIO),
         )
         val request = ChatRequests.request(
@@ -206,7 +209,7 @@ open class ChatViewModel(
         job?.cancel()
     }
 
-    fun newChat() {
+    open fun newChat() {
         stop()
         val old = _conversation.value
         host.selected.value?.let { e -> viewModelScope.launch { runCatching { engines.client.resetSession(sessionId(e, old)) } } }

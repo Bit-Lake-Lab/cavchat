@@ -15,6 +15,9 @@ import com.bitlakelab.iagallery.feature.agent.AgentToolbox
 import com.bitlakelab.iagallery.feature.agent.SkillRepository
 import com.bitlakelab.iagallery.platform.Platform
 import com.bitlakelab.iagallery.ui.agent.AgentViewModel
+import com.bitlakelab.iagallery.feature.actions.MobileActions
+import com.bitlakelab.iagallery.ui.actions.MobileActionsViewModel
+import com.bitlakelab.iagallery.ui.garden.TinyGardenViewModel
 import com.bitlakelab.iagallery.ui.promptlab.PromptLabViewModel
 import com.bitlakelab.iagallery.ui.home.HomeViewModel
 import com.bitlakelab.iagallery.ui.models.ModelInfoViewModel
@@ -64,6 +67,9 @@ val appModule = module {
     viewModel { SettingsViewModel(get(), get(), get(), get()) }
     viewModel { p -> ModelsViewModel(p.getOrNull(), get(), get(), get(), get(), get()) }
     viewModel { p -> ModelInfoViewModel(p.get(), get(), get()) }
+    single { MobileActions(get()) }
+    viewModel { p -> MobileActionsViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { p -> TinyGardenViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { p -> AgentViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { p -> PromptLabViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get()) }
     viewModel { p -> ChatViewModel(p.get(), p.getOrNull(), get(), get(), get(), get(), get(), get(), get()) }
