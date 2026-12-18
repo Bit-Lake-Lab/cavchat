@@ -37,7 +37,8 @@ data class CatalogEntry(
     val imported: Boolean = false,
 ) {
     fun supports(task: String): Boolean = task in tasks
-    fun has(capability: String): Boolean = capability in capabilities
+    /** Whether the model has [capability]; also accepts the names Gallery's allowlist uses. */
+    fun has(capability: String): Boolean = Capability.matches(capabilities, capability)
 
     /** Whether the source serves this model now. */
     val downloadable: Boolean
@@ -93,6 +94,22 @@ object Capability {
     const val TRANSCRIBE = "transcribe"
     const val SPEAK = "speak"
     const val SEGMENT = "segment"
+
+    /** Gallery's allowlist names ("embeddings", "asr", "tts", "segmentation") for the same things. */
+    private val ALIASES = mapOf(
+        EMBED to setOf("embeddings", "embedding"),
+        TRANSCRIBE to setOf("asr"),
+        SPEAK to setOf("tts"),
+        SEGMENT to setOf("segmentation"),
+    )
+
+    fun matches(capabilities: List<String>, wanted: String): Boolean {
+        if (wanted in capabilities) return true
+        if (ALIASES[wanted].orEmpty().any { it in capabilities }) return true
+        // an embedding model that also lists image input embeds images
+        if (wanted == EMBED_IMAGE) return matches(capabilities, EMBED) && IMAGE in capabilities
+        return false
+    }
 }
 
 val CatalogJson = Json {

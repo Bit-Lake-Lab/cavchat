@@ -15,6 +15,10 @@ data class LaunchOptions(
     val prompt: String? = null,
     val engine: EngineMode? = null,
     val source: String? = null,
+    /** Bearer token for the source (`token`, or `token-file`: a file on this machine holding it). */
+    val token: String? = null,
+    /** A catalog URL or a file path on this machine; loaded at start. */
+    val catalog: String? = null,
     /** Every `--iag-*` pair as given, for features that read their own keys (the benchmark). */
     val values: Map<String, String> = emptyMap(),
 ) {
@@ -36,6 +40,9 @@ data class LaunchOptions(
                 else -> null
             },
             source = values["source"]?.takeIf { it.isNotBlank() },
+            catalog = values["catalog"]?.takeIf { it.isNotBlank() },
+            token = values["token"]?.takeIf { it.isNotBlank() }
+                ?: values["token-file"]?.let { com.bitlakelab.iagallery.platform.Files.readText(it)?.trim() },
             values = values,
         )
     }
@@ -52,8 +59,16 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
         promptTaken = false
     }
 
-    /** `--iag-download=1`: download the model the launch opened, when it needs no licence acceptance. */
-    val autoDownload: Boolean get() = options.values["download"]?.lowercase() in setOf("1", "true", "yes")
+    /** `--iag-download=1`: download the model the launch opened. */
+    val autoDownload: Boolean get() = flag("download")
+
+    /**
+     * `--iag-accept-license=1`: whoever runs the script accepts the licence of the model it opens
+     * (Gemma's terms); without it a model that asks for acceptance is not downloaded.
+     */
+    val acceptLicense: Boolean get() = flag("accept-license")
+
+    private fun flag(key: String) = options.values[key]?.lowercase() in setOf("1", "true", "yes")
 
     /** The prompt, for the screen of [taskId] when the launch opened it; once. */
     fun takePrompt(taskId: String): String? {

@@ -71,9 +71,19 @@ class CatalogRepository(
         _refresh.value = RefreshState.Running
         val url = settings.catalogUrl
         val result = runCatching {
-            val response = http.get(url)
-            check(response.status.isSuccess()) { "HTTP ${response.status.value} from $url" }
-            val text = response.bodyAsText()
+            val text = if (url.startsWith("/") || url.startsWith("file:")) {
+                // a catalog file on this machine (desktop, the iOS simulator)
+                Files.readText(url.removePrefix("file://").removePrefix("file:")) ?: error("cannot read $url")
+            } else {
+                val token = settings.settings.value.sourceToken
+                val response = http.get(url) {
+                    if (token.isNotBlank() && url.startsWith(settings.sourceUrl.trimEnd('/'))) {
+                        headers.append(io.ktor.http.HttpHeaders.Authorization, "Bearer $token")
+                    }
+                }
+                check(response.status.isSuccess()) { "HTTP ${response.status.value} from $url" }
+                response.bodyAsText()
+            }
             val parsed = parseCatalog(text)
             check(parsed.models.isNotEmpty()) { "the catalog at $url lists no models" }
             Files.writeText(cachePath, text)

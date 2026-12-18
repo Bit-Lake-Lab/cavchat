@@ -13,6 +13,8 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.bitlakelab.iagallery.App
 import com.bitlakelab.iagallery.Navigator
 import com.bitlakelab.iagallery.Route
+import com.bitlakelab.iagallery.LaunchOptions
+import com.bitlakelab.iagallery.LaunchRequests
 import com.bitlakelab.iagallery.Routes
 import com.bitlakelab.iagallery.di.initKoin
 import com.bitlakelab.iagallery.platform.desktopModule
@@ -27,19 +29,27 @@ import java.io.File
  * Renders screens of the app without a window, for docs and checks:
  * `./gradlew :composeApp:snapshot --args="OUT_DIR 1100x820 home settings task:llm_chat"`.
  * Uses the data directory in IAG_DATA_DIR (set it to a scratch folder).
+ *
+ * Launch options (`--iag-route=...`, `--iag-prompt=...`, see Launch.kt) apply as in the app, and
+ * `--wait=<seconds>` keeps each screen running that long before the picture (a download, an
+ * answer): `... task:llm_chat:gemma-3-1b-it --iag-download=1 --iag-prompt=Hi --wait=120`.
  */
 fun main(args: Array<String>) {
     val out = File(args.getOrElse(0) { "snapshots" }).apply { mkdirs() }
     val (w, h) = args.getOrElse(1) { "1100x820" }.split("x").map { it.toInt() }
-    val routes = args.drop(2).ifEmpty { listOf("home") }
-    initKoin(desktopModule)
+    val rest = args.drop(2)
+    val routes = rest.filterNot { it.startsWith("--") }.ifEmpty { listOf("home") }
+    val waitSeconds = rest.firstOrNull { it.startsWith("--wait=") }?.substringAfter('=')?.toInt() ?: 0
+    val options = LaunchOptions.parse(rest)
+    if (options.values.isNotEmpty()) println("launch: route=${options.route} prompt=${options.prompt} keys=${options.values.keys}")
+    initKoin(desktopModule, options)
     Thread.sleep(1500) // the catalog loads in the background
     // Compose and lifecycles want the main (Swing) thread.
-    runBlocking(Dispatchers.Main) { render(out, w, h, routes) }
+    runBlocking(Dispatchers.Main) { render(out, w, h, routes, waitSeconds, options) }
     System.exit(0)
 }
 
-private suspend fun render(out: File, w: Int, h: Int, routes: List<String>) {
+private suspend fun render(out: File, w: Int, h: Int, routes: List<String>, waitSeconds: Int, options: LaunchOptions) {
     val owner = object : ViewModelStoreOwner, LifecycleOwner {
         override val viewModelStore = ViewModelStore()
         val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
@@ -48,6 +58,8 @@ private suspend fun render(out: File, w: Int, h: Int, routes: List<String>) {
     for (name in routes) {
         val route = parse(name)
         val nav = Navigator(Routes.backStack(route))
+        // the screen takes the launch prompt when the launch "opened" it
+        org.koin.mp.KoinPlatform.getKoin().get<LaunchRequests>().set(options.copy(route = route))
         val scene = ImageComposeScene(w, h, Density(1.5f)) {
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner) {
                 App(nav)
@@ -58,6 +70,11 @@ private suspend fun render(out: File, w: Int, h: Int, routes: List<String>) {
             scene.render(t)
             t += 16_000_000L
             if (it % 10 == 0) delay(50)
+        }
+        repeat(waitSeconds * 10) {
+            delay(100)
+            scene.render(t)
+            t += 100_000_000L
         }
         val image = scene.render(t)
         val file = File(out, name.replace(':', '-') + ".png")

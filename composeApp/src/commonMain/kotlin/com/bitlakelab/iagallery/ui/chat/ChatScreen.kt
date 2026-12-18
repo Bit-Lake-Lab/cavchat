@@ -126,7 +126,7 @@ private fun ChatBody(
         }
         (readiness as? ModelHost.Readiness.Ready)?.let { r ->
             Text(
-                "${entry.displayName} ready in ${seconds(r.initMs)} s · ${r.engine}",
+                "${entry.displayName} ready in ${seconds(r.initMs)} s · ${r.engine}" + (if (r.device.isNotEmpty()) " · ${r.device}" else ""),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.fillMaxWidth().padding(top = 2.dp), textAlign = TextAlign.Center,
             )

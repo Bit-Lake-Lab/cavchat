@@ -64,7 +64,7 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
             var catalogUrl by remember(s.catalogUrl) { mutableStateOf(s.catalogUrl) }
             OutlinedTextField(
                 value = catalogUrl, onValueChange = { catalogUrl = it },
-                label = { Text("Catalog URL") }, placeholder = { Text("<source>/catalog.json") },
+                label = { Text("Catalog URL") }, placeholder = { Text("<source>/v1/objects/data?ns=files&key=catalog.json") },
                 singleLine = true, modifier = Modifier.fillMaxWidth(),
                 supportingText = { Text("In effect: ${vm.effectiveCatalogUrl}") },
             )
