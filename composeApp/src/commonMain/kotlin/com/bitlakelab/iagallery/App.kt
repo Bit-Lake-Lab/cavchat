@@ -107,6 +107,7 @@ private fun TaskScreen(route: Route.Task, nav: Navigator) {
         TaskId.LLM_AGENT_CHAT -> AgentScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
         TaskId.LLM_PROMPT_LAB -> PromptLabScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
         TaskId.LLM_ASK_IMAGE -> ChatScreen(koinViewModel(key = key) { parametersOf(ChatFeatures.askImage, route.modelId) }, nav::back, openModels)
+        TaskId.MP_SCRAPBOOK -> com.bitlakelab.iagallery.ui.scrapbook.ScrapbookScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
         TaskId.LLM_ASK_AUDIO -> ChatScreen(koinViewModel(key = key) { parametersOf(ChatFeatures.audioScribe, route.modelId) }, nav::back, openModels)
         else -> Placeholder(Tasks.byId(route.taskId)?.label ?: route.taskId, nav)
     }

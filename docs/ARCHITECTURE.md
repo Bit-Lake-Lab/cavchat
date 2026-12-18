@@ -157,6 +157,17 @@ and the last action appended, and plays each call on the board. Seed names are m
 loosely and a call without a seed plants the selected one, since FunctionGemma 270M on this
 runtime sometimes writes "da daisy" or leaves the seed out.
 
+### Scrapbook
+
+`feature/scrapbook/Scrapbook.kt`: a photo is decoded, scaled to at most 768 px a side and read as
+ARGB pixels (`ScrapPhoto`); it goes to the runtime as PNG (`media/Png.kt`, a small RGBA writer).
+Taps alone use `segment(points)`; brushes (include, exclude) and lassos use
+`segment(strokes)` (`MeshClient.segmentStrokes`). The mask (the model's probability for each
+pixel, scaled to the photo) becomes a tinted overlay and, on "Cut out", a PNG of the masked
+pixels cropped to them with a soft edge (`Cutouts`). The page (`ScrapbookStore`,
+`<data dir>/scrapbook/`) keeps each cutout's file, centre, width and order; cutouts are dragged,
+pinched or resized with + and −. Magic touch runs on the CPU, as the catalog says.
+
 ### Voice
 
 `feature/voice/Voice.kt`'s `VoiceService` does dictation and read-aloud, with the engines

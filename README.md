@@ -19,6 +19,7 @@ Status: in development. The plan, the feature map and the comparison method are 
 | Mobile Actions | FunctionGemma's calls done by the platform: flashlight, contact, email, calendar event, map, Wi-Fi settings |
 | Tiny Garden | Gallery's garden game in Compose, played by FunctionGemma's calls or by hand |
 | Agent Skills | Gallery's eight skills, tool loop (`load_skill`, `run_js`, `run_intent`), skills from a URL; scripts in a web view on Android and iOS |
+| Scrapbook | Magic touch (the interactive segmenter) cuts an object out of a photo where it is tapped or brushed (include, exclude, lasso); the cutouts are arranged on a page |
 | Voice | Dictation into every chat and read-aloud of answers: the platform's engines (Android's recognizer and TextToSpeech, iOS's Speech framework and AVSpeechSynthesizer, macOS `say`) or the catalog's speech models (Parakeet TDT for dictation; voice models such as Kokoro once the catalog marks them ready) |
 | Benchmark | Gallery's screen (accelerator, prefill and decode tokens, runs; prefill and decode speed, time to first token, load time), scriptable on every platform with JSON results: [docs/BENCHMARK.md](docs/BENCHMARK.md) |
 
@@ -72,6 +73,7 @@ the same everywhere:
 | `token`, `token-file` | the server's bearer token, or a file on this machine holding it (kept in the settings) |
 | `catalog` | a catalog URL, or a file path on this machine (desktop, iOS simulator), loaded at start; `download` waits for it |
 | `attach` | files on this machine (desktop, iOS simulator) attached to the launch prompt, comma-separated: images, or audio |
+| `points`, `cutout` | Scrapbook: with `attach=<photo>`, taps at `x,y[;x,y]` (0..1 from the top left), and `cutout=1` puts the result on the page |
 | `dictate` | a WAV on this machine fed to the chat's dictation button instead of the microphone, once (with `download=1` the speech model is fetched if missing) |
 | `bench-*` | the Benchmark screen's run: `bench-run=1` starts it, `bench-exit=1` closes the app when the result is written; all keys in [docs/BENCHMARK.md](docs/BENCHMARK.md) |
 
