@@ -77,6 +77,7 @@ class PromptLabViewModel(
         launch?.takePrompt(TaskId.LLM_PROMPT_LAB)?.let { prompt ->
             setInput(prompt)
             viewModelScope.launch {
+                launch.catalogReady.first { it }
                 if (launch.autoDownload) {
                     val r = host.readiness.first { it !is ModelHost.Readiness.NoModel }
                     val e = host.selected.value

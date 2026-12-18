@@ -19,6 +19,7 @@ import com.bitlakelab.iagallery.feature.chat.ChatFeatures
 import com.bitlakelab.iagallery.tasks.TaskId
 import com.bitlakelab.iagallery.tasks.Tasks
 import com.bitlakelab.iagallery.ui.chat.ChatScreen
+import com.bitlakelab.iagallery.ui.agent.AgentScreen
 import com.bitlakelab.iagallery.ui.promptlab.PromptLabScreen
 import com.bitlakelab.iagallery.ui.common.EmptyState
 import com.bitlakelab.iagallery.ui.common.GalleryTopBar
@@ -98,6 +99,7 @@ private fun TaskScreen(route: Route.Task, nav: Navigator) {
     val key = "${route.taskId}-${route.modelId}"
     when (route.taskId) {
         TaskId.LLM_CHAT -> ChatScreen(koinViewModel(key = key) { parametersOf(ChatFeatures.aiChat, route.modelId) }, nav::back, openModels)
+        TaskId.LLM_AGENT_CHAT -> AgentScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
         TaskId.LLM_PROMPT_LAB -> PromptLabScreen(koinViewModel(key = key) { parametersOf(route.modelId) }, nav::back, openModels)
         TaskId.LLM_ASK_IMAGE -> ChatScreen(koinViewModel(key = key) { parametersOf(ChatFeatures.askImage, route.modelId) }, nav::back, openModels)
         TaskId.LLM_ASK_AUDIO -> ChatScreen(koinViewModel(key = key) { parametersOf(ChatFeatures.audioScribe, route.modelId) }, nav::back, openModels)

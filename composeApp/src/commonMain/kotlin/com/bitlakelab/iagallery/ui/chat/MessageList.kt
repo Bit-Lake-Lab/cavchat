@@ -83,7 +83,7 @@ fun MessageList(
             when (m.role) {
                 MessageRole.User -> UserBubble(m, readMedia)
                 MessageRole.Assistant -> AssistantMessage(m, busy && m.id == last?.id, agentName, onSpeak, extra)
-                MessageRole.Tool -> ToolMessage(m)
+                MessageRole.Tool -> ToolMessage(m, readMedia)
                 MessageRole.Info -> InfoMessage(m.text)
             }
         }
@@ -214,11 +214,36 @@ private fun StatRow(label: String, value: String) {
 }
 
 @Composable
-private fun ToolMessage(m: ChatMessageRecord) {
-    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(12.dp)) {
-        Column(Modifier.padding(10.dp)) {
-            Text("Tool · ${m.toolName ?: "result"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
-            Text(m.text.take(600), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+private fun ToolMessage(m: ChatMessageRecord, readMedia: (String) -> ByteArray?) {
+    val card = m.card
+    val actions = org.koin.compose.koinInject<com.bitlakelab.iagallery.platform.PlatformActions>()
+    var raw by rememberSaveable(m.id) { mutableStateOf(false) }
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().widthIn(max = 760.dp)) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                card?.title ?: "Tool · ${m.toolName ?: "result"}",
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.clickable { raw = !raw },
+            )
+            card?.text?.takeIf { it.isNotBlank() }?.let {
+                Text(it.take(600), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+            }
+            card?.imagePath?.let { path ->
+                val bmp = remember(path) { readMedia(path)?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() } }
+                if (bmp != null) Image(bmp, card.title, modifier = Modifier.size(220.dp).clip(RoundedCornerShape(8.dp)))
+            }
+            card?.url?.let { url ->
+                if (com.bitlakelab.iagallery.platform.inlineWebViews) {
+                    com.bitlakelab.iagallery.platform.WebPage(url, Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(8.dp)), iframe = card.iframe)
+                }
+            }
+            val open = card?.openUrl ?: card?.url?.takeIf { !com.bitlakelab.iagallery.platform.inlineWebViews }
+            if (open != null) {
+                androidx.compose.material3.TextButton(onClick = { actions.openUrl(open) }) { Text(if (open.startsWith("file:")) "Open the page" else "Open") }
+            }
+            if (raw || card == null) {
+                Text(m.text.take(800), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f))
+            }
         }
     }
 }

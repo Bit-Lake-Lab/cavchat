@@ -15,17 +15,25 @@ class AppStartup(
     private var started = false
 
     fun start(options: LaunchOptions = LaunchOptions()) {
-        apply(options)
-        if (started) return
+        if (started) {
+            apply(options)
+            return
+        }
         started = true
+        if (options.catalog != null) launch.catalogLoading(true)
+        apply(options, refresh = false)
         scope.launch {
-            catalog.load()
-            if (options.catalog != null) catalog.refresh() else catalog.refreshServed()
+            try {
+                catalog.load()
+                if (options.catalog != null) catalog.refresh() else catalog.refreshServed()
+            } finally {
+                launch.catalogLoading(false)
+            }
         }
     }
 
     /** Applies launch options; also called when a running app gets a new intent. */
-    fun apply(options: LaunchOptions) {
+    fun apply(options: LaunchOptions, refresh: Boolean = true) {
         launch.set(options)
         if (options.engine != null || options.source != null || options.catalog != null || options.token != null) {
             settings.update { s ->
@@ -35,6 +43,12 @@ class AppStartup(
                     catalogUrl = options.catalog ?: s.catalogUrl,
                     sourceToken = options.token ?: s.sourceToken,
                 )
+            }
+        }
+        if (refresh && started && options.catalog != null) {
+            launch.catalogLoading(true)
+            scope.launch {
+                try { catalog.refresh() } finally { launch.catalogLoading(false) }
             }
         }
     }

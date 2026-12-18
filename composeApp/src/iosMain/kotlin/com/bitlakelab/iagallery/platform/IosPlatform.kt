@@ -22,4 +22,6 @@ class IosPlatform : Platform {
 
 val iosModule = module {
     single<Platform> { IosPlatform() }
+    single<JsEngine> { IosJsEngine() }
+    single<PlatformActions> { IosActions() }
 }

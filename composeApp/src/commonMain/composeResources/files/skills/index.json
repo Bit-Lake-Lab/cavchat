@@ -1,0 +1,61 @@
+{
+ "skills": [
+  {
+   "name": "calculate-hash",
+   "files": [
+    "SKILL.md",
+    "scripts/index.html",
+    "scripts/index.js"
+   ]
+  },
+  {
+   "name": "interactive-map",
+   "files": [
+    "SKILL.md",
+    "scripts/index.html"
+   ]
+  },
+  {
+   "name": "kitchen-adventure",
+   "files": [
+    "SKILL.md"
+   ]
+  },
+  {
+   "name": "mood-tracker",
+   "files": [
+    "SKILL.md",
+    "assets/dashboard.html",
+    "scripts/index.html"
+   ]
+  },
+  {
+   "name": "qr-code",
+   "files": [
+    "SKILL.md",
+    "scripts/index.html"
+   ]
+  },
+  {
+   "name": "query-wikipedia",
+   "files": [
+    "SKILL.md",
+    "scripts/index.html"
+   ]
+  },
+  {
+   "name": "send-email",
+   "files": [
+    "SKILL.md"
+   ]
+  },
+  {
+   "name": "text-spinner",
+   "files": [
+    "SKILL.md",
+    "assets/webview.html",
+    "scripts/index.html"
+   ]
+  }
+ ]
+}

@@ -11,6 +11,10 @@ import com.bitlakelab.iagallery.settings.SettingsRepository
 import com.bitlakelab.iagallery.feature.chat.ConversationStore
 import com.bitlakelab.iagallery.models.ModelManager
 import com.bitlakelab.iagallery.ui.chat.ChatViewModel
+import com.bitlakelab.iagallery.feature.agent.AgentToolbox
+import com.bitlakelab.iagallery.feature.agent.SkillRepository
+import com.bitlakelab.iagallery.platform.Platform
+import com.bitlakelab.iagallery.ui.agent.AgentViewModel
 import com.bitlakelab.iagallery.ui.promptlab.PromptLabViewModel
 import com.bitlakelab.iagallery.ui.home.HomeViewModel
 import com.bitlakelab.iagallery.ui.models.ModelInfoViewModel
@@ -52,12 +56,15 @@ val appModule = module {
     single { ModelManager(get(), get(), get(), get(), get(APP_SCOPE)) }
     single { ConversationStore(get()) }
     single { RuntimeSupport() }
+    single { SkillRepository(get(), get()) { Res.readBytes(it) } }
+    single { AgentToolbox(get(), get(), get(), get(), get<Platform>().dataDir) }
     single { LaunchRequests() }
     single { AppStartup(get(), get(), get(), get(APP_SCOPE)) }
     viewModel { HomeViewModel(get(), get()) }
     viewModel { SettingsViewModel(get(), get(), get(), get()) }
     viewModel { p -> ModelsViewModel(p.getOrNull(), get(), get(), get(), get(), get()) }
     viewModel { p -> ModelInfoViewModel(p.get(), get(), get()) }
+    viewModel { p -> AgentViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     viewModel { p -> PromptLabViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get()) }
     viewModel { p -> ChatViewModel(p.get(), p.getOrNull(), get(), get(), get(), get(), get(), get(), get()) }
 }

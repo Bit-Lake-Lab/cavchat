@@ -58,4 +58,23 @@ object ChatFeatures {
         ),
         placeholder = "What to do with the audio…",
     )
+
+    val agentSkills = ChatFeature(
+        taskId = TaskId.LLM_AGENT_CHAT, title = "Agent Skills",
+        emptyTitle = "Complete agentic tasks with skills",
+        emptyBody = "The model loads skills and calls their tools: Wikipedia, maps, hashes, a mood log, email and more. " +
+            "Try a prompt below, or manage the skills above.",
+        requires = Capability.TOOLS,
+        starters = listOf(
+            "Use Wikipedia to tell me who Ada Lovelace was.",
+            "Show the Eiffel Tower on an interactive map.",
+            "Calculate the hash of \"hello world\".",
+            "Log my mood as 8 today: a long walk in the sun.",
+            "Start kitchen adventure",
+            "Send an email to alex@example.com saying I will be ten minutes late.",
+            "Generate a QR code for https://www.bitlakelab.com",
+            "Spin the label \"IA Gallery\" on my head.",
+        ),
+        placeholder = "Ask the agent…",
+    )
 }

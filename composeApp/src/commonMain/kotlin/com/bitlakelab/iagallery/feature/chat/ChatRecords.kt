@@ -24,6 +24,20 @@ data class MessageStats(
     val device: String = "",
 )
 
+/** What a tool showed the user: a title and text, an image, a page (inline where there is a web view), a link. */
+@Serializable
+data class ToolCard(
+    val title: String? = null,
+    val text: String? = null,
+    val imagePath: String? = null,
+    /** Shown inline in a web view (a skill's page, a map). */
+    val url: String? = null,
+    /** The page only works inside an iframe (Google Maps' embed). */
+    val iframe: Boolean = false,
+    /** Opened outside the app (the article, the map app). */
+    val openUrl: String? = null,
+)
+
 @Serializable
 data class ToolCallRecord(val id: String, val name: String, val argumentsJson: String)
 
@@ -40,6 +54,7 @@ data class ChatMessageRecord(
     val toolCalls: List<ToolCallRecord> = emptyList(),
     val toolCallId: String? = null,
     val toolName: String? = null,
+    val card: ToolCard? = null,
     val stats: MessageStats? = null,
     val error: String? = null,
     val finishReason: String? = null,

@@ -25,4 +25,6 @@ class AndroidPlatform(private val context: Context) : Platform {
 fun androidModule(context: Context) = module {
     single<Context> { context }
     single<Platform> { AndroidPlatform(context) }
+    single<JsEngine> { AndroidJsEngine(context) }
+    single<PlatformActions> { AndroidActions(context) }
 }

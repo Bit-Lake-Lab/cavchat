@@ -8,6 +8,16 @@ Status: in development. The plan, the feature map and the comparison method are 
 [docs/PLAN.md](docs/PLAN.md); how the app is put together is in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Features
+
+| feature | state |
+|---|---|
+| Model manager | catalog from the CAVS DB server, download with progress, licences, per-model settings |
+| AI Chat | streaming, stop, multi-turn sessions, history, thinking, stats |
+| Prompt Lab | Gallery's templates, one-turn runs, history |
+| Ask Image, Audio Scribe | photos, camera, files, microphone; gated on what the runtime runs |
+| Agent Skills | Gallery's eight skills, tool loop (`load_skill`, `run_js`, `run_intent`), skills from a URL; scripts in a web view on Android and iOS |
+
 ## Layout
 
 | path | what |
@@ -56,7 +66,7 @@ the same everywhere:
 | `engine` | `mesh` or `demo` (kept in the settings) |
 | `source` | the CAVS DB server URL (kept in the settings) |
 | `token`, `token-file` | the server's bearer token, or a file on this machine holding it (kept in the settings) |
-| `catalog` | a catalog URL, or a file path on this machine (desktop, iOS simulator), loaded at start |
+| `catalog` | a catalog URL, or a file path on this machine (desktop, iOS simulator), loaded at start; `download` waits for it |
 | `attach` | files on this machine (desktop, iOS simulator) attached to the launch prompt, comma-separated: images, or audio |
 
 ```sh
