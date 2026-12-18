@@ -76,14 +76,32 @@ def host_info() -> dict:
     load = os.getloadavg()
     top = run(["ps", "-Ao", "pcpu,comm", "-r"], check=False).stdout.splitlines()[1:9]
     return {
-        "host": pyplatform.node(),
+        "model": sysctl("hw.model"),
         "cpu": sysctl("machdep.cpu.brand_string"),
         "cores": int(sysctl("hw.ncpu") or 0),
         "memory_bytes": int(sysctl("hw.memsize") or 0),
         "macos": run(["sw_vers", "-productVersion"], check=False).stdout.strip(),
         "loadavg_1_5_15": [round(x, 2) for x in load],
-        "top_processes_pcpu": [t.strip() for t in top],
+        # %CPU and program name only: full command lines carry local paths.
+        "top_processes_pcpu": [short_proc(t) for t in top],
     }
+
+
+def short_proc(line: str) -> str:
+    pcpu, _, cmd = line.strip().partition(" ")
+    return f"{pcpu} {os.path.basename(cmd.strip())}"
+
+
+def sanitize(o):
+    """Paths inside the repository become repository-relative; the rest is unchanged."""
+    root = os.path.dirname(BENCH) + os.sep
+    if isinstance(o, dict):
+        return {k: sanitize(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [sanitize(v) for v in o]
+    if isinstance(o, str) and root in o:
+        return o.replace(root, "")
+    return o
 
 
 def load_note(start: dict, end: dict, quiet: bool) -> str:
@@ -152,6 +170,8 @@ class Target:
                 adb_sh(f"rm -rf {DEV_DIR}", check=False)
                 # Model files pushed into Gallery's storage by gallery_bench.py.
                 adb_sh("rm -rf /sdcard/Android/data/com.google.ai.edge.gallery/files/Gemma_4_E*_it", check=False)
+                # LiteRT-LM caches left by crashed Gallery sessions (cache/benchmark_<ms>, up to 2 GB each).
+                adb_sh("su 0 sh -c 'rm -rf /data/data/com.google.ai.edge.gallery/cache/benchmark_*'", check=False)
 
     def fresh_cache(self, tag: str) -> str:
         if self.name == "android":
@@ -267,6 +287,7 @@ def main() -> None:
     ap.add_argument("--no-quality", action="store_true", help="skip the fixed question set")
     ap.add_argument("--quality-max-tokens", type=int, default=256)
     ap.add_argument("--gallery-app", action="store_true", help="android: also run Gallery 1.0.25's Benchmark screen")
+    ap.add_argument("--gallery-only", action="store_true", help="android: only Gallery's Benchmark screen, no harness runs")
     ap.add_argument("--speculative", default="default", choices=["default", "off", "on", "adaptive"],
                     help="LiteRT-LM speculative decoding (MTP); default leaves the library's choice")
     ap.add_argument("--threads", type=int, default=0, help="CPU threads; 0 leaves the library's default")
@@ -275,6 +296,7 @@ def main() -> None:
     ap.add_argument("--timeout", type=float, default=3600)
     ap.add_argument("--out-dir", default=os.path.join(BENCH, "results", "google"))
     args = ap.parse_args()
+    args.gallery_app = args.gallery_app or args.gallery_only
     # A stopped run still writes what it measured (the `finally` below).
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 
@@ -329,8 +351,9 @@ def main() -> None:
         doc["device"]["note"] = "litert_bench runs as an iOS-simulator process via `xcrun simctl spawn` (no app bundle)"
 
     try:
-        target.prepare(args.models, prompts + [questions])
-        for model in args.models:
+        if not args.gallery_only:
+            target.prepare(args.models, prompts + [questions])
+        for model in [] if args.gallery_only else args.models:
             for backend in args.backends:
                 tag = f"{model}-{backend}"
                 cache = target.fresh_cache(tag)
@@ -393,7 +416,7 @@ def main() -> None:
         doc["ended_at"] = dt.datetime.now().astimezone().isoformat(timespec="seconds")
         doc["load_note"] = load_note(started, ended, args.quiet_machine)
         with open(out_path, "w") as f:
-            json.dump(doc, f, indent=2)
+            json.dump(sanitize(doc), f, indent=2)
             f.write("\n")
         shutil.rmtree(workdir, ignore_errors=True)
         log(f"wrote {out_path}")

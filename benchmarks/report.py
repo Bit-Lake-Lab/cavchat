@@ -40,6 +40,17 @@ def gib(v):
     return "–" if not v or v < 0 else f"{v / 2**30:.2f}"
 
 
+def crash_reason(r: dict) -> str:
+    for line in r.get("crash_log") or []:
+        for key in ("Fatal signal", "Exception:"):
+            if key in line:
+                text = line[line.index(key):]
+                if "sve2" in " ".join(r["crash_log"]):
+                    text += " (XNNPACK sve2 kernel)"
+                return ": " + text[:90].replace("|", "/")
+    return ""
+
+
 def main() -> None:
     files = sys.argv[1:] or latest_files()
     print("| side | platform | model | backend | kind | prompt tok | load s | TTFT s | prefill tok/s | decode tok/s | peak RSS GiB | status |")
@@ -48,7 +59,7 @@ def main() -> None:
     for f in files:
         d = json.load(open(f))
         side, plat = d.get("side", "?"), d.get("platform", "?")
-        notes.append(f"- `{os.path.relpath(f, HERE)}`: {d.get('load_note', '')}")
+        notes.append(f"- `{os.path.relpath(f, HERE)}`: {d.get('load_note', '')}" + (f" {d['note']}" if d.get("note") else ""))
         for e in d.get("entries", []):
             if e.get("kind") not in ("cold_load", "prompt", "synthetic"):
                 continue
@@ -64,6 +75,10 @@ def main() -> None:
             if e.get("kind") != "gallery_app":
                 continue
             g = e.get("raw", {})
+            if not g.get("results"):
+                err = (g.get("error") or "no result").strip().splitlines()[-1][:90].replace("|", "/")
+                print(f"| {side} | {plat} | {e['model']} | {e['backend']} | gallery app"
+                      f"{' (workaround)' if e.get('workaround') else ''} | | – | – | – | – | – | error: {err} |")
             for r in g.get("results", []):
                 st = r.get("stats", {})
                 def med(k):
@@ -78,7 +93,7 @@ def main() -> None:
                     f"{' (workaround)' if e.get('workaround') else ''} | {r.get('requested_prefill_tokens', '')} "
                     f"| {fmt((st.get('first_init_time_ms') or 0) / 1000 if st else None, 2)} "
                     f"| {fmt(med('time_to_first_token_s'), 2)} | {fmt(med('prefill_speed_tps'))} "
-                    f"| {fmt(med('decode_speed_tps'))} | – | {r.get('status')} |"
+                    f"| {fmt(med('decode_speed_tps'))} | – | {r.get('status')}{crash_reason(r)} |"
                 )
     print()
     print("\n".join(notes))

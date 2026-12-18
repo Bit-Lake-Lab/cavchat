@@ -1,0 +1,143 @@
+{
+  "side": "google",
+  "platform": "android-emulator",
+  "started_at": "2026-12-18T01:01:26-06:00",
+  "runtime": {
+    "litert_lm": "v0.21.0 (C API 1.2.0), Google's prebuilt release binaries",
+    "library": "liblitert-lm.so android_arm64 from litert_lm_c_api-1.2.0.zip",
+    "harness": "benchmarks/google/harness/litert_bench.c"
+  },
+  "models": {
+    "E4B": {
+      "file": "gemma-4-E4B-it.litertlm",
+      "sha256": "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0",
+      "bytes": 3659530240
+    }
+  },
+  "method": {
+    "sampler": "greedy",
+    "max_tokens": 128,
+    "runs": 2,
+    "warmup_runs": 1,
+    "aggregate": "median",
+    "prompts": [
+      {
+        "file": "perf/p128.txt",
+        "tokens": 128,
+        "characters": 608,
+        "sha256": "97df735fab2cb078814643bd0c872cc3a63059c92218e697e0b9fbd7e244aab6"
+      },
+      {
+        "file": "perf/p512.txt",
+        "tokens": 512,
+        "characters": 2386,
+        "sha256": "88552e0d3aa5f2335be1bd45048b122c01eb0aa75341dcaf22b17226853ae15a"
+      },
+      {
+        "file": "perf/p1024.txt",
+        "tokens": 1024,
+        "characters": 4836,
+        "sha256": "07fbe52596ef9289668d8f40a75d731d0e07d1f30d6440825506472c10c4e8ec"
+      }
+    ],
+    "speculative_decoding": "default",
+    "threads": "library default",
+    "chat_template": "model's own (Conversation API), thinking off"
+  },
+  "host": {
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      63.26,
+      55.18,
+      44.72
+    ],
+    "top_processes_pcpu": [
+      "287.4 qemu-system-aarch64",
+      "97.5 rustc",
+      "90.2 netsimd",
+      "63.7 ampdaemon",
+      "31.1 WindowServer",
+      "24.3 mds_stores",
+      "21.3 java",
+      "14.2 icloudmailagent"
+    ],
+    "model": "Mac17,8"
+  },
+  "entries": [
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "gallery_app",
+      "workaround": false,
+      "raw": {
+        "harness": "gallery_bench",
+        "app": "com.google.ai.edge.gallery 1.0.25",
+        "model": "Gemma-4-E4B-it",
+        "accelerator": "gpu",
+        "decode_tokens": 128,
+        "runs": 2,
+        "emulator_workaround": false,
+        "results": [
+          {
+            "status": "crashed",
+            "elapsed_s": 16.37149691581726,
+            "crash_log": [
+              "12-18 01:02:24.828 19152 19237 E AndroidRuntime: Process: com.google.ai.edge.gallery, PID: 19152",
+              "12-18 01:02:24.828 19152 19237 E AndroidRuntime: com.google.ai.edge.litertlm.LiteRtLmJniException: Failed to create engine: UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]"
+            ],
+            "requested_prefill_tokens": 128
+          }
+        ],
+        "storage": {
+          "apk_bytes": 101804156,
+          "installed_code_dir_kib": "212468",
+          "app_data_dir_kib": "6628608",
+          "external_files_dir_kib": "3573844",
+          "model_file_bytes": 3659530240
+        }
+      }
+    }
+  ],
+  "device": {
+    "serial": "emulator-5554",
+    "avd": "iag_api35",
+    "fingerprint": "google/sdk_gphone64_arm64/emu64a:15/AE3A.240806.043/12960925:userdebug/dev-keys",
+    "abi": "arm64-v8a",
+    "cpus": 8,
+    "mem_total_kib": 16357788,
+    "cpu_features": "Features\t: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 asimddp sha512 asimdfhm dit uscat ilrcpc flagm sb paca pacg dcpodp sve2 flagm2 frint svei8mm svebf16 bf16 afp smei16i64 smef64f64 smei8i32 smef16f32 smeb16f32 smef32f32 ebf16 sveebf16 sve2p1 sme2 sme2p1 smei16i32 smebi32i32 smeb16b16 smef16f16",
+    "gpu": {
+      "egl": "emulation",
+      "vulkan": "ranchu",
+      "opencl": "none (emulator)"
+    },
+    "workaround": "litert_bench runs with LD_PRELOAD=libhwcap_mask.so: the emulator advertises SVE2 hwcaps the Apple Silicon host cannot execute (SIGILL in XNNPACK sve2 kernels otherwise)"
+  },
+  "host_at_end": {
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      31.4,
+      47.48,
+      42.66
+    ],
+    "top_processes_pcpu": [
+      "76.1 qemu-system-aarch64",
+      "63.8 ampscansvc",
+      "38.4 WindowServer",
+      "26.4 ampdaemon",
+      "16.8 java",
+      "12.1 mds",
+      "10.6 xprotectd",
+      "9.7 Google Chrome Helper (Aperitif Renderer)"
+    ],
+    "model": "Mac17,8"
+  },
+  "ended_at": "2026-12-18T01:02:37-06:00",
+  "load_note": "PRELIMINARY: taken while other jobs (Rust/Gradle builds, other agents) were running on the host; load average 63.26 at start, 31.4 at end. Do not compare these numbers with a quiet-machine run."
+}

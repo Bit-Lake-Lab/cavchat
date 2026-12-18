@@ -51,6 +51,7 @@ Any extra argument to `run-all.sh` is passed to every `bench_google.py` run, for
 --runs 3  --warmup 1    --max-tokens 128         --no-synthetic  --no-quality
 --speculative default|off|on|adaptive            --threads N
 --keep-device-files     --timeout 3600
+--gallery-only          (android: only Gallery's Benchmark screen)
 ```
 
 Devices and paths can be changed through environment variables: `ANDROID_SERIAL`
@@ -122,8 +123,10 @@ p128 gives 137 prefill tokens). The lower-level Session API with
   from the Mac path.
 - GPU runs on the simulator's Metal. It logs `Failed to create Metal Residency Set`
   and continues.
-- These numbers are the Mac's CPU and GPU through the simulator. They do not predict
-  an iPhone.
+- These numbers are the Mac's CPU and GPU seen through the simulator, and they do not
+  predict an iPhone. GPU decoding through the simulator's Metal is much slower than
+  natively on macOS: in the preliminary run, decode was about 15 tok/s on the simulator
+  against 56 to 93 tok/s on macOS. Prefill speeds are closer.
 
 ### macOS Gallery app (0.1.0): not scriptable, not used
 
@@ -192,7 +195,13 @@ storage. The Benchmark screen uses LiteRT-LM's synthetic mode, so its numbers li
 with the `synthetic` entries, not with the prompt runs.
 
 The emulator is shared with the other tracks, and another app may come to the front.
-The driver brings Gallery back before every step.
+Before every screen read, and while it waits for a result, the driver checks the focused
+window. If another app is in front, it brings Gallery's task back with the launcher
+intent, which does not recreate the activity.
+
+When a step fails, the result file keeps what was measured, the error, and the texts on
+screen. When the app crashes, the file keeps the crash-buffer lines logged since that run
+started.
 
 ## Sizes measured so far
 
@@ -205,6 +214,15 @@ The driver brings Gallery back before every step.
 | `CLiteRTLM.framework`, iOS simulator / device | 47,508,672 / 51,164,928 |
 | macOS Gallery 0.1.0 app | 132,582,432 (binary) |
 | E4B / E2B model files | 3,659,530,240 / 2,588,147,712 |
+| LiteRT-LM cache directory after the runs, E4B / E2B (Android CPU) | 2,210,353,152 / 788,430,848 |
+| same on macOS, CPU / GPU, E4B | 2,226,049,024 / 2,222,850,048 |
+
+The cache directory is mostly XNNPACK's packed copy of the weights, so on disk a model
+costs its file plus about 60 % (E4B) or 30 % (E2B) more once it has been loaded.
+Gallery gives every benchmark session its own cache directory
+(`cache/benchmark_<ms>`) and deletes it when the session ends. A session that crashes
+leaves the directory behind: after the SIGILL crashes we found 6.6 GB of them in the
+app's data. The scripts clear them before every Gallery run and when they finish.
 
 The runtime cache directory and the app's storage after the runs are recorded in every
 result file (`cache_dir` entries, and `raw.storage` in `gallery_app` entries).

@@ -1,0 +1,2395 @@
+{
+  "side": "google",
+  "platform": "ios-simulator",
+  "started_at": "2026-12-18T00:05:47-06:00",
+  "runtime": {
+    "litert_lm": "v0.21.0 (C API 1.2.0), Google's prebuilt release binaries",
+    "library": "CLiteRTLM.xcframework ios-arm64-simulator (v0.21.0)",
+    "harness": "benchmarks/google/harness/litert_bench.c"
+  },
+  "models": {
+    "E4B": {
+      "file": "gemma-4-E4B-it.litertlm",
+      "sha256": "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0",
+      "bytes": 3659530240
+    },
+    "E2B": {
+      "file": "gemma-4-E2B-it.litertlm",
+      "sha256": "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c",
+      "bytes": 2588147712
+    }
+  },
+  "method": {
+    "sampler": "greedy",
+    "max_tokens": 128,
+    "runs": 2,
+    "warmup_runs": 1,
+    "aggregate": "median",
+    "prompts": [
+      {
+        "file": "perf/p128.txt",
+        "tokens": 128,
+        "characters": 608,
+        "sha256": "97df735fab2cb078814643bd0c872cc3a63059c92218e697e0b9fbd7e244aab6"
+      },
+      {
+        "file": "perf/p512.txt",
+        "tokens": 512,
+        "characters": 2386,
+        "sha256": "88552e0d3aa5f2335be1bd45048b122c01eb0aa75341dcaf22b17226853ae15a"
+      },
+      {
+        "file": "perf/p1024.txt",
+        "tokens": 1024,
+        "characters": 4836,
+        "sha256": "07fbe52596ef9289668d8f40a75d731d0e07d1f30d6440825506472c10c4e8ec"
+      }
+    ],
+    "speculative_decoding": "default",
+    "threads": "library default",
+    "chat_template": "model's own (Conversation API), thinking off"
+  },
+  "host": {
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      57.52,
+      56.44,
+      49.07
+    ],
+    "top_processes_pcpu": [
+      "753.0 ffmpeg",
+      "325.3 rustc",
+      "158.6 rustc",
+      "108.2 rustc",
+      "53.5 rustc",
+      "52.9 rustc",
+      "50.1 rustc",
+      "31.3 java"
+    ],
+    "model": "Mac17,8"
+  },
+  "entries": [
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "cold_load",
+      "page_cache": "not dropped (purge needs sudo)",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 4.949467,
+        "ttft_s": 2.115209,
+        "prefill_tps": 79.558685,
+        "decode_tps": 7.66539,
+        "decode_tps_engine": 7.548979,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128
+        ],
+        "peak_rss_bytes": 5191778304,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797573950.887,
+        "label": "E4B-cpu-cold",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 1,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.00038,
+          "engine_create_s": 4.949087,
+          "total_s": 4.949467
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 2.115209,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 16.567976,
+            "total_s": 18.68336,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 7.66539,
+            "engine": {
+              "ttft_s": 1.854468,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 79.558685,
+              "decode_tps": 7.548979
+            },
+            "output": "## A Beacon of Hope: The Punta Gris Lighthouse Restoration Begins\n\nThe restoration of the historic Punta Gris lighthouse has officially commenced, marking the start of a dedicated volunteer effort over the course of this autumn. The crew arrived on a grey Monday, bringing with them two vans, a borrowed generator, and, perhaps most importantly, a surge of optimism. The lighthouse, a striking structure perched on a spur of dark basalt at the end of a gravel road, presents a unique challenge, requiring careful planning and diligent work from our dedicated volunteers.\n\nThe initial phase of the project focused on gaining access to the structure itself. The first and most immediate task"
+          }
+        ],
+        "median": {
+          "ttft_s": 2.115209,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 7.66539,
+          "engine_ttft_s": 1.854468,
+          "engine_prefill_tps": 79.558685,
+          "engine_decode_tps": 7.548979
+        },
+        "memory": {
+          "peak_rss_bytes": 5191778304,
+          "rss_after_load_bytes": 2838282240,
+          "rss_at_end_bytes": 5191778304,
+          "phys_footprint_after_load_bytes": 363452128,
+          "phys_footprint_at_end_bytes": 436410800,
+          "rss_at_start_bytes": 65912832
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 26.278
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.388978,
+        "ttft_s": 0.890597,
+        "prefill_tps": 184.733484,
+        "decode_tps": 13.75208,
+        "decode_tps_engine": 13.646696,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 2996830208,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797573978.015,
+        "label": "E4B-cpu-p128",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 2e-05,
+          "engine_create_s": 0.388958,
+          "total_s": 0.388978
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.955704,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 9.080134,
+            "total_s": 10.035918,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 13.986578,
+            "engine": {
+              "ttft_s": 0.872367,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 171.20308,
+              "decode_tps": 13.860533
+            },
+            "output": "## A Beacon of Hope: The Punta Gris Lighthouse Restoration Begins\n\nThe restoration of the historic Punta Gris lighthouse has officially commenced, marking the start of a dedicated volunteer effort over the course of this autumn. The crew arrived on a grey Monday, bringing with them two vans, a borrowed generator, and, perhaps most importantly, a surge of optimism. The lighthouse, a striking structure perched on a spur of dark basalt at the end of a gravel road, presents a unique challenge, requiring careful planning and diligent work from our dedicated volunteers.\n\nThe initial phase of the project focused on gaining access to the structure itself. The first and most immediate task"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.82549,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 9.395171,
+            "total_s": 10.220769,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 13.517583,
+            "engine": {
+              "ttft_s": 0.765443,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 198.263889,
+              "decode_tps": 13.432858
+            },
+            "output": "## A Beacon of Hope: The Punta Gris Lighthouse Restoration Begins\n\nThe restoration of the historic Punta Gris lighthouse has officially commenced, marking the start of a dedicated volunteer effort over the course of this autumn. The crew arrived on a grey Monday, bringing with them two vans, a borrowed generator, and, perhaps most importantly, a surge of optimism. The lighthouse, a striking structure perched on a spur of dark basalt at the end of a gravel road, presents a unique challenge, requiring careful planning and diligent work from our dedicated volunteers.\n\nThe initial phase of the project focused on gaining access to the structure itself. The first and most immediate task"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.890597,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 13.75208,
+          "engine_ttft_s": 0.818905,
+          "engine_prefill_tps": 184.733484,
+          "engine_decode_tps": 13.646696
+        },
+        "memory": {
+          "peak_rss_bytes": 2996830208,
+          "rss_after_load_bytes": 643235840,
+          "rss_at_end_bytes": 2996830208,
+          "phys_footprint_after_load_bytes": 360534408,
+          "phys_footprint_at_end_bytes": 434084104,
+          "rss_at_start_bytes": 65880064
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 38.443
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 512,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.418763,
+        "ttft_s": 4.072368,
+        "prefill_tps": 143.63054,
+        "decode_tps": 4.598369,
+        "decode_tps_engine": 4.566347,
+        "prefill_tokens": 521,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 2979971072,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574014.672,
+        "label": "E4B-cpu-p512",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p512.txt",
+        "prompt_tokens_raw": 512,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 2.1e-05,
+          "engine_create_s": 0.418742,
+          "total_s": 0.418763
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 4.438137,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 25.788162,
+            "total_s": 30.226588,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 4.92474,
+            "engine": {
+              "ttft_s": 4.212058,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 130.014029,
+              "decode_tps": 4.882864
+            },
+            "output": "## A Beacon Reborn: Progress Report on the Punta Gris Lighthouse Restoration\n\nThe volunteer crew began their ambitious restoration project at the Punta Gris lighthouse on a grey Monday, arriving with a modest collection of tools and a great deal of optimism. The initial challenge was simply gaining entry to the historic structure. The lower door, swollen by years of exposure to the elements, was wedged tightly in its frame. It took the combined effort of three volunteers and a car jack to finally force it open. Once inside, the crew discovered a building steeped in maritime history, though currently in need of significant clearing. The spiral staircase, while structurally sound, was"
+          },
+          {
+            "ok": true,
+            "ttft_s": 3.7066,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 29.728485,
+            "total_s": 33.435239,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 4.271997,
+            "engine": {
+              "ttft_s": 3.548561,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 157.247052,
+              "decode_tps": 4.249829
+            },
+            "output": "## A Beacon Reborn: Progress Report on the Punta Gris Lighthouse Restoration\n\nThe volunteer crew began their ambitious restoration project at the Punta Gris lighthouse on a grey Monday, arriving with a modest collection of tools and a great deal of optimism. The initial challenge was simply gaining entry to the historic structure. The lower door, swollen by years of exposure to the elements, was wedged tightly in its frame. It took the combined effort of three volunteers and a car jack to finally force it open. Once inside, the crew discovered a building steeped in maritime history, though currently in need of significant clearing. The spiral staircase, while structurally sound, was"
+          }
+        ],
+        "median": {
+          "ttft_s": 4.072368,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 4.598369,
+          "engine_ttft_s": 3.880309,
+          "engine_prefill_tps": 143.63054,
+          "engine_decode_tps": 4.566347
+        },
+        "memory": {
+          "peak_rss_bytes": 2979971072,
+          "rss_after_load_bytes": 643088384,
+          "rss_at_end_bytes": 2834153472,
+          "phys_footprint_after_load_bytes": 361517424,
+          "phys_footprint_at_end_bytes": 459757832,
+          "rss_at_start_bytes": 65880064
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 94.974
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 1024,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.382345,
+        "ttft_s": 4.624462,
+        "prefill_tps": 244.19057,
+        "decode_tps": 8.370472,
+        "decode_tps_engine": 8.331872,
+        "prefill_tokens": 1033,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 3606757376,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574109.917,
+        "label": "E4B-cpu-p1024",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p1024.txt",
+        "prompt_tokens_raw": 1024,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 2.6e-05,
+          "engine_create_s": 0.382319,
+          "total_s": 0.382345
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 3.638102,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 14.148082,
+            "total_s": 17.786361,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 8.976482,
+            "engine": {
+              "ttft_s": 3.610234,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 295.25869,
+              "decode_tps": 8.959989
+            },
+            "output": "## A Beacon Reborn: The Restoration of Punta Gris Lighthouse\n\nThe volunteer crew has successfully completed the initial phase of the restoration of the Punta Gris Lighthouse over the course of a dedicated autumn. The project began on a grey Monday with the challenging task of gaining entry to the tower. The lower door, swollen by years of rain, required the combined effort of three volunteers and a car jack to force open. Inside, the lighthouse presented a stark picture of neglect: the spiral staircase, though structurally sound, was slick with salt, and the lantern room was choked with debris, including feathers, broken glass, and the remains of a gull\u2019s"
+          },
+          {
+            "ok": true,
+            "ttft_s": 5.610822,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 16.356574,
+            "total_s": 21.967516,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 7.764462,
+            "engine": {
+              "ttft_s": 5.478745,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 193.122449,
+              "decode_tps": 7.703755
+            },
+            "output": "## A Beacon Reborn: The Restoration of Punta Gris Lighthouse\n\nThe volunteer crew has successfully completed the initial phase of the restoration of the Punta Gris Lighthouse over the course of a dedicated autumn. The project began on a grey Monday with the challenging task of gaining entry to the tower. The lower door, swollen by years of rain, required the combined effort of three volunteers and a car jack to force open. Inside, the lighthouse presented a stark picture of neglect: the spiral staircase, though structurally sound, was slick with salt, and the lantern room was choked with debris, including feathers, broken glass, and the remains of a gull\u2019s"
+          }
+        ],
+        "median": {
+          "ttft_s": 4.624462,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 8.370472,
+          "engine_ttft_s": 4.544489,
+          "engine_prefill_tps": 244.19057,
+          "engine_decode_tps": 8.331872
+        },
+        "memory": {
+          "peak_rss_bytes": 3606757376,
+          "rss_after_load_bytes": 642891776,
+          "rss_at_end_bytes": 3600564224,
+          "phys_footprint_after_load_bytes": 361894280,
+          "phys_footprint_at_end_bytes": 975690400,
+          "rss_at_start_bytes": 65912832
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 55.743
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "cache_dir",
+      "bytes": 2226049024,
+      "note": "LiteRT-LM cache directory (compiled/weight caches) after the runs"
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "quality",
+      "answers": [
+        {
+          "id": "q01-capital",
+          "ok": true,
+          "ttft_s": 1.4038,
+          "decode_tokens": 3,
+          "finish_reason": "stop",
+          "output": "Canberra"
+        },
+        {
+          "id": "q02-arithmetic",
+          "ok": true,
+          "ttft_s": 1.199107,
+          "decode_tokens": 5,
+          "finish_reason": "stop",
+          "output": "3.00"
+        },
+        {
+          "id": "q03-reasoning",
+          "ok": true,
+          "ttft_s": 1.243077,
+          "decode_tokens": 3,
+          "finish_reason": "stop",
+          "output": "Carla"
+        },
+        {
+          "id": "q04-units",
+          "ok": true,
+          "ttft_s": 1.183193,
+          "decode_tokens": 6,
+          "finish_reason": "stop",
+          "output": "10800"
+        },
+        {
+          "id": "q05-code",
+          "ok": true,
+          "ttft_s": 1.419468,
+          "decode_tokens": 28,
+          "finish_reason": "stop",
+          "output": "```python\ndef is_palindrome(s):\n    return s.lower() == s.lower()[::-1]\n```"
+        },
+        {
+          "id": "q06-spanish",
+          "ok": true,
+          "ttft_s": 1.161522,
+          "decode_tokens": 102,
+          "finish_reason": "stop",
+          "output": "Here are a few ways to translate \"La biblioteca abre a las nueve de la ma\u00f1ana\" into English, depending on the nuance you want:\n\n**Most common and natural:**\n\n* **The library opens at nine in the morning.**\n\n**Slightly more formal:**\n\n* **The library opens at nine o'clock in the morning.**\n\n**If you want to emphasize the start time:**\n\n* **The library opens at nine AM.** (Using the abbreviation is very common in English)"
+        },
+        {
+          "id": "q07-json",
+          "ok": true,
+          "ttft_s": 1.470451,
+          "decode_tokens": 25,
+          "finish_reason": "stop",
+          "output": "```json\n{\n  \"city\": \"Lyon\",\n  \"country\": \"France\"\n}\n```"
+        },
+        {
+          "id": "q08-summary",
+          "ok": true,
+          "ttft_s": 1.451792,
+          "decode_tokens": 25,
+          "finish_reason": "stop",
+          "output": "Volunteers used lime mortar to repair the lighthouse wall instead of cement to prevent the harder cement from cracking the old stone."
+        },
+        {
+          "id": "q09-list",
+          "ok": true,
+          "ttft_s": 1.112046,
+          "decode_tokens": 15,
+          "finish_reason": "stop",
+          "output": "2, 3, 5, 7, 11"
+        },
+        {
+          "id": "q10-science",
+          "ok": true,
+          "ttft_s": 0.469423,
+          "decode_tokens": 38,
+          "finish_reason": "stop",
+          "output": "Ice floats on water because it is less dense than liquid water. This is due to the unique crystalline structure of ice, which forms a less compact lattice than the molecules in liquid water."
+        },
+        {
+          "id": "q11-date",
+          "ok": true,
+          "ttft_s": 0.491566,
+          "decode_tokens": 2,
+          "finish_reason": "stop",
+          "output": "Thursday"
+        },
+        {
+          "id": "q12-instruction",
+          "ok": true,
+          "ttft_s": 0.488377,
+          "decode_tokens": 8,
+          "finish_reason": "stop",
+          "output": "Vast, blue, restless."
+        }
+      ],
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574165.513,
+        "label": "E4B-cpu-quality",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "quality",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 1.4e-05,
+          "engine_create_s": 0.410557,
+          "total_s": 0.410571
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 3013509120,
+          "rss_after_load_bytes": 643235840,
+          "rss_at_end_bytes": 3013509120,
+          "phys_footprint_after_load_bytes": 362598792,
+          "phys_footprint_at_end_bytes": 436132104,
+          "rss_at_start_bytes": 65912832
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 61.058
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "cold_load",
+      "page_cache": "not dropped (purge needs sudo)",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 8.082017,
+        "ttft_s": 0.533256,
+        "prefill_tps": 366.867328,
+        "decode_tps": 14.561073,
+        "decode_tps_engine": 14.412649,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128
+        ],
+        "peak_rss_bytes": 2909470720,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574226.633,
+        "label": "E4B-gpu-cold",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E4B-it.litertlm",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 1,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.016212,
+          "engine_create_s": 8.065805,
+          "total_s": 8.082017
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.533256,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 8.721885,
+            "total_s": 9.255213,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 14.561073,
+            "engine": {
+              "ttft_s": 0.442815,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 366.867328,
+              "decode_tps": 14.412649
+            },
+            "output": "## A New Light for Punta Gris: Restoration Begins\n\nThe volunteer crew arrived at the Punta Gris lighthouse on a grey Monday, bringing with them two vans, a borrowed generator, and a palpable sense of optimism. The lighthouse, a striking structure perched upon a spur of dark basalt at the end of a gravel road, has long stood as a sentinel for our community. The initial phase of the restoration, however, began with a very practical and necessary task: gaining entry. The first job was simply to get inside, focusing on the lower door.\n\nThe condition of the lower door was clearly compromised, requiring immediate attention to allow the crew access"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.533256,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 14.561073,
+          "engine_ttft_s": 0.442815,
+          "engine_prefill_tps": 366.867328,
+          "engine_decode_tps": 14.412649
+        },
+        "memory": {
+          "peak_rss_bytes": 2909470720,
+          "rss_after_load_bytes": 2847850496,
+          "rss_at_end_bytes": 2909470720,
+          "phys_footprint_after_load_bytes": 269849328,
+          "phys_footprint_at_end_bytes": 280335232,
+          "rss_at_start_bytes": 65880064
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 18.416
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "prompt",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 1.938799,
+        "ttft_s": 0.500049,
+        "prefill_tps": 381.470243,
+        "decode_tps": 14.046569,
+        "decode_tps_engine": 13.940997,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 665911296,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574244.635,
+        "label": "E4B-gpu-p128",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E4B-it.litertlm",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.016091,
+          "engine_create_s": 1.922708,
+          "total_s": 1.938799
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.501303,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 8.907582,
+            "total_s": 9.408956,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 14.257517,
+            "engine": {
+              "ttft_s": 0.433094,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 378.01072,
+              "decode_tps": 14.15023
+            },
+            "output": "## A New Light for Punta Gris: Restoration Begins\n\nThe volunteer crew arrived at the Punta Gris lighthouse on a grey Monday, bringing with them two vans, a borrowed generator, and a palpable sense of optimism. The lighthouse, a striking structure perched upon a spur of dark basalt at the end of a gravel road, has long stood as a sentinel for our community. The initial phase of the restoration, however, began with a very practical and necessary task: gaining entry. The first job was simply to get inside, focusing on the lower door.\n\nThe condition of the lower door was clearly compromised, requiring immediate attention to allow the crew access"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.498795,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 9.179205,
+            "total_s": 9.678083,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 13.835621,
+            "engine": {
+              "ttft_s": 0.428733,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 384.929766,
+              "decode_tps": 13.731765
+            },
+            "output": "## A New Light for Punta Gris: Restoration Begins\n\nThe volunteer crew arrived at the Punta Gris lighthouse on a grey Monday, bringing with them two vans, a borrowed generator, and a palpable sense of optimism. The lighthouse, a striking structure perched upon a spur of dark basalt at the end of a gravel road, has long stood as a sentinel for our community. The initial phase of the restoration, however, began with a very practical and necessary task: gaining entry. The first job was simply to get inside, focusing on the lower door.\n\nThe condition of the lower door was clearly compromised, requiring immediate attention to allow the crew access"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.500049,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 14.046569,
+          "engine_ttft_s": 0.430913,
+          "engine_prefill_tps": 381.470243,
+          "engine_decode_tps": 13.940997
+        },
+        "memory": {
+          "peak_rss_bytes": 665911296,
+          "rss_after_load_bytes": 603783168,
+          "rss_at_end_bytes": 665911296,
+          "phys_footprint_after_load_bytes": 270897688,
+          "phys_footprint_at_end_bytes": 281416384,
+          "rss_at_start_bytes": 65912832
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 31.285
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "prompt",
+      "prompt_tokens": 512,
+      "summary": {
+        "status": "ok",
+        "load_s": 2.023996,
+        "ttft_s": 1.087797,
+        "prefill_tps": 547.008151,
+        "decode_tps": 14.982092,
+        "decode_tps_engine": 14.865077,
+        "prefill_tokens": 521,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 761200640,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574276.043,
+        "label": "E4B-gpu-p512",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E4B-it.litertlm",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p512.txt",
+        "prompt_tokens_raw": 512,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.016605,
+          "engine_create_s": 2.007391,
+          "total_s": 2.023996
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 1.108371,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 8.464658,
+            "total_s": 9.573106,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 15.00356,
+            "engine": {
+              "ttft_s": 1.038557,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 536.358653,
+              "decode_tps": 14.882626
+            },
+            "output": "## A Beacon of Hope: Progress at the Punta Gris Lighthouse Restoration\n\nThe volunteer crew began their ambitious restoration of the Punta Gris lighthouse on a grey Monday, arriving with a mix of limited equipment and high spirits. The initial challenge was simply gaining entry to the tower. The lower door, swollen shut by years of exposure to the elements, required the combined effort of three crew members and a car jack to finally be forced open without damaging the aged wood. Once inside, the team discovered the interior was a testament to neglect; the spiral staircase, though structurally sound, was slick with salt, and the lantern room at the summit was choked with debris"
+          },
+          {
+            "ok": true,
+            "ttft_s": 1.067223,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 8.48895,
+            "total_s": 9.556248,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 14.960625,
+            "engine": {
+              "ttft_s": 1.001616,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 557.657649,
+              "decode_tps": 14.847529
+            },
+            "output": "## A Beacon of Hope: Progress at the Punta Gris Lighthouse Restoration\n\nThe volunteer crew began their ambitious restoration of the Punta Gris lighthouse on a grey Monday, arriving with a mix of limited equipment and high spirits. The initial challenge was simply gaining entry to the tower. The lower door, swollen shut by years of exposure to the elements, required the combined effort of three crew members and a car jack to finally be forced open without damaging the aged wood. Once inside, the team discovered the interior was a testament to neglect; the spiral staircase, though structurally sound, was slick with salt, and the lantern room at the summit was choked with debris"
+          }
+        ],
+        "median": {
+          "ttft_s": 1.087797,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 14.982092,
+          "engine_ttft_s": 1.020087,
+          "engine_prefill_tps": 547.008151,
+          "engine_decode_tps": 14.865077
+        },
+        "memory": {
+          "peak_rss_bytes": 761200640,
+          "rss_after_load_bytes": 602619904,
+          "rss_at_end_bytes": 761200640,
+          "phys_footprint_after_load_bytes": 272552496,
+          "phys_footprint_at_end_bytes": 334516976,
+          "rss_at_start_bytes": 65880064
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 35.885
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "prompt",
+      "prompt_tokens": 1024,
+      "summary": {
+        "status": "ok",
+        "load_s": 2.260277,
+        "ttft_s": 1.720437,
+        "prefill_tps": 752.227098,
+        "decode_tps": 10.32792,
+        "decode_tps_engine": 10.135271,
+        "prefill_tokens": 1033,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 796491776,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574312.171,
+        "label": "E4B-gpu-p1024",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E4B-it.litertlm",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p1024.txt",
+        "prompt_tokens_raw": 1024,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.017125,
+          "engine_create_s": 2.243152,
+          "total_s": 2.260277
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 1.562172,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 11.727324,
+            "total_s": 13.289611,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 10.82941,
+            "engine": {
+              "ttft_s": 1.418314,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 779.707061,
+              "decode_tps": 10.700077
+            },
+            "output": "## A Beacon Reborn: The Restoration of Punta Gris Lighthouse\n\nThe volunteer crew has successfully completed the initial phase of the Punta Gris Lighthouse restoration, transforming a neglected sentinel into a functional landmark once more. The project began on a grey Monday, with the crew facing the daunting task of simply gaining entry. The lower door, swollen shut by years of rain, required the combined effort of three people and a car jack to force open. Inside, the lighthouse presented a scene of neglect: the spiral staircase, though structurally sound, was slick with salt, and the lantern room was choked with debris, including feathers, broken glass, and the remains of"
+          },
+          {
+            "ok": true,
+            "ttft_s": 1.878701,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 12.924328,
+            "total_s": 14.803176,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 9.82643,
+            "engine": {
+              "ttft_s": 1.529813,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 724.747135,
+              "decode_tps": 9.570464
+            },
+            "output": "## A Beacon Reborn: The Restoration of Punta Gris Lighthouse\n\nThe volunteer crew has successfully completed the initial phase of the Punta Gris Lighthouse restoration, transforming a neglected sentinel into a functional landmark once more. The project began on a grey Monday, with the crew facing the daunting task of simply gaining entry. The lower door, swollen shut by years of rain, required the combined effort of three people and a car jack to force open. Inside, the lighthouse presented a scene of neglect: the spiral staircase, though structurally sound, was slick with salt, and the lantern room was choked with debris, including feathers, broken glass, and the remains of"
+          }
+        ],
+        "median": {
+          "ttft_s": 1.720437,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 10.32792,
+          "engine_ttft_s": 1.474063,
+          "engine_prefill_tps": 752.227098,
+          "engine_decode_tps": 10.135271
+        },
+        "memory": {
+          "peak_rss_bytes": 796491776,
+          "rss_after_load_bytes": 603668480,
+          "rss_at_end_bytes": 609861632,
+          "phys_footprint_after_load_bytes": 268538416,
+          "phys_footprint_at_end_bytes": 365974304,
+          "rss_at_start_bytes": 65880064
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 44.545
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "cache_dir",
+      "bytes": 2245791744,
+      "note": "LiteRT-LM cache directory (compiled/weight caches) after the runs"
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "quality",
+      "answers": [
+        {
+          "id": "q01-capital",
+          "ok": true,
+          "ttft_s": 0.347945,
+          "decode_tokens": 3,
+          "finish_reason": "stop",
+          "output": "Canberra"
+        },
+        {
+          "id": "q02-arithmetic",
+          "ok": true,
+          "ttft_s": 0.352872,
+          "decode_tokens": 5,
+          "finish_reason": "stop",
+          "output": "3.00"
+        },
+        {
+          "id": "q03-reasoning",
+          "ok": true,
+          "ttft_s": 0.402477,
+          "decode_tokens": 3,
+          "finish_reason": "stop",
+          "output": "Carla"
+        },
+        {
+          "id": "q04-units",
+          "ok": true,
+          "ttft_s": 0.402016,
+          "decode_tokens": 6,
+          "finish_reason": "stop",
+          "output": "10800"
+        },
+        {
+          "id": "q05-code",
+          "ok": true,
+          "ttft_s": 0.347433,
+          "decode_tokens": 28,
+          "finish_reason": "stop",
+          "output": "```python\ndef is_palindrome(s):\n    return s.lower() == s.lower()[::-1]\n```"
+        },
+        {
+          "id": "q06-spanish",
+          "ok": true,
+          "ttft_s": 0.41626,
+          "decode_tokens": 120,
+          "finish_reason": "stop",
+          "output": "Here are a few ways to translate \"La biblioteca abre a las nueve de la ma\u00f1ana\" to English, depending on the nuance you want:\n\n**Most common and natural:**\n\n* **The library opens at nine in the morning.**\n\n**Slightly more formal:**\n\n* **The library opens at nine o'clock in the morning.**\n\n**If you want to emphasize the start time:**\n\n* **The library opens at 9:00 AM.** (Using the 24-hour clock format is also common in English, but \"AM\" is clearer here)."
+        },
+        {
+          "id": "q07-json",
+          "ok": true,
+          "ttft_s": 0.427037,
+          "decode_tokens": 25,
+          "finish_reason": "stop",
+          "output": "```json\n{\n  \"city\": \"Lyon\",\n  \"country\": \"France\"\n}\n```"
+        },
+        {
+          "id": "q08-summary",
+          "ok": true,
+          "ttft_s": 0.327501,
+          "decode_tokens": 24,
+          "finish_reason": "stop",
+          "output": "Volunteers repaired the lighthouse wall using lime mortar instead of cement to prevent the harder cement from cracking the original stone."
+        },
+        {
+          "id": "q09-list",
+          "ok": true,
+          "ttft_s": 0.420378,
+          "decode_tokens": 15,
+          "finish_reason": "stop",
+          "output": "2, 3, 5, 7, 11"
+        },
+        {
+          "id": "q10-science",
+          "ok": true,
+          "ttft_s": 0.428951,
+          "decode_tokens": 39,
+          "finish_reason": "stop",
+          "output": "Ice floats on water because it is less dense than liquid water. This is due to the unique molecular structure of water, which forms a crystalline lattice that traps more air pockets when it freezes."
+        },
+        {
+          "id": "q11-date",
+          "ok": true,
+          "ttft_s": 0.435948,
+          "decode_tokens": 2,
+          "finish_reason": "stop",
+          "output": "Thursday"
+        },
+        {
+          "id": "q12-instruction",
+          "ok": true,
+          "ttft_s": 0.406736,
+          "decode_tokens": 8,
+          "finish_reason": "stop",
+          "output": "Vast, blue, restless."
+        }
+      ],
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574356.729,
+        "label": "E4B-gpu-quality",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E4B-it.litertlm",
+        "backend": "gpu",
+        "mode": "quality",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.017501,
+          "engine_create_s": 2.679214,
+          "total_s": 2.696715
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 684261376,
+          "rss_after_load_bytes": 603750400,
+          "rss_at_end_bytes": 497057792,
+          "phys_footprint_after_load_bytes": 270045720,
+          "phys_footprint_at_end_bytes": 306959016,
+          "rss_at_start_bytes": 65912832
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 32.421
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "cold_load",
+      "page_cache": "not dropped (purge needs sudo)",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 3.355123,
+        "ttft_s": 1.13287,
+        "prefill_tps": 143.723694,
+        "decode_tps": 16.380716,
+        "decode_tps_engine": 16.139124,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128
+        ],
+        "peak_rss_bytes": 2086289408,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574389.493,
+        "label": "E2B-cpu-cold",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 1,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 2.2e-05,
+          "engine_create_s": 3.355101,
+          "total_s": 3.355123
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 1.13287,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 7.753019,
+            "total_s": 8.886053,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 16.380716,
+            "engine": {
+              "ttft_s": 1.015179,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 143.723694,
+              "decode_tps": 16.139124
+            },
+            "output": "## Punta Gris Lighthouse Restoration: Week One Update\n\n**A New Dawn for the Punta Gris Light**\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew has made a promising start to this important undertaking. The initial arrival on a grey Monday was marked by a sense of shared purpose and considerable optimism, as the crew arrived with two vans, a borrowed generator, and a spirit far stronger than the tools they brought. The lighthouse itself stands prominently on a spur of dark basalt, situated at the end of a gravel road, awaiting its revitalization.\n\nOur first priority this week was gaining access to the structure. The initial"
+          }
+        ],
+        "median": {
+          "ttft_s": 1.13287,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 16.380716,
+          "engine_ttft_s": 1.015179,
+          "engine_prefill_tps": 143.723694,
+          "engine_decode_tps": 16.139124
+        },
+        "memory": {
+          "peak_rss_bytes": 2086289408,
+          "rss_after_load_bytes": 1204944896,
+          "rss_at_end_bytes": 2040102912,
+          "phys_footprint_after_load_bytes": 242438488,
+          "phys_footprint_at_end_bytes": 319443456,
+          "rss_at_start_bytes": 65912832
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 13.464
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.228151,
+        "ttft_s": 0.83996,
+        "prefill_tps": 204.256873,
+        "decode_tps": 12.845663,
+        "decode_tps_engine": 12.733551,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 1391034368,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574402.869,
+        "label": "E2B-cpu-p128",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 1.6e-05,
+          "engine_create_s": 0.228135,
+          "total_s": 0.228151
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.779625,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 9.873755,
+            "total_s": 10.653487,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 12.862381,
+            "engine": {
+              "ttft_s": 0.714334,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 215.380105,
+              "decode_tps": 12.779754
+            },
+            "output": "## Punta Gris Lighthouse Restoration: Week One Update\n\n**A New Dawn for the Punta Gris Light**\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew has made a promising start to this important undertaking. The initial arrival on a grey Monday was marked by a sense of shared purpose and considerable optimism, as the crew arrived with two vans, a borrowed generator, and a spirit far stronger than the tools they brought. The lighthouse itself stands prominently on a spur of dark basalt, situated at the end of a gravel road, awaiting its revitalization.\n\nOur first priority this week was gaining access to the structure. The initial"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.900294,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 9.899489,
+            "total_s": 10.799902,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 12.828945,
+            "engine": {
+              "ttft_s": 0.788172,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 193.133641,
+              "decode_tps": 12.687349
+            },
+            "output": "## Punta Gris Lighthouse Restoration: Week One Update\n\n**A New Dawn for the Punta Gris Light**\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew has made a promising start to this important undertaking. The initial arrival on a grey Monday was marked by a sense of shared purpose and considerable optimism, as the crew arrived with two vans, a borrowed generator, and a spirit far stronger than the tools they brought. The lighthouse itself stands prominently on a spur of dark basalt, situated at the end of a gravel road, awaiting its revitalization.\n\nOur first priority this week was gaining access to the structure. The initial"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.83996,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 12.845663,
+          "engine_ttft_s": 0.751253,
+          "engine_prefill_tps": 204.256873,
+          "engine_decode_tps": 12.733551
+        },
+        "memory": {
+          "peak_rss_bytes": 1391034368,
+          "rss_after_load_bytes": 472727552,
+          "rss_at_end_bytes": 1391034368,
+          "phys_footprint_after_load_bytes": 233262944,
+          "phys_footprint_at_end_bytes": 303174120,
+          "rss_at_start_bytes": 65912832
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 32.929
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 512,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.240436,
+        "ttft_s": 2.000251,
+        "prefill_tps": 284.178096,
+        "decode_tps": 12.906395,
+        "decode_tps_engine": 12.797215,
+        "prefill_tokens": 521,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 1441939456,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574436.212,
+        "label": "E2B-cpu-p512",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p512.txt",
+        "prompt_tokens_raw": 512,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 1.8e-05,
+          "engine_create_s": 0.240418,
+          "total_s": 0.240436
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 1.990557,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 9.379014,
+            "total_s": 11.370122,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 13.540869,
+            "engine": {
+              "ttft_s": 1.927569,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 281.129872,
+              "decode_tps": 13.452903
+            },
+            "output": "## A Beacon of Hope: Restoration Efforts at Punta Gris Lighthouse\n\nThe volunteer crew has been diligently working on the restoration of the Punta Gris lighthouse over the past autumn, a challenging but rewarding endeavor. The project began on a grey Monday with a determined spirit, as the crew arrived with limited tools but abundant optimism. The initial hurdle was gaining access to the structure itself. The lower door had become swollen in its frame due to years of rain, requiring the effort of three people and a car jack to open it without causing further damage to the wood. Once inside, the crew faced the accumulated debris of neglect, including feathers, broken glass, and"
+          },
+          {
+            "ok": true,
+            "ttft_s": 2.009944,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 10.348828,
+            "total_s": 12.358933,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 12.271921,
+            "engine": {
+              "ttft_s": 1.896263,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 287.226319,
+              "decode_tps": 12.141527
+            },
+            "output": "## A Beacon of Hope: Restoration Efforts at Punta Gris Lighthouse\n\nThe volunteer crew has been diligently working on the restoration of the Punta Gris lighthouse over the past autumn, a challenging but rewarding endeavor. The project began on a grey Monday with a determined spirit, as the crew arrived with limited tools but abundant optimism. The initial hurdle was gaining access to the structure itself. The lower door had become swollen in its frame due to years of rain, requiring the effort of three people and a car jack to open it without causing further damage to the wood. Once inside, the crew faced the accumulated debris of neglect, including feathers, broken glass, and"
+          }
+        ],
+        "median": {
+          "ttft_s": 2.000251,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 12.906395,
+          "engine_ttft_s": 1.911916,
+          "engine_prefill_tps": 284.178096,
+          "engine_decode_tps": 12.797215
+        },
+        "memory": {
+          "peak_rss_bytes": 1441939456,
+          "rss_after_load_bytes": 472678400,
+          "rss_at_end_bytes": 1312899072,
+          "phys_footprint_after_load_bytes": 234032992,
+          "phys_footprint_at_end_bytes": 322408936,
+          "rss_at_start_bytes": 65880064
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 36.951
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 1024,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.228323,
+        "ttft_s": 3.236846,
+        "prefill_tps": 337.949194,
+        "decode_tps": 14.627351,
+        "decode_tps_engine": 14.444658,
+        "prefill_tokens": 1033,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 2017968128,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574472.437,
+        "label": "E2B-cpu-p1024",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p1024.txt",
+        "prompt_tokens_raw": 1024,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 2.8e-05,
+          "engine_create_s": 0.228295,
+          "total_s": 0.228323
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 3.299675,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 7.846156,
+            "total_s": 11.145966,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 16.18627,
+            "engine": {
+              "ttft_s": 3.176487,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 331.752322,
+              "decode_tps": 15.944376
+            },
+            "output": "## A Triumph of Restoration: The Punta Gris Lighthouse Returns to Life\n\nWe are thrilled to report the successful completion of the extensive restoration work on the Punta Gris Lighthouse, a project undertaken by a dedicated volunteer crew over the past autumn. The lighthouse, situated on a spur of dark basalt, has been brought back to its former glory, ensuring its continued service to our community. The journey began on a grey Monday, with the crew arriving with determination and a clear vision for the task ahead.\n\nThe initial phase focused on securing the interior. The lower door, swollen by years of rain, required significant effort\u2014involving three people and a car"
+          },
+          {
+            "ok": true,
+            "ttft_s": 3.174017,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 9.718075,
+            "total_s": 12.892205,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 13.068432,
+            "engine": {
+              "ttft_s": 3.078883,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 344.146065,
+              "decode_tps": 12.94494
+            },
+            "output": "## A Triumph of Restoration: The Punta Gris Lighthouse Returns to Life\n\nWe are thrilled to report the successful completion of the extensive restoration work on the Punta Gris Lighthouse, a project undertaken by a dedicated volunteer crew over the past autumn. The lighthouse, situated on a spur of dark basalt, has been brought back to its former glory, ensuring its continued service to our community. The journey began on a grey Monday, with the crew arriving with determination and a clear vision for the task ahead.\n\nThe initial phase focused on securing the interior. The lower door, swollen by years of rain, required significant effort\u2014involving three people and a car"
+          }
+        ],
+        "median": {
+          "ttft_s": 3.236846,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 14.627351,
+          "engine_ttft_s": 3.127685,
+          "engine_prefill_tps": 337.949194,
+          "engine_decode_tps": 14.444658
+        },
+        "memory": {
+          "peak_rss_bytes": 2017968128,
+          "rss_after_load_bytes": 472956928,
+          "rss_at_end_bytes": 1888354304,
+          "phys_footprint_after_load_bytes": 232066912,
+          "phys_footprint_at_end_bytes": 864342888,
+          "rss_at_start_bytes": 65912832
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 35.613
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "cache_dir",
+      "bytes": 804130816,
+      "note": "LiteRT-LM cache directory (compiled/weight caches) after the runs"
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "quality",
+      "answers": [
+        {
+          "id": "q01-capital",
+          "ok": true,
+          "ttft_s": 0.577024,
+          "decode_tokens": 3,
+          "finish_reason": "stop",
+          "output": "Canberra"
+        },
+        {
+          "id": "q02-arithmetic",
+          "ok": true,
+          "ttft_s": 0.441565,
+          "decode_tokens": 6,
+          "finish_reason": "stop",
+          "output": "10.00"
+        },
+        {
+          "id": "q03-reasoning",
+          "ok": true,
+          "ttft_s": 0.509408,
+          "decode_tokens": 3,
+          "finish_reason": "stop",
+          "output": "Carla"
+        },
+        {
+          "id": "q04-units",
+          "ok": true,
+          "ttft_s": 0.443374,
+          "decode_tokens": 6,
+          "finish_reason": "stop",
+          "output": "10800"
+        },
+        {
+          "id": "q05-code",
+          "ok": true,
+          "ttft_s": 0.496048,
+          "decode_tokens": 233,
+          "finish_reason": "stop",
+          "output": "```python\ndef is_palindrome(s):\n    \"\"\"\n    Checks if a string reads the same backwards, ignoring case.\n\n    Args:\n        s: The input string.\n\n    Returns:\n        True if the string is a palindrome (ignoring case), False otherwise.\n    \"\"\"\n    # Convert the string to lowercase and remove non-alphanumeric characters\n    # This step makes the check more robust for typical palindrome definitions,\n    # though the prompt only strictly asks to ignore case.\n    # For a strict interpretation (only case-insensitive comparison of the input string):\n    processed_s = s.lower()\n\n    # Check if the processed string is equal to its reverse\n    return processed_s == processed_s[::-1]\n\n# Alternative implementation focusing strictly on case-insensitivity of the original string:\ndef is_palindrome_strict(s):\n    \"\"\"\n    Checks if a string reads the same backwards, ignoring case.\n    \"\"\"\n    processed_s = s.lower()\n    return processed_s == processed_s[::-1]\n```"
+        },
+        {
+          "id": "q06-spanish",
+          "ok": true,
+          "ttft_s": 0.549794,
+          "decode_tokens": 150,
+          "finish_reason": "stop",
+          "output": "Here are a few ways to translate \"La biblioteca abre a las nueve de la ma\u00f1ana,\" depending on the nuance you want:\n\n**Most common and direct:**\n\n* **The library opens at nine in the morning.**\n\n**Slightly more formal:**\n\n* **The library opens at nine o'clock in the morning.**\n\n**Focusing on the opening time:**\n\n* **The library opens at 9:00 AM.** (This is very common in written contexts)\n\n**Which one to choose?**\n\n* **\"The library opens at nine in the morning\"** is perfectly natural and widely used.\n* **\"The library opens at 9:00 AM\"** is concise and professional."
+        },
+        {
+          "id": "q07-json",
+          "ok": true,
+          "ttft_s": 0.565718,
+          "decode_tokens": 25,
+          "finish_reason": "stop",
+          "output": "```json\n{\n  \"city\": \"Lyon\",\n  \"country\": \"France\"\n}\n```"
+        },
+        {
+          "id": "q08-summary",
+          "ok": true,
+          "ttft_s": 0.469374,
+          "decode_tokens": 28,
+          "finish_reason": "stop",
+          "output": "Volunteers used lime mortar to repair the lighthouse wall instead of cement because cement is too hard and would cause the old stone to crack."
+        },
+        {
+          "id": "q09-list",
+          "ok": true,
+          "ttft_s": 0.512616,
+          "decode_tokens": 15,
+          "finish_reason": "stop",
+          "output": "2, 3, 5, 7, 11"
+        },
+        {
+          "id": "q10-science",
+          "ok": true,
+          "ttft_s": 0.470929,
+          "decode_tokens": 39,
+          "finish_reason": "stop",
+          "output": "Ice floats on water because it is less dense than liquid water. This difference in density causes the ice to occupy a larger volume than the same mass of liquid water, resulting in it floating."
+        },
+        {
+          "id": "q11-date",
+          "ok": true,
+          "ttft_s": 0.543363,
+          "decode_tokens": 2,
+          "finish_reason": "stop",
+          "output": "Wednesday"
+        },
+        {
+          "id": "q12-instruction",
+          "ok": true,
+          "ttft_s": 0.536319,
+          "decode_tokens": 8,
+          "finish_reason": "stop",
+          "output": "Vast, deep, endless."
+        }
+      ],
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574508.307,
+        "label": "E2B-cpu-quality",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "quality",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 1.7e-05,
+          "engine_create_s": 0.253942,
+          "total_s": 0.253959
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 1390772224,
+          "rss_after_load_bytes": 472891392,
+          "rss_at_end_bytes": 1288323072,
+          "phys_footprint_after_load_bytes": 233230176,
+          "phys_footprint_at_end_bytes": 322310632,
+          "rss_at_start_bytes": 65912832
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 44.679
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "gpu",
+      "kind": "cold_load",
+      "page_cache": "not dropped (purge needs sudo)",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 4.932193,
+        "ttft_s": 0.278801,
+        "prefill_tps": 922.604481,
+        "decode_tps": 16.621096,
+        "decode_tps_engine": 16.472987,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128
+        ],
+        "peak_rss_bytes": 1369538560,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574553.152,
+        "label": "E2B-gpu-cold",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E2B-it.litertlm",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 1,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.009414,
+          "engine_create_s": 4.922779,
+          "total_s": 4.932193
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.278801,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 7.640892,
+            "total_s": 7.920033,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 16.621096,
+            "engine": {
+              "ttft_s": 0.209198,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 922.604481,
+              "decode_tps": 16.472987
+            },
+            "output": "## Punta Gris Lighthouse Restoration: Week One Update\n\n**A New Hope Dawns at Punta Gris**\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew has made a determined start to this important undertaking. The initial arrival on Monday was marked by a grey day, but the mood was decidedly optimistic, fueled by borrowed equipment and a shared commitment to the project. The crew arrived with two vans, a borrowed generator, and a spirit brimming with more hope than they possessed tools, setting a positive tone for the weeks ahead.\n\nOur immediate priority upon reaching the lighthouse was gaining access to the interior. The first task undertaken"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.278801,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 16.621096,
+          "engine_ttft_s": 0.209198,
+          "engine_prefill_tps": 922.604481,
+          "engine_decode_tps": 16.472987
+        },
+        "memory": {
+          "peak_rss_bytes": 1369538560,
+          "rss_after_load_bytes": 1304215552,
+          "rss_at_end_bytes": 1369538560,
+          "phys_footprint_after_load_bytes": 215109568,
+          "phys_footprint_at_end_bytes": 223924232,
+          "rss_at_start_bytes": 65880064
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 13.954
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "gpu",
+      "kind": "prompt",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 3.666275,
+        "ttft_s": 0.293119,
+        "prefill_tps": 877.087653,
+        "decode_tps": 16.083646,
+        "decode_tps_engine": 15.940343,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 547635200,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574570.202,
+        "label": "E2B-gpu-p128",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E2B-it.litertlm",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.009502,
+          "engine_create_s": 3.656773,
+          "total_s": 3.666275
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.278051,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 7.960257,
+            "total_s": 8.238707,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 15.954259,
+            "engine": {
+              "ttft_s": 0.205274,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 964.534584,
+              "decode_tps": 15.813547
+            },
+            "output": "## Punta Gris Lighthouse Restoration: Week One Update\n\n**A New Hope Dawns at Punta Gris**\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew has made a determined start to this important undertaking. The initial arrival on Monday was marked by a grey day, but the mood was decidedly optimistic, fueled by borrowed equipment and a shared commitment to the project. The crew arrived with two vans, a borrowed generator, and a spirit brimming with more hope than they possessed tools, setting a positive tone for the weeks ahead.\n\nOur immediate priority upon reaching the lighthouse was gaining access to the interior. The first task undertaken"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.308187,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 7.833204,
+            "total_s": 8.14152,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 16.213034,
+            "engine": {
+              "ttft_s": 0.235735,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 789.640721,
+              "decode_tps": 16.06714
+            },
+            "output": "## Punta Gris Lighthouse Restoration: Week One Update\n\n**A New Hope Dawns at Punta Gris**\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew has made a determined start to this important undertaking. The initial arrival on Monday was marked by a grey day, but the mood was decidedly optimistic, fueled by borrowed equipment and a shared commitment to the project. The crew arrived with two vans, a borrowed generator, and a spirit brimming with more hope than they possessed tools, setting a positive tone for the weeks ahead.\n\nOur immediate priority upon reaching the lighthouse was gaining access to the interior. The first task undertaken"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.293119,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 16.083646,
+          "engine_ttft_s": 0.220505,
+          "engine_prefill_tps": 877.087653,
+          "engine_decode_tps": 15.940343
+        },
+        "memory": {
+          "peak_rss_bytes": 547635200,
+          "rss_after_load_bytes": 492830720,
+          "rss_at_end_bytes": 426360832,
+          "phys_footprint_after_load_bytes": 213225360,
+          "phys_footprint_at_end_bytes": 242569224,
+          "rss_at_start_bytes": 65912832
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 32.562
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "gpu",
+      "kind": "prompt",
+      "prompt_tokens": 512,
+      "summary": {
+        "status": "ok",
+        "load_s": 3.264099,
+        "ttft_s": 0.453395,
+        "prefill_tps": 1675.064124,
+        "decode_tps": 14.974576,
+        "decode_tps_engine": 14.848006,
+        "prefill_tokens": 521,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 612139008,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574602.837,
+        "label": "E2B-gpu-p512",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E2B-it.litertlm",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p512.txt",
+        "prompt_tokens_raw": 512,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.009887,
+          "engine_create_s": 3.254212,
+          "total_s": 3.264099
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.437595,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 8.249812,
+            "total_s": 8.687908,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 15.39429,
+            "engine": {
+              "ttft_s": 0.359901,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 1770.027009,
+              "decode_tps": 15.254208
+            },
+            "output": "## Restoration of the Punta Gris Lighthouse: Progress Update\n\n**To the Residents of [Town Name],**\n\nWe are pleased to provide an update on the ongoing restoration efforts at the Punta Gris lighthouse, a vital landmark on our coast. Over the past autumn, a dedicated volunteer crew has undertaken a significant initial assessment and began the necessary work to stabilize the structure and prepare it for a full restoration.\n\nThe initial phase of the project began on a challenging Monday. The crew arrived with limited resources, including a borrowed generator and a sense of determination. The first immediate task was gaining access to the interior. The lower door had become severely swollen in"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.469195,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 8.725607,
+            "total_s": 9.195117,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 14.554861,
+            "engine": {
+              "ttft_s": 0.398969,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 1580.10124,
+              "decode_tps": 14.441805
+            },
+            "output": "## Restoration of the Punta Gris Lighthouse: Progress Update\n\n**To the Residents of [Town Name],**\n\nWe are pleased to provide an update on the ongoing restoration efforts at the Punta Gris lighthouse, a vital landmark on our coast. Over the past autumn, a dedicated volunteer crew has undertaken a significant initial assessment and began the necessary work to stabilize the structure and prepare it for a full restoration.\n\nThe initial phase of the project began on a challenging Monday. The crew arrived with limited resources, including a borrowed generator and a sense of determination. The first immediate task was gaining access to the interior. The lower door had become severely swollen in"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.453395,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 14.974576,
+          "engine_ttft_s": 0.379435,
+          "engine_prefill_tps": 1675.064124,
+          "engine_decode_tps": 14.848006
+        },
+        "memory": {
+          "peak_rss_bytes": 612139008,
+          "rss_after_load_bytes": 475807744,
+          "rss_at_end_bytes": 518651904,
+          "phys_footprint_after_load_bytes": 220647336,
+          "phys_footprint_at_end_bytes": 284790792,
+          "rss_at_start_bytes": 65880064
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 33.943
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "gpu",
+      "kind": "prompt",
+      "prompt_tokens": 1024,
+      "summary": {
+        "status": "ok",
+        "load_s": 3.281476,
+        "ttft_s": 0.580465,
+        "prefill_tps": 2465.227208,
+        "decode_tps": 14.280324,
+        "decode_tps_engine": 14.144005,
+        "prefill_tokens": 1033,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 678625280,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574634.478,
+        "label": "E2B-gpu-p1024",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E2B-it.litertlm",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "benchmarks/prompts/perf/p1024.txt",
+        "prompt_tokens_raw": 1024,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 1,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.009778,
+          "engine_create_s": 3.271698,
+          "total_s": 3.281476
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 0.611329,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 8.926873,
+            "total_s": 9.538363,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 14.226706,
+            "engine": {
+              "ttft_s": 0.511046,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 2347.697484,
+              "decode_tps": 14.076577
+            },
+            "output": "## A Triumph for Punta Gris: The Restoration of the Lighthouse\n\n**To the Esteemed Residents of Punta Gris,**\n\nWe are delighted to report the successful completion of the restoration work on the Punta Gris lighthouse, a project undertaken by a dedicated volunteer crew over the past autumn. This endeavor has brought the historic beacon back to life, ensuring its continued service to our community. The work was undertaken in six distinct phases, each addressing a critical need to preserve the structure and functionality of this vital landmark.\n\nThe initial phase focused on securing the interior. The crew arrived on a grey Monday with minimal equipment, and the first challenge was gaining access"
+          },
+          {
+            "ok": true,
+            "ttft_s": 0.549601,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 8.860089,
+            "total_s": 9.409895,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 14.333942,
+            "engine": {
+              "ttft_s": 0.470326,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 2582.756933,
+              "decode_tps": 14.211433
+            },
+            "output": "## A Triumph for Punta Gris: The Restoration of the Lighthouse\n\n**To the Esteemed Residents of Punta Gris,**\n\nWe are delighted to report the successful completion of the restoration work on the Punta Gris lighthouse, a project undertaken by a dedicated volunteer crew over the past autumn. This endeavor has brought the historic beacon back to life, ensuring its continued service to our community. The work was undertaken in six distinct phases, each addressing a critical need to preserve the structure and functionality of this vital landmark.\n\nThe initial phase focused on securing the interior. The crew arrived on a grey Monday with minimal equipment, and the first challenge was gaining access"
+          }
+        ],
+        "median": {
+          "ttft_s": 0.580465,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 14.280324,
+          "engine_ttft_s": 0.490686,
+          "engine_prefill_tps": 2465.227208,
+          "engine_decode_tps": 14.144005
+        },
+        "memory": {
+          "peak_rss_bytes": 678625280,
+          "rss_after_load_bytes": 492552192,
+          "rss_at_end_bytes": 539394048,
+          "phys_footprint_after_load_bytes": 211931024,
+          "phys_footprint_at_end_bytes": 289148960,
+          "rss_at_start_bytes": 65880064
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 33.404
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "gpu",
+      "kind": "cache_dir",
+      "bytes": 820932608,
+      "note": "LiteRT-LM cache directory (compiled/weight caches) after the runs"
+    },
+    {
+      "model": "E2B",
+      "backend": "gpu",
+      "kind": "quality",
+      "answers": [
+        {
+          "id": "q01-capital",
+          "ok": true,
+          "ttft_s": 0.218053,
+          "decode_tokens": 3,
+          "finish_reason": "stop",
+          "output": "Canberra"
+        },
+        {
+          "id": "q02-arithmetic",
+          "ok": true,
+          "ttft_s": 0.213267,
+          "decode_tokens": 188,
+          "finish_reason": "stop",
+          "output": "1. **Find the cost of one pencil:**\n   The shop sells 3 pencils for 45 cents.\n   Cost of 3 pencils = 45 cents\n   Cost of 1 pencil = $\\frac{45}{3} = 15$ cents\n\n2. **Calculate the cost of 12 pencils in cents:**\n   Cost of 12 pencils = $12 \\times (\\text{Cost of 1 pencil in cents})$\n   Cost of 12 pencils = $12 \\times 15$ cents\n   Cost of 12 pencils = 180 cents\n\n3. **Convert the cost to dollars:**\n   There are 100 cents in a dollar.\n   Cost of 12 pencils in dollars = $\\frac{180}{100} = 1.8$ dollars\n\n1.8"
+        },
+        {
+          "id": "q03-reasoning",
+          "ok": true,
+          "ttft_s": 0.229823,
+          "decode_tokens": 3,
+          "finish_reason": "stop",
+          "output": "Carla"
+        },
+        {
+          "id": "q04-units",
+          "ok": true,
+          "ttft_s": 0.189911,
+          "decode_tokens": 6,
+          "finish_reason": "stop",
+          "output": "10800"
+        },
+        {
+          "id": "q05-code",
+          "ok": true,
+          "ttft_s": 0.201739,
+          "decode_tokens": 256,
+          "finish_reason": "stop",
+          "output": "```python\ndef is_palindrome(s):\n    \"\"\"\n    Checks if a string reads the same backwards, ignoring case.\n\n    Args:\n        s: The input string.\n\n    Returns:\n        True if the string is a palindrome, False otherwise.\n    \"\"\"\n    # Convert to lowercase and remove non-alphanumeric characters for a robust check\n    # If the requirement is strictly about the input string as is, this simplification is fine.\n    # For a more standard palindrome check (like \"A man, a plan, a canal: Panama\"),\n    # we should filter out non-alphanumeric characters.\n\n    # Let's implement the standard approach: filter and normalize\n    processed_s = \"\".join(filter(str.isalnum, s)).lower()\n\n    # Check if the processed string is equal to its reverse\n    return processed_s == processed_s[::-1]\n\n# Alternative implementation if we strictly only ignore case and check the original string structure:\ndef is_palindrome_simple(s):\n    \"\"\"\n    Checks if a string reads the same backwards, ignoring case, but keeping all characters.\n    (This is less common for palindrome problems but adheres strictly"
+        },
+        {
+          "id": "q06-spanish",
+          "ok": true,
+          "ttft_s": 0.221247,
+          "decode_tokens": 122,
+          "finish_reason": "stop",
+          "output": "Here are a few ways to translate \"La biblioteca abre a las nueve de la ma\u00f1ana,\" depending on the desired nuance:\n\n**Most common and direct translations:**\n\n* **The library opens at nine in the morning.** (This is the most standard and natural translation.)\n* **The library opens at 9:00 AM.** (More concise, common in written contexts.)\n\n**Slightly more formal options:**\n\n* **The library opens at nine o'clock in the morning.**\n\n**The best choice is usually:** **\"The library opens at nine in the morning.\"**"
+        },
+        {
+          "id": "q07-json",
+          "ok": true,
+          "ttft_s": 0.226314,
+          "decode_tokens": 25,
+          "finish_reason": "stop",
+          "output": "```json\n{\n  \"city\": \"Lyon\",\n  \"country\": \"France\"\n}\n```"
+        },
+        {
+          "id": "q08-summary",
+          "ok": true,
+          "ttft_s": 0.206262,
+          "decode_tokens": 27,
+          "finish_reason": "stop",
+          "output": "Volunteers repaired the lighthouse wall using lime mortar instead of cement to prevent cracking caused by the cement being harder than the old stone."
+        },
+        {
+          "id": "q09-list",
+          "ok": true,
+          "ttft_s": 0.228922,
+          "decode_tokens": 15,
+          "finish_reason": "stop",
+          "output": "2, 3, 5, 7, 11"
+        },
+        {
+          "id": "q10-science",
+          "ok": true,
+          "ttft_s": 0.228328,
+          "decode_tokens": 39,
+          "finish_reason": "stop",
+          "output": "Ice floats on water because it is less dense than liquid water. This lower density means that the ice cubes occupy a larger volume for the same mass, causing them to be buoyant and float."
+        },
+        {
+          "id": "q11-date",
+          "ok": true,
+          "ttft_s": 0.248522,
+          "decode_tokens": 2,
+          "finish_reason": "stop",
+          "output": "Wednesday"
+        },
+        {
+          "id": "q12-instruction",
+          "ok": true,
+          "ttft_s": 0.23206,
+          "decode_tokens": 8,
+          "finish_reason": "stop",
+          "output": "Vast, deep, endless."
+        }
+      ],
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574670.787,
+        "label": "E2B-gpu-quality",
+        "model": "/Volumes/Data/iagallery/litertlm/gemma-4-E2B-it.litertlm",
+        "backend": "gpu",
+        "mode": "quality",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 256,
+        "runs_requested": 3,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.009125,
+          "engine_create_s": 2.513083,
+          "total_s": 2.522208
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 523026432,
+          "rss_after_load_bytes": 492584960,
+          "rss_at_end_bytes": 377126912,
+          "phys_footprint_after_load_bytes": 214896528,
+          "phys_footprint_at_end_bytes": 243716056,
+          "rss_at_start_bytes": 65912832
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 52.252
+      }
+    }
+  ],
+  "device": {
+    "udid": "A72E8643-60BE-4FA1-B9F0-C88C9B6551A5",
+    "name": "iag-iPhone",
+    "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-27-0",
+    "state": "Booted",
+    "note": "litert_bench runs as an iOS-simulator process via `xcrun simctl spawn` (no app bundle)"
+  },
+  "host_at_end": {
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      34.81,
+      39.85,
+      43.44
+    ],
+    "top_processes_pcpu": [
+      "513.4 java",
+      "237.3 rustc",
+      "98.1 Python",
+      "82.1 clang",
+      "55.4 (clang)",
+      "51.5 Python",
+      "41.7 SimMetalHost",
+      "30.0 WindowServer"
+    ],
+    "model": "Mac17,8"
+  },
+  "ended_at": "2026-12-18T00:18:39-06:00",
+  "load_note": "PRELIMINARY: taken while other jobs (Rust/Gradle builds, other agents) were running on the host; load average 57.52 at start, 34.81 at end. Do not compare these numbers with a quiet-machine run."
+}

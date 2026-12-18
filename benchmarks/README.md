@@ -84,8 +84,10 @@ benchmarks/ours/run-all.sh --quiet-machine      # to be added by the app/SDK tra
 python3 benchmarks/report.py > benchmarks/results/REPORT.md
 ```
 
-Google's side takes about an hour on a quiet M5 Pro (most of it CPU decoding of E4B on
-the emulator). Details, flags and known limits: [google/README.md](google/README.md).
+The preliminary run took about 50 minutes on the busy machine, with 2 runs and without
+some entries. The full matrix takes longer. Details, flags and known limits are in
+[google/README.md](google/README.md). The first preliminary numbers are in
+[results/google/PRELIMINARY.md](results/google/PRELIMINARY.md).
 
 ## Our side: the slot
 

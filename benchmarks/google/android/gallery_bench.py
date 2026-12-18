@@ -110,6 +110,20 @@ def app_pid() -> str:
     return adbui.sh(f"pidof {PKG}", check=False).strip()
 
 
+def ensure_front() -> None:
+    """Bring Gallery back if another app took the screen (the emulator is shared)."""
+    focus = adbui.sh("dumpsys window | grep mCurrentFocus", check=False).strip()
+    if not focus or PKG in focus or "null" in focus:
+        return
+    if any(k in focus for k in ("systemui", "permissioncontroller", "Not Responding")):
+        return
+    log(f"another window is in front ({focus[:90]}); bringing Gallery back")
+    # The launcher intent brings the existing task to the front without recreating it.
+    adbui.sh(f"am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {PKG}/.MainActivity",
+             check=False)
+    time.sleep(2)
+
+
 def launch() -> None:
     adbui.sh(f"am force-stop {PKG}")
     adbui.sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS", check=False)
@@ -146,6 +160,11 @@ def open_benchmark(model_name: str) -> None:
     raise RuntimeError(f"no Benchmark button for {model_name}")
 
 
+def keyboard_shown() -> bool:
+    out = adbui.sh("dumpsys input_method | grep mInputShown=", check=False)
+    return "=true" in out
+
+
 def set_number_fields(values: list[int]) -> None:
     """Fields, top to bottom: prefill tokens, decode tokens, number of runs."""
     nodes = adbui.dump()
@@ -162,8 +181,10 @@ def set_number_fields(values: list[int]) -> None:
         adbui.sh("input keyevent " + " ".join(["KEYCODE_DEL"] * 6))
         adbui.sh(f"input text {value}")
         time.sleep(0.3)
-    adbui.sh("input keyevent KEYCODE_BACK")  # hide the keyboard
-    time.sleep(0.5)
+    # Hide the keyboard; BACK without a keyboard would leave the Benchmark screen.
+    if keyboard_shown():
+        adbui.sh("input keyevent KEYCODE_BACK")
+        time.sleep(0.5)
     got = [n.text for n in sorted(
         (n for n in adbui.dump() if n.clickable and re.fullmatch(r"\d+", n.text or "")),
         key=lambda n: n.bounds[1],
@@ -177,15 +198,18 @@ def run_one(accelerator: str, prefill: int, decode: int, runs: int, timeout: flo
     set_number_fields([prefill, decode, runs])
     before = {r.get("basic_info", {}).get("start_ms") for r in read_results()}
     pid = app_pid()
+    since = adbui.sh("date +'%m-%d %H:%M:%S.000'", check=False).strip()  # device clock, for logcat -T
     t0 = time.time()
     adbui.tap("Benchmark", exact=True)
     adbui.tap("Continue")
     while time.time() - t0 < timeout:
         time.sleep(5)
+        ensure_front()
         if app_pid() != pid:
-            crash = adbui.adb("logcat", "-d", "-b", "crash", "-t", "200", check=False)
+            time.sleep(4)  # let the tombstone reach the crash buffer
+            crash = adbui.adb("logcat", "-d", "-b", "crash", "-T", since, check=False)
             lines = [l for l in crash.splitlines() if PKG in l or "Fatal" in l or "#0" in l or "Exception" in l]
-            return {"status": "crashed", "elapsed_s": time.time() - t0, "crash_log_tail": lines[-25:]}
+            return {"status": "crashed", "elapsed_s": time.time() - t0, "crash_log": lines[:30]}
         new = [r for r in read_results() if r.get("basic_info", {}).get("start_ms") not in before]
         if new:
             res = max(new, key=lambda r: r["basic_info"]["start_ms"])
@@ -200,6 +224,10 @@ def close_results_viewer() -> None:
     time.sleep(1)
 
 
+def clear_benchmark_caches() -> None:
+    su(f"rm -rf /data/data/{PKG}/cache/benchmark_*", check=False)
+
+
 def storage_info(tag: str) -> dict:
     name, commit, file = MODELS[tag]
     norm = re.sub(r"[^a-zA-Z0-9]", "_", name)
@@ -210,6 +238,10 @@ def storage_info(tag: str) -> dict:
         "apk_bytes": int(adbui.sh(f"stat -c %s {code}").strip()),
         "installed_code_dir_kib": du(code_dir),
         "app_data_dir_kib": du(f"/data/data/{PKG}"),
+        # Gallery gives every benchmark session its own LiteRT-LM cache directory
+        # (cache/benchmark_<ms>) and deletes it when the session ends; a session that
+        # crashed leaves it behind. This run started with none.
+        "benchmark_cache_dirs": su(f"cd /data/data/{PKG}/cache && du -sk benchmark_* 2>/dev/null", check=False).split(),
         "external_files_dir_kib": du(FILES),
         "model_file_bytes": int(adbui.sh(f"stat -c %s {FILES}/{norm}/{commit}/{file}").strip()),
     }
@@ -244,6 +276,8 @@ def main() -> None:
         "emulator_workaround": args.emulator_workaround,
         "results": [],
     }
+    clear_benchmark_caches()
+    adbui.BEFORE_DUMP = ensure_front
     try:
         launch()
         open_benchmark(name)
@@ -257,6 +291,15 @@ def main() -> None:
                 break
             close_results_viewer()
         out["storage"] = storage_info(args.model)
+    except Exception as e:  # keep what was measured, and what the screen showed
+        out["error"] = f"{type(e).__name__}: {e}"
+        try:
+            adbui.BEFORE_DUMP = None
+            out["screen"] = [n.label for n in adbui.dump() if n.label][:60]
+            out["focus"] = adbui.sh("dumpsys window | grep mCurrentFocus", check=False).strip()
+        except Exception:
+            pass
+        log(f"failed: {out['error']}")
     finally:
         if args.emulator_workaround:
             remove_shim()
@@ -264,6 +307,8 @@ def main() -> None:
     with open(args.out, "w") as f:
         json.dump(out, f, indent=2)
     log(f"wrote {args.out}")
+    if out.get("error"):
+        sys.exit(1)
 
 
 if __name__ == "__main__":

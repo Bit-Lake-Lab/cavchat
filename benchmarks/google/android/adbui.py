@@ -57,9 +57,15 @@ class Node:
 
 _BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 
+# Called before every dump, so a caller can put its app back in front first (the device
+# may be shared, and another app can come to the front between two steps).
+BEFORE_DUMP = None
+
 
 def dump() -> list[Node]:
     """Return every node of the current window (uiautomator dump)."""
+    if BEFORE_DUMP:
+        BEFORE_DUMP()
     for _ in range(5):
         xml = sh(
             "uiautomator dump /sdcard/iagf-ui.xml >/dev/null 2>&1; cat /sdcard/iagf-ui.xml",

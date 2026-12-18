@@ -1,0 +1,1788 @@
+{
+  "side": "google",
+  "platform": "android-emulator",
+  "started_at": "2026-12-18T00:18:41-06:00",
+  "runtime": {
+    "litert_lm": "v0.21.0 (C API 1.2.0), Google's prebuilt release binaries",
+    "library": "liblitert-lm.so android_arm64 from litert_lm_c_api-1.2.0.zip",
+    "harness": "benchmarks/google/harness/litert_bench.c"
+  },
+  "models": {
+    "E4B": {
+      "file": "gemma-4-E4B-it.litertlm",
+      "sha256": "0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0",
+      "bytes": 3659530240
+    },
+    "E2B": {
+      "file": "gemma-4-E2B-it.litertlm",
+      "sha256": "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c",
+      "bytes": 2588147712
+    }
+  },
+  "method": {
+    "sampler": "greedy",
+    "max_tokens": 128,
+    "runs": 2,
+    "warmup_runs": 0,
+    "aggregate": "median",
+    "prompts": [
+      {
+        "file": "perf/p128.txt",
+        "tokens": 128,
+        "characters": 608,
+        "sha256": "97df735fab2cb078814643bd0c872cc3a63059c92218e697e0b9fbd7e244aab6"
+      },
+      {
+        "file": "perf/p512.txt",
+        "tokens": 512,
+        "characters": 2386,
+        "sha256": "88552e0d3aa5f2335be1bd45048b122c01eb0aa75341dcaf22b17226853ae15a"
+      },
+      {
+        "file": "perf/p1024.txt",
+        "tokens": 1024,
+        "characters": 4836,
+        "sha256": "07fbe52596ef9289668d8f40a75d731d0e07d1f30d6440825506472c10c4e8ec"
+      }
+    ],
+    "speculative_decoding": "default",
+    "threads": "library default",
+    "chat_template": "model's own (Conversation API), thinking off"
+  },
+  "host": {
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      34.81,
+      39.85,
+      43.44
+    ],
+    "top_processes_pcpu": [
+      "177.6 rustc",
+      "135.3 java",
+      "115.8 Python",
+      "91.5 clang",
+      "54.3 Python",
+      "50.9 rustc",
+      "33.2 java",
+      "32.9 rustc"
+    ],
+    "model": "Mac17,8"
+  },
+  "entries": [
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "cold_load",
+      "page_cache": "dropped (echo 3 > drop_caches)",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 31.306359,
+        "ttft_s": 9.594993,
+        "prefill_tps": 20.665946,
+        "decode_tps": 5.660801,
+        "decode_tps_engine": 5.040361,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128
+        ],
+        "peak_rss_bytes": 3062603776,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574768.017,
+        "label": "E4B-cpu-cold",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 1,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.001437,
+          "engine_create_s": 31.304922,
+          "total_s": 31.306359
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 9.594993,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 22.434987,
+            "total_s": 32.031082,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 5.660801,
+            "engine": {
+              "ttft_s": 6.827662,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 20.665946,
+              "decode_tps": 5.040361
+            },
+            "output": "## A Beacon of Hope: The Punta Gris Lighthouse Restoration Begins\n\nThe restoration of the historic Punta Gris lighthouse has officially commenced, marking the start of a dedicated volunteer effort over the course of this autumn. The crew arrived on a grey Monday, bringing with them two vans, a borrowed generator, and, perhaps most importantly, a surge of optimism. The lighthouse, a striking structure perched on a spur of dark basalt at the end of a gravel road, presents a unique challenge, requiring careful planning and diligent work from our dedicated volunteers.\n\nThe initial phase of the project focused on gaining access to the structure itself. The first and most immediate task"
+          }
+        ],
+        "median": {
+          "ttft_s": 9.594993,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 5.660801,
+          "engine_ttft_s": 6.827662,
+          "engine_prefill_tps": 20.665946,
+          "engine_decode_tps": 5.040361
+        },
+        "memory": {
+          "peak_rss_bytes": 3062603776,
+          "rss_after_load_bytes": 655249408,
+          "rss_at_end_bytes": 3062603776,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40873984
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 65.727
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.777954,
+        "ttft_s": 3.340791,
+        "prefill_tps": 44.589581,
+        "decode_tps": 13.368847,
+        "decode_tps_engine": 13.176351,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 3063984128,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574833.072,
+        "label": "E4B-cpu-p128",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 6e-05,
+          "engine_create_s": 0.777894,
+          "total_s": 0.777954
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 2.941103,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 10.056663,
+            "total_s": 12.998177,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 12.628443,
+            "engine": {
+              "ttft_s": 2.801974,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 50.335954,
+              "decode_tps": 12.459226
+            },
+            "output": "## A Beacon of Hope: The Punta Gris Lighthouse Restoration Begins\n\nThe restoration of the historic Punta Gris lighthouse has officially commenced, marking the start of a dedicated volunteer effort over the course of this autumn. The crew arrived on a grey Monday, bringing with them two vans, a borrowed generator, and, perhaps most importantly, a surge of optimism. The lighthouse, a striking structure perched on a spur of dark basalt at the end of a gravel road, presents a unique challenge, requiring careful planning and diligent work from our dedicated volunteers.\n\nThe initial phase of the project focused on gaining access to the structure itself. The first and most immediate task"
+          },
+          {
+            "ok": true,
+            "ttft_s": 3.740479,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 9.001187,
+            "total_s": 12.74189,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 14.10925,
+            "engine": {
+              "ttft_s": 3.598976,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 38.843207,
+              "decode_tps": 13.893476
+            },
+            "output": "## A Beacon of Hope: The Punta Gris Lighthouse Restoration Begins\n\nThe restoration of the historic Punta Gris lighthouse has officially commenced, marking the start of a dedicated volunteer effort over the course of this autumn. The crew arrived on a grey Monday, bringing with them two vans, a borrowed generator, and, perhaps most importantly, a surge of optimism. The lighthouse, a striking structure perched on a spur of dark basalt at the end of a gravel road, presents a unique challenge, requiring careful planning and diligent work from our dedicated volunteers.\n\nThe initial phase of the project focused on gaining access to the structure itself. The first and most immediate task"
+          }
+        ],
+        "median": {
+          "ttft_s": 3.340791,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 13.368847,
+          "engine_ttft_s": 3.200475,
+          "engine_prefill_tps": 44.589581,
+          "engine_decode_tps": 13.176351
+        },
+        "memory": {
+          "peak_rss_bytes": 3063984128,
+          "rss_after_load_bytes": 652095488,
+          "rss_at_end_bytes": 3063984128,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40955904
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 28.991
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 512,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.732868,
+        "ttft_s": 10.348593,
+        "prefill_tps": 63.870709,
+        "decode_tps": 10.730625,
+        "decode_tps_engine": 10.573177,
+        "prefill_tokens": 521,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 3127824384,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574861.121,
+        "label": "E4B-cpu-p512",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p512.txt",
+        "prompt_tokens_raw": 512,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 4.7e-05,
+          "engine_create_s": 0.732821,
+          "total_s": 0.732868
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 5.953608,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 7.605822,
+            "total_s": 13.559851,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 16.697736,
+            "engine": {
+              "ttft_s": 5.873758,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 89.622635,
+              "decode_tps": 16.530492
+            },
+            "output": "## A Beacon Reborn: Progress Report on the Punta Gris Lighthouse Restoration\n\nThe volunteer crew began their ambitious restoration project at the Punta Gris lighthouse on a grey Monday, arriving with a modest collection of tools and a great deal of optimism. The initial challenge was simply gaining entry to the historic structure. The lower door, swollen by years of exposure to the elements, was wedged tightly in its frame. It took the combined effort of three volunteers and a car jack to finally force it open. Once inside, the crew discovered a building steeped in maritime history, though currently in need of significant clearing. The spiral staircase, while structurally sound, was"
+          },
+          {
+            "ok": true,
+            "ttft_s": 14.743579,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 26.660988,
+            "total_s": 41.40536,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 4.763514,
+            "engine": {
+              "ttft_s": 13.884447,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 38.118783,
+              "decode_tps": 4.615862
+            },
+            "output": "## A Beacon Reborn: Progress Report on the Punta Gris Lighthouse Restoration\n\nThe volunteer crew began their ambitious restoration project at the Punta Gris lighthouse on a grey Monday, arriving with a modest collection of tools and a great deal of optimism. The initial challenge was simply gaining entry to the historic structure. The lower door, swollen by years of exposure to the elements, was wedged tightly in its frame. It took the combined effort of three volunteers and a car jack to finally force it open. Once inside, the crew discovered a building steeped in maritime history, though currently in need of significant clearing. The spiral staircase, while structurally sound, was"
+          }
+        ],
+        "median": {
+          "ttft_s": 10.348593,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 10.730625,
+          "engine_ttft_s": 9.879102,
+          "engine_prefill_tps": 63.870709,
+          "engine_decode_tps": 10.573177
+        },
+        "memory": {
+          "peak_rss_bytes": 3127824384,
+          "rss_after_load_bytes": 651706368,
+          "rss_at_end_bytes": 3127644160,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40828928
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 57.694
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 1024,
+      "summary": {
+        "status": "ok",
+        "load_s": 2.670092,
+        "ttft_s": 33.560945,
+        "prefill_tps": 37.883534,
+        "decode_tps": 8.762008,
+        "decode_tps_engine": 8.285411,
+        "prefill_tokens": 1033,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 3720065024,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797574918.951,
+        "label": "E4B-cpu-p1024",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p1024.txt",
+        "prompt_tokens_raw": 1024,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 7.8e-05,
+          "engine_create_s": 2.670014,
+          "total_s": 2.670092
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 46.946053,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 22.299635,
+            "total_s": 69.261547,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 5.69516,
+            "engine": {
+              "ttft_s": 43.774433,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 23.706824,
+              "decode_tps": 4.987987
+            },
+            "output": "## A Beacon Reborn: The Restoration of Punta Gris Lighthouse\n\nThe volunteer crew has successfully completed the initial phase of the restoration of the Punta Gris Lighthouse over the course of a dedicated autumn. The project began on a grey Monday with the challenging task of gaining entry to the tower. The lower door, swollen by years of rain, required the combined effort of three volunteers and a car jack to force open. Inside, the lighthouse presented a stark picture of neglect: the spiral staircase, though structurally sound, was slick with salt, and the lantern room was choked with debris, including feathers, broken glass, and the remains of a gull\u2019s"
+          },
+          {
+            "ok": true,
+            "ttft_s": 20.175836,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 10.736458,
+            "total_s": 30.913319,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 11.828855,
+            "engine": {
+              "ttft_s": 19.928731,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 52.060244,
+              "decode_tps": 11.582835
+            },
+            "output": "## A Beacon Reborn: The Restoration of Punta Gris Lighthouse\n\nThe volunteer crew has successfully completed the initial phase of the restoration of the Punta Gris Lighthouse over the course of a dedicated autumn. The project began on a grey Monday with the challenging task of gaining entry to the tower. The lower door, swollen by years of rain, required the combined effort of three volunteers and a car jack to force open. Inside, the lighthouse presented a stark picture of neglect: the spiral staircase, though structurally sound, was slick with salt, and the lantern room was choked with debris, including feathers, broken glass, and the remains of a gull\u2019s"
+          }
+        ],
+        "median": {
+          "ttft_s": 33.560945,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 8.762008,
+          "engine_ttft_s": 31.851582,
+          "engine_prefill_tps": 37.883534,
+          "engine_decode_tps": 8.285411
+        },
+        "memory": {
+          "peak_rss_bytes": 3720065024,
+          "rss_after_load_bytes": 652025856,
+          "rss_at_end_bytes": 3719901184,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 41082880
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 103.716
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "cache_dir",
+      "bytes": 2210353152,
+      "note": "LiteRT-LM cache directory (compiled/weight caches) after the runs"
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "synthetic",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.762035,
+        "ttft_s": 1.40452,
+        "prefill_tps": 97.302709,
+        "decode_tps": 12.988394,
+        "decode_tps_engine": 12.988394,
+        "prefill_tokens": 128,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 2950742016,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797575023.113,
+        "label": "E4B-cpu-s128",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "synthetic",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 128,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "session (benchmark mode)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 7.1e-05,
+          "engine_create_s": 0.761964,
+          "total_s": 0.762035
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 1.437459,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 13.501798,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 89.046005,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 1.530552,
+              "prefill_tokens": 128,
+              "decode_tokens": 128,
+              "prefill_tps": 89.117676,
+              "decode_tps": 10.610231
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 1.214019,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 9.544355,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 105.434956,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 1.278488,
+              "prefill_tokens": 128,
+              "decode_tokens": 128,
+              "prefill_tps": 105.487742,
+              "decode_tps": 15.366556
+            },
+            "output": ""
+          }
+        ],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": 97.24048,
+          "decode_tps_wall": null,
+          "engine_ttft_s": 1.40452,
+          "engine_prefill_tps": 97.302709,
+          "engine_decode_tps": 12.988394
+        },
+        "memory": {
+          "peak_rss_bytes": 2950742016,
+          "rss_after_load_bytes": 652320768,
+          "rss_at_end_bytes": 2950742016,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40976384
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 25.633
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "synthetic",
+      "prompt_tokens": 512,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.525049,
+        "ttft_s": 4.62209,
+        "prefill_tps": 120.529391,
+        "decode_tps": 11.986124,
+        "decode_tps_engine": 11.986124,
+        "prefill_tokens": 512,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 2950623232,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797575048.651,
+        "label": "E4B-cpu-s512",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "synthetic",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 512,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "session (benchmark mode)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.00012,
+          "engine_create_s": 0.52493,
+          "total_s": 0.525049
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 3.394457,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 16.566774,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 150.834132,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 3.496277,
+              "prefill_tokens": 512,
+              "decode_tokens": 128,
+              "prefill_tps": 150.882163,
+              "decode_tps": 9.718089
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 5.679012,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 14.659603,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 90.156525,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 5.747902,
+              "prefill_tokens": 512,
+              "decode_tokens": 128,
+              "prefill_tps": 90.176618,
+              "decode_tps": 14.254159
+            },
+            "output": ""
+          }
+        ],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": 120.495328,
+          "decode_tps_wall": null,
+          "engine_ttft_s": 4.62209,
+          "engine_prefill_tps": 120.529391,
+          "engine_decode_tps": 11.986124
+        },
+        "memory": {
+          "peak_rss_bytes": 2950623232,
+          "rss_after_load_bytes": 652173312,
+          "rss_at_end_bytes": 2950623232,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 41041920
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 32.276
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "cpu",
+      "kind": "synthetic",
+      "prompt_tokens": 1024,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.480259,
+        "ttft_s": 9.116988,
+        "prefill_tps": 113.210007,
+        "decode_tps": 15.201164,
+        "decode_tps_engine": 15.201164,
+        "prefill_tokens": 1024,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 3439308800,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797575080.884,
+        "label": "E4B-cpu-s1024",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "cpu",
+        "mode": "synthetic",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 1024,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "session (benchmark mode)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 4.3e-05,
+          "engine_create_s": 0.480216,
+          "total_s": 0.480259
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 9.230679,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 16.311752,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 110.934414,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 9.28514,
+              "prefill_tokens": 1024,
+              "decode_tokens": 128,
+              "prefill_tps": 110.944687,
+              "decode_tps": 18.078278
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 8.86854,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 19.255186,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 115.464329,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 8.948837,
+              "prefill_tokens": 1024,
+              "decode_tokens": 128,
+              "prefill_tps": 115.475328,
+              "decode_tps": 12.324051
+            },
+            "output": ""
+          }
+        ],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": 113.199371,
+          "decode_tps_wall": null,
+          "engine_ttft_s": 9.116988,
+          "engine_prefill_tps": 113.210007,
+          "engine_decode_tps": 15.201164
+        },
+        "memory": {
+          "peak_rss_bytes": 3439308800,
+          "rss_after_load_bytes": 651735040,
+          "rss_at_end_bytes": 3439308800,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40800256
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 36.658
+      }
+    },
+    {
+      "model": "E4B",
+      "backend": "gpu",
+      "kind": "cold_load",
+      "page_cache": "dropped (echo 3 > drop_caches)",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "error",
+        "load_s": 0.050856,
+        "ttft_s": null,
+        "prefill_tps": null,
+        "decode_tps": null,
+        "decode_tps_engine": null,
+        "prefill_tokens": null,
+        "decode_tokens": [],
+        "peak_rss_bytes": 387297280,
+        "peak_footprint_bytes": null,
+        "error": "engine_create: UNKNOWN UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]\n\u2514 ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor.cc:3116]\n\u2514 ERROR: [./third_party/odml/litert/litert/cc/litert_compiled_model"
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797575118.819,
+        "label": "E4B-gpu-cold",
+        "model": "/data/local/tmp/iag-google/gemma-4-E4B-it.litertlm",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p128.txt",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 1,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.050856,
+          "engine_create_s": 0.0,
+          "total_s": 0.050856
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 387297280,
+          "rss_after_load_bytes": -1,
+          "rss_at_end_bytes": 130002944,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40480768
+        },
+        "status": "error",
+        "error": "engine_create: UNKNOWN UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]\n\u2514 ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor.cc:3116]\n\u2514 ERROR: [./third_party/odml/litert/litert/cc/litert_compiled_model.h:2090]\n\u2514 Failed to modify graph with delegate",
+        "process": {
+          "exit_code": 1,
+          "stderr_tail": [
+            "W0000 00:00:1797575118.875645    8639 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)",
+            "W0000 00:00:1797575119.399410    8638 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto",
+            "E0000 00:00:1797575119.982930    8638 delegate_opengl.cc:215] Failed to create litert::ml_drift::DelegateKernelLiteRt: UNIMPLEMENTED: CreateSharedMemoryManager is not implemented.",
+            "=== Source Location Trace: ===",
+            "third_party/odml/litert/ml_drift/delegate/gpu_backend_opengl.cc:171",
+            "third_party/odml/litert/ml_drift/delegate/delegate_kernel.cc:516",
+            "third_party/odml/litert/ml_drift/delegate/delegate_kernel.cc:423",
+            "third_party/odml/litert/ml_drift/delegate/delegate_kernel_litert.cc:145",
+            "ERROR: Failed to initialize kernel.",
+            "ERROR: Restored original execution plan after delegate application failure.",
+            "ERROR: [litert_compiled_model.cc:82] Failed to create compiled model: Failed to modify graph with delegate",
+            "litert_bench: engine_create: UNKNOWN UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]",
+            "\u2514 ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor.cc:3116]",
+            "\u2514 ERROR: [./third_party/odml/litert/litert/cc/litert_compiled_model.h:2090]",
+            "\u2514 Failed to modify graph with delegate"
+          ]
+        },
+        "wall_s": 1.876
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "cold_load",
+      "page_cache": "dropped (echo 3 > drop_caches)",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 4.616704,
+        "ttft_s": 1.476752,
+        "prefill_tps": 105.612729,
+        "decode_tps": 22.933365,
+        "decode_tps_engine": 22.400754,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128
+        ],
+        "peak_rss_bytes": 1461297152,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797575120.637,
+        "label": "E2B-cpu-cold",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 1,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.000979,
+          "engine_create_s": 4.615725,
+          "total_s": 4.616704
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 1.476752,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 5.537783,
+            "total_s": 7.015183,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 22.933365,
+            "engine": {
+              "ttft_s": 1.341833,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 105.612729,
+              "decode_tps": 22.400754
+            },
+            "output": "## Punta Gris Lighthouse Restoration: Week One Update\n\n**A New Dawn for the Punta Gris Light**\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew has made a promising start to this important undertaking. The initial arrival on a grey Monday was marked by a sense of shared purpose and considerable optimism, as the crew arrived with two vans, a borrowed generator, and a spirit far stronger than the tools they brought. The lighthouse itself stands prominently on a spur of dark basalt, situated at the end of a gravel road, awaiting its revitalization.\n\nOur first priority this week was gaining access to the structure. The initial"
+          }
+        ],
+        "median": {
+          "ttft_s": 1.476752,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 22.933365,
+          "engine_ttft_s": 1.341833,
+          "engine_prefill_tps": 105.612729,
+          "engine_decode_tps": 22.400754
+        },
+        "memory": {
+          "peak_rss_bytes": 1461297152,
+          "rss_after_load_bytes": 468848640,
+          "rss_at_end_bytes": 1461166080,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40603648
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 13.105
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.463836,
+        "ttft_s": 1.544524,
+        "prefill_tps": 112.013398,
+        "decode_tps": 11.768189,
+        "decode_tps_engine": 11.532441,
+        "prefill_tokens": 137,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 1469489152,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797575133.703,
+        "label": "E2B-cpu-p128",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p128.txt",
+        "prompt_tokens_raw": 128,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.000107,
+          "engine_create_s": 0.463729,
+          "total_s": 0.463836
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 1.583527,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 12.444798,
+            "total_s": 14.029247,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 10.205068,
+            "engine": {
+              "ttft_s": 1.307899,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 113.431454,
+              "decode_tps": 9.987905
+            },
+            "output": "## Punta Gris Lighthouse Restoration: Week One Update\n\n**A New Dawn for the Punta Gris Light**\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew has made a promising start to this important undertaking. The initial arrival on a grey Monday was marked by a sense of shared purpose and considerable optimism, as the crew arrived with two vans, a borrowed generator, and a spirit far stronger than the tools they brought. The lighthouse itself stands prominently on a spur of dark basalt, situated at the end of a gravel road, awaiting its revitalization.\n\nOur first priority this week was gaining access to the structure. The initial"
+          },
+          {
+            "ok": true,
+            "ttft_s": 1.50552,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 9.526445,
+            "total_s": 11.032692,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 13.331311,
+            "engine": {
+              "ttft_s": 1.31522,
+              "prefill_tokens": 137,
+              "decode_tokens": 128,
+              "prefill_tps": 110.595343,
+              "decode_tps": 13.076978
+            },
+            "output": "## Punta Gris Lighthouse Restoration: Week One Update\n\n**A New Dawn for the Punta Gris Light**\n\nThe restoration of the Punta Gris lighthouse has officially begun, and the volunteer crew has made a promising start to this important undertaking. The initial arrival on a grey Monday was marked by a sense of shared purpose and considerable optimism, as the crew arrived with two vans, a borrowed generator, and a spirit far stronger than the tools they brought. The lighthouse itself stands prominently on a spur of dark basalt, situated at the end of a gravel road, awaiting its revitalization.\n\nOur first priority this week was gaining access to the structure. The initial"
+          }
+        ],
+        "median": {
+          "ttft_s": 1.544524,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 11.768189,
+          "engine_ttft_s": 1.31156,
+          "engine_prefill_tps": 112.013398,
+          "engine_decode_tps": 11.532441
+        },
+        "memory": {
+          "peak_rss_bytes": 1469489152,
+          "rss_after_load_bytes": 474972160,
+          "rss_at_end_bytes": 1469489152,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40869888
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 26.147
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 512,
+      "summary": {
+        "status": "ok",
+        "load_s": 1.27805,
+        "ttft_s": 3.54396,
+        "prefill_tps": 153.979605,
+        "decode_tps": 21.776788,
+        "decode_tps_engine": 21.47525,
+        "prefill_tokens": 521,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 1557770240,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797575159.868,
+        "label": "E2B-cpu-p512",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p512.txt",
+        "prompt_tokens_raw": 512,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 7e-05,
+          "engine_create_s": 1.277981,
+          "total_s": 1.27805
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 3.8579,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 5.989707,
+            "total_s": 9.850802,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 21.20304,
+            "engine": {
+              "ttft_s": 3.734505,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 141.330509,
+              "decode_tps": 20.785329
+            },
+            "output": "## A Beacon of Hope: Restoration Efforts at Punta Gris Lighthouse\n\nThe volunteer crew has been diligently working on the restoration of the Punta Gris lighthouse over the past autumn, a challenging but rewarding endeavor. The project began on a grey Monday with a determined spirit, as the crew arrived with limited tools but abundant optimism. The initial hurdle was gaining access to the structure itself. The lower door had become swollen in its frame due to years of rain, requiring the effort of three people and a car jack to open it without causing further damage to the wood. Once inside, the crew faced the accumulated debris of neglect, including feathers, broken glass, and"
+          },
+          {
+            "ok": true,
+            "ttft_s": 3.230021,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 5.682191,
+            "total_s": 8.912767,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 22.350535,
+            "engine": {
+              "ttft_s": 3.171828,
+              "prefill_tokens": 521,
+              "decode_tokens": 128,
+              "prefill_tps": 166.628701,
+              "decode_tps": 22.165171
+            },
+            "output": "## A Beacon of Hope: Restoration Efforts at Punta Gris Lighthouse\n\nThe volunteer crew has been diligently working on the restoration of the Punta Gris lighthouse over the past autumn, a challenging but rewarding endeavor. The project began on a grey Monday with a determined spirit, as the crew arrived with limited tools but abundant optimism. The initial hurdle was gaining access to the structure itself. The lower door had become swollen in its frame due to years of rain, requiring the effort of three people and a car jack to open it without causing further damage to the wood. Once inside, the crew faced the accumulated debris of neglect, including feathers, broken glass, and"
+          }
+        ],
+        "median": {
+          "ttft_s": 3.54396,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 21.776788,
+          "engine_ttft_s": 3.453167,
+          "engine_prefill_tps": 153.979605,
+          "engine_decode_tps": 21.47525
+        },
+        "memory": {
+          "peak_rss_bytes": 1557770240,
+          "rss_after_load_bytes": 474501120,
+          "rss_at_end_bytes": 1557622784,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40824832
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 20.507
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "prompt",
+      "prompt_tokens": 1024,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.332977,
+        "ttft_s": 6.185066,
+        "prefill_tps": 178.943936,
+        "decode_tps": 19.935328,
+        "decode_tps_engine": 19.197909,
+        "prefill_tokens": 1033,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 2159607808,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797575181.314,
+        "label": "E2B-cpu-p1024",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p1024.txt",
+        "prompt_tokens_raw": 1024,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 2.5e-05,
+          "engine_create_s": 0.332952,
+          "total_s": 0.332977
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": 5.349022,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 6.251015,
+            "total_s": 11.601535,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 20.316701,
+            "engine": {
+              "ttft_s": 5.173291,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 201.650574,
+              "decode_tps": 19.775429
+            },
+            "output": "## A Triumph of Restoration: The Punta Gris Lighthouse Returns to Life\n\nWe are thrilled to report the successful completion of the extensive restoration work on the Punta Gris Lighthouse, a project undertaken by a dedicated volunteer crew over the past autumn. The lighthouse, situated on a spur of dark basalt, has been brought back to its former glory, ensuring its continued service to our community. The journey began on a grey Monday, with the crew arriving with determination and a clear vision for the task ahead.\n\nThe initial phase focused on securing the interior. The lower door, swollen by years of rain, required significant effort\u2014involving three people and a car"
+          },
+          {
+            "ok": true,
+            "ttft_s": 7.02111,
+            "prefill_s": null,
+            "first_token_after_prefill_s": null,
+            "decode_s": 6.49485,
+            "total_s": 13.51659,
+            "chunks": 128,
+            "finish_reason": "stop",
+            "prefill_tps_wall": null,
+            "decode_tps_wall": 19.553956,
+            "engine": {
+              "ttft_s": 6.665442,
+              "prefill_tokens": 1033,
+              "decode_tokens": 128,
+              "prefill_tps": 156.237299,
+              "decode_tps": 18.62039
+            },
+            "output": "## A Triumph of Restoration: The Punta Gris Lighthouse Returns to Life\n\nWe are thrilled to report the successful completion of the extensive restoration work on the Punta Gris Lighthouse, a project undertaken by a dedicated volunteer crew over the past autumn. The lighthouse, situated on a spur of dark basalt, has been brought back to its former glory, ensuring its continued service to our community. The journey began on a grey Monday, with the crew arriving with determination and a clear vision for the task ahead.\n\nThe initial phase focused on securing the interior. The lower door, swollen by years of rain, required significant effort\u2014involving three people and a car"
+          }
+        ],
+        "median": {
+          "ttft_s": 6.185066,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": 19.935328,
+          "engine_ttft_s": 5.919366,
+          "engine_prefill_tps": 178.943936,
+          "engine_decode_tps": 19.197909
+        },
+        "memory": {
+          "peak_rss_bytes": 2159607808,
+          "rss_after_load_bytes": 475381760,
+          "rss_at_end_bytes": 2159427584,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40996864
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 28.249
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "cache_dir",
+      "bytes": 788430848,
+      "note": "LiteRT-LM cache directory (compiled/weight caches) after the runs"
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "synthetic",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.39963,
+        "ttft_s": 0.341969,
+        "prefill_tps": 407.552883,
+        "decode_tps": 38.86696,
+        "decode_tps_engine": 38.86696,
+        "prefill_tokens": 128,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 1343205376,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797575209.675,
+        "label": "E2B-cpu-s128",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "synthetic",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 128,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "session (benchmark mode)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 4.6e-05,
+          "engine_create_s": 0.399584,
+          "total_s": 0.39963
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 0.3385,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 4.263271,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 378.139266,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 0.367882,
+              "prefill_tokens": 128,
+              "decode_tokens": 128,
+              "prefill_tps": 379.572242,
+              "decode_tps": 32.615627
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 0.294209,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 3.13139,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 435.064439,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 0.316056,
+              "prefill_tokens": 128,
+              "decode_tokens": 128,
+              "prefill_tps": 435.533524,
+              "decode_tps": 45.118293
+            },
+            "output": ""
+          }
+        ],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": 406.601852,
+          "decode_tps_wall": null,
+          "engine_ttft_s": 0.341969,
+          "engine_prefill_tps": 407.552883,
+          "engine_decode_tps": 38.86696
+        },
+        "memory": {
+          "peak_rss_bytes": 1343205376,
+          "rss_after_load_bytes": 475348992,
+          "rss_at_end_bytes": 1343205376,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40964096
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 9.862
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "synthetic",
+      "prompt_tokens": 512,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.192241,
+        "ttft_s": 1.080661,
+        "prefill_tps": 490.984986,
+        "decode_tps": 40.854362,
+        "decode_tps_engine": 40.854362,
+        "prefill_tokens": 512,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 1344278528,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797575219.22,
+        "label": "E2B-cpu-s512",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "synthetic",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 512,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "session (benchmark mode)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 1.2e-05,
+          "engine_create_s": 0.192229,
+          "total_s": 0.192241
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 0.941967,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 3.581673,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 543.543626,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 0.961086,
+              "prefill_tokens": 512,
+              "decode_tokens": 128,
+              "prefill_tps": 544.411348,
+              "decode_tps": 48.494416
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 1.170442,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 5.024483,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 437.441519,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 1.200236,
+              "prefill_tokens": 512,
+              "decode_tokens": 128,
+              "prefill_tps": 437.558625,
+              "decode_tps": 33.214308
+            },
+            "output": ""
+          }
+        ],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": 490.492573,
+          "decode_tps_wall": null,
+          "engine_ttft_s": 1.080661,
+          "engine_prefill_tps": 490.984986,
+          "engine_decode_tps": 40.854362
+        },
+        "memory": {
+          "peak_rss_bytes": 1344278528,
+          "rss_after_load_bytes": 475648000,
+          "rss_at_end_bytes": 1344278528,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 41398272
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 10.367
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "cpu",
+      "kind": "synthetic",
+      "prompt_tokens": 1024,
+      "summary": {
+        "status": "ok",
+        "load_s": 0.176364,
+        "ttft_s": 4.243454,
+        "prefill_tps": 302.404518,
+        "decode_tps": 25.10764,
+        "decode_tps_engine": 25.10764,
+        "prefill_tokens": 1024,
+        "decode_tokens": [
+          128,
+          128
+        ],
+        "peak_rss_bytes": 1832861696,
+        "peak_footprint_bytes": null,
+        "error": null
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797575230.042,
+        "label": "E2B-cpu-s1024",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "cpu",
+        "mode": "synthetic",
+        "prompt_file": "",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 1024,
+        "max_tokens": 128,
+        "runs_requested": 2,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "session (benchmark mode)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 1.7e-05,
+          "engine_create_s": 0.176347,
+          "total_s": 0.176364
+        },
+        "runs": [
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 2.351593,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 6.359349,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 435.449416,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 2.38237,
+              "prefill_tokens": 1024,
+              "decode_tokens": 128,
+              "prefill_tps": 435.547665,
+              "decode_tps": 31.941559
+            },
+            "output": ""
+          },
+          {
+            "ok": true,
+            "ttft_s": null,
+            "prefill_s": 6.0509,
+            "first_token_after_prefill_s": null,
+            "decode_s": null,
+            "total_s": 13.055879,
+            "chunks": 0,
+            "finish_reason": "",
+            "prefill_tps_wall": 169.231012,
+            "decode_tps_wall": null,
+            "engine": {
+              "ttft_s": 6.104538,
+              "prefill_tokens": 1024,
+              "decode_tokens": 128,
+              "prefill_tps": 169.261372,
+              "decode_tps": 18.273722
+            },
+            "output": ""
+          }
+        ],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": 302.340214,
+          "decode_tps_wall": null,
+          "engine_ttft_s": 4.243454,
+          "engine_prefill_tps": 302.404518,
+          "engine_decode_tps": 25.10764
+        },
+        "memory": {
+          "peak_rss_bytes": 1832861696,
+          "rss_after_load_bytes": 474669056,
+          "rss_at_end_bytes": 1832861696,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40517632
+        },
+        "status": "ok",
+        "error": "",
+        "wall_s": 20.664
+      }
+    },
+    {
+      "model": "E2B",
+      "backend": "gpu",
+      "kind": "cold_load",
+      "page_cache": "dropped (echo 3 > drop_caches)",
+      "prompt_tokens": 128,
+      "summary": {
+        "status": "error",
+        "load_s": 0.007548,
+        "ttft_s": null,
+        "prefill_tps": null,
+        "decode_tps": null,
+        "decode_tps_engine": null,
+        "prefill_tokens": null,
+        "decode_tokens": [],
+        "peak_rss_bytes": 303071232,
+        "peak_footprint_bytes": null,
+        "error": "engine_create: UNKNOWN UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]\n\u2514 ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor.cc:3116]\n\u2514 ERROR: [./third_party/odml/litert/litert/cc/litert_compiled_model"
+      },
+      "raw": {
+        "harness": "litert_bench",
+        "litert_lm_c_api": "1.2.0",
+        "started_at_unix": 1797575251.528,
+        "label": "E2B-gpu-cold",
+        "model": "/data/local/tmp/iag-google/gemma-4-E2B-it.litertlm",
+        "backend": "gpu",
+        "mode": "prompt",
+        "prompt_file": "/data/local/tmp/iag-google/prompts/p128.txt",
+        "prompt_tokens_raw": -1,
+        "synthetic_prefill_tokens": 0,
+        "max_tokens": 128,
+        "runs_requested": 1,
+        "warmup_runs": 0,
+        "threads": 0,
+        "max_num_tokens": 4096,
+        "api": "conversation (chat template, thinking off)",
+        "speculative_decoding": "default",
+        "ynnpack": "default",
+        "sampler": "greedy",
+        "load": {
+          "settings_create_s": 0.007548,
+          "engine_create_s": 0.0,
+          "total_s": 0.007548
+        },
+        "runs": [],
+        "median": {
+          "ttft_s": null,
+          "prefill_tps_wall": null,
+          "decode_tps_wall": null,
+          "engine_ttft_s": null,
+          "engine_prefill_tps": null,
+          "engine_decode_tps": null
+        },
+        "memory": {
+          "peak_rss_bytes": 303071232,
+          "rss_after_load_bytes": -1,
+          "rss_at_end_bytes": 115638272,
+          "phys_footprint_after_load_bytes": -1,
+          "phys_footprint_at_end_bytes": -1,
+          "rss_at_start_bytes": 40636416
+        },
+        "status": "error",
+        "error": "engine_create: UNKNOWN UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]\n\u2514 ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor.cc:3116]\n\u2514 ERROR: [./third_party/odml/litert/litert/cc/litert_compiled_model.h:2090]\n\u2514 Failed to modify graph with delegate",
+        "process": {
+          "exit_code": 1,
+          "stderr_tail": [
+            "W0000 00:00:1797575251.539879    9192 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)",
+            "W0000 00:00:1797575252.014183    9191 litert_lm_loader.cc:438] Section not found: ExecutorMetadataProto",
+            "E0000 00:00:1797575252.226007    9191 delegate_opengl.cc:215] Failed to create litert::ml_drift::DelegateKernelLiteRt: UNIMPLEMENTED: CreateSharedMemoryManager is not implemented.",
+            "=== Source Location Trace: === ",
+            "third_party/odml/litert/ml_drift/delegate/gpu_backend_opengl.cc:171",
+            "third_party/odml/litert/ml_drift/delegate/delegate_kernel.cc:516",
+            "third_party/odml/litert/ml_drift/delegate/delegate_kernel.cc:423",
+            "third_party/odml/litert/ml_drift/delegate/delegate_kernel_litert.cc:145",
+            "ERROR: Failed to initialize kernel.",
+            "ERROR: Restored original execution plan after delegate application failure.",
+            "ERROR: [litert_compiled_model.cc:82] Failed to create compiled model: Failed to modify graph with delegate",
+            "litert_bench: engine_create: UNKNOWN UNKNOWN: ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor_factory.cc:286]",
+            "\u2514 ERROR: [third_party/odml/litert_lm/runtime/executor/llm_litert_compiled_model_executor.cc:3116]",
+            "\u2514 ERROR: [./third_party/odml/litert/litert/cc/litert_compiled_model.h:2090]",
+            "\u2514 Failed to modify graph with delegate"
+          ]
+        },
+        "wall_s": 2.506
+      }
+    }
+  ],
+  "device": {
+    "serial": "emulator-5554",
+    "avd": "iag_api35",
+    "fingerprint": "google/sdk_gphone64_arm64/emu64a:15/AE3A.240806.043/12960925:userdebug/dev-keys",
+    "abi": "arm64-v8a",
+    "cpus": 8,
+    "mem_total_kib": 16357788,
+    "cpu_features": "Features\t: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics fphp asimdhp cpuid asimdrdm jscvt fcma lrcpc dcpop sha3 asimddp sha512 asimdfhm dit uscat ilrcpc flagm sb paca pacg dcpodp sve2 flagm2 frint svei8mm svebf16 bf16 afp smei16i64 smef64f64 smei8i32 smef16f32 smeb16f32 smef32f32 ebf16 sveebf16 sve2p1 sme2 sme2p1 smei16i32 smebi32i32 smeb16b16 smef16f16",
+    "gpu": {
+      "egl": "emulation",
+      "vulkan": "ranchu",
+      "opencl": "none (emulator)"
+    },
+    "workaround": "litert_bench runs with LD_PRELOAD=libhwcap_mask.so: the emulator advertises SVE2 hwcaps the Apple Silicon host cannot execute (SIGILL in XNNPACK sve2 kernels otherwise)"
+  },
+  "host_at_end": {
+    "cpu": "Apple M5 Pro",
+    "cores": 18,
+    "memory_bytes": 51539607552,
+    "macos": "27.2.1",
+    "loadavg_1_5_15": [
+      26.75,
+      37.5,
+      39.79
+    ],
+    "top_processes_pcpu": [
+      "761.7 ffmpeg",
+      "215.4 run",
+      "112.0 rustc",
+      "80.5 qemu-system-aarch64",
+      "49.0 rustc",
+      "30.4 WindowServer",
+      "29.4 java",
+      "13.7 com.apple.Virtualization.VirtualMachine"
+    ],
+    "model": "Mac17,8"
+  },
+  "ended_at": "2026-12-18T00:44:46-06:00",
+  "load_note": "PRELIMINARY: taken while other jobs (Rust/Gradle builds, other agents) were running on the host; load average 34.81 at start, 26.75 at end. Do not compare these numbers with a quiet-machine run.",
+  "note": "Gallery app entries removed from this file: during this run another app on the shared emulator took the screen, the driver's taps went to it, and its crash logs mixed in earlier crashes. The driver was fixed (focus guard, crash log since run start) and the Gallery part re-run: see 20261218T004858.json and 20261218T010125.json (E4B GPU)."
+}
