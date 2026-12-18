@@ -19,7 +19,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -48,6 +50,15 @@ class ModelManager(
     private val _status = MutableStateFlow<Map<String, ModelStatus>>(emptyMap())
     val status: StateFlow<Map<String, ModelStatus>> = _status.asStateFlow()
     private val jobs = mutableMapOf<String, Job>()
+    /** What each loaded model computes on, as the runtime said (`cpu`, `vulkan`, `metal`…). */
+    private val loadedOn = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val _gpuFailed = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /**
+     * Models whose GPU failed in this run, with what the runtime said: they run on the CPU until
+     * the app starts again, and the screens say so.
+     */
+    val gpuFailed: StateFlow<Map<String, String>> = _gpuFailed.asStateFlow()
 
     init {
         scope.launch {
@@ -101,6 +112,7 @@ class ModelManager(
                 // MESH-E-UNSUPPORTED on the GPU, whatever the catalog's devices say
                 !entry.has(Capability.TEXT) && CPU_ONLY.any { entry.has(it) } -> Device.Cpu
                 config.accelerator == Accelerator.Cpu -> Device.Cpu
+                entry.id in _gpuFailed.value -> Device.Cpu
                 config.accelerator == Accelerator.Gpu -> Device.Gpu
                 else -> Device.Auto
             },
@@ -133,9 +145,39 @@ class ModelManager(
 
     /**
      * The runtime's `ensure` for [entry], updating the entry's status as it goes: fetches what is
-     * missing, then loads. Screens collect it to make a model ready before using it.
+     * missing, then loads. Screens collect it to make a model ready before using it. A load the
+     * GPU fails is made again on the CPU (see [gpuFailed]).
      */
     fun prepare(entry: CatalogEntry, options: EnsureOptions = ensureOptions(entry)): Flow<EnsureEvent> =
+        ensure(entry, options).catch { t ->
+            if (options.device == Device.Cpu || !isGpuFailure(t)) throw t
+            markGpuFailed(entry, t)
+            emitAll(ensure(entry, options.copy(device = Device.Cpu)))
+        }
+
+    /**
+     * After a call on [entry] failed with [t]: true when the GPU it ran on failed. Then the model
+     * is unloaded and loads on the CPU next ([prepare]); the caller makes it ready and tries again.
+     */
+    suspend fun fellBackFromGpu(entry: CatalogEntry, t: Throwable): Boolean {
+        val on = loadedOn.value[entry.id] ?: return false
+        if (on == "cpu" || !isGpuFailure(t)) return false
+        markGpuFailed(entry, t)
+        unload(entry)
+        return true
+    }
+
+    private fun markGpuFailed(entry: CatalogEntry, t: Throwable) {
+        loadedOn.update { it - entry.id }
+        _gpuFailed.update { it + (entry.id to describe(t)) }
+    }
+
+    /** The user picked a device for [entry] again: it may try the GPU again. */
+    fun forgetGpuFailure(entry: CatalogEntry) {
+        _gpuFailed.update { it - entry.id }
+    }
+
+    private fun ensure(entry: CatalogEntry, options: EnsureOptions): Flow<EnsureEvent> =
         engines.client.ensure(entry.model, options).onEach { ev ->
             when (ev) {
                 is EnsureEvent.Progress -> if (!isInstalled(entry.id) || ev.phase == "fetch") {
@@ -145,6 +187,7 @@ class ModelManager(
                     val bytes = runCatching { engines.client.installed() }.getOrNull()
                         ?.firstOrNull { CatalogRepository.modelName(it.model) == CatalogRepository.modelName(entry.model) }
                         ?.bytesOnDisk ?: ev.bytesFetched
+                    loadedOn.update { it + (entry.id to ev.device) }
                     set(entry.id, ModelStatus.Installed(bytes, true, ev.manifestId))
                 }
             }
@@ -153,12 +196,14 @@ class ModelManager(
     suspend fun delete(entry: CatalogEntry): Long {
         cancel(entry)
         val freed = runCatching { engines.client.remove(entry.model) }.getOrElse { 0L }
+        loadedOn.update { it - entry.id }
         set(entry.id, ModelStatus.NotInstalled)
         refresh()
         return freed
     }
 
     suspend fun unload(entry: CatalogEntry) {
+        loadedOn.update { it - entry.id }
         runCatching { engines.client.unload(entry.model) }
         refresh()
     }
@@ -170,6 +215,13 @@ class ModelManager(
         const val MAX_CONTEXT = 8192
 
         private val CPU_ONLY = listOf(Capability.EMBED, Capability.TRANSCRIBE, Capability.SPEAK, Capability.SEGMENT)
+
+        /**
+         * The runtime failed on the GPU: its driver, its memory or a kernel (the native engine says
+         * "the GPU failed"), a panic in the runtime, or the GPU refusing the model.
+         */
+        fun isGpuFailure(t: Throwable): Boolean =
+            t is CavsMeshException && (t.code == "MESH-E-INTERNAL" || t.message.orEmpty().contains("GPU"))
 
         fun describe(t: Throwable): String = when (t) {
             is CavsMeshException -> "${t.message} (${t.code})"

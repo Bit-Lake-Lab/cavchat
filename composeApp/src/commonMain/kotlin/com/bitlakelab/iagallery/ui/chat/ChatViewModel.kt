@@ -62,6 +62,9 @@ open class ChatViewModel(
     private val _conversation = MutableStateFlow(Conversation(taskId = feature.taskId))
     val conversation: StateFlow<Conversation> = _conversation.asStateFlow()
 
+    /** Models whose GPU failed in this run, now on the CPU, with why. */
+    val gpuFailed: StateFlow<Map<String, String>> = manager.gpuFailed
+
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
@@ -111,6 +114,7 @@ open class ChatViewModel(
         settings.setModelConfig(entry.id, config)
         // A different device means loading the model again.
         if (old.accelerator != config.accelerator) {
+            manager.forgetGpuFailure(entry)
             viewModelScope.launch { manager.unload(entry); host.prepare() }
         }
     }
@@ -161,6 +165,8 @@ open class ChatViewModel(
         extraSystem: String? = null,
         /** Send only the last user message (FunctionGemma's tasks take one command at a time, as in Gallery). */
         lastTurnOnly: Boolean = false,
+        /** When the GPU fails under the model, load it on the CPU and answer again, once. */
+        onCpuIfGpuFails: Boolean = true,
     ): ChatMessageRecord? {
         val config = settings.modelConfig(entry)
         val system = listOf(config.systemPrompt.ifBlank { feature.defaultSystemPrompt }, extraSystem.orEmpty())
@@ -197,6 +203,15 @@ open class ChatViewModel(
             upsert(current.copy(finishReason = "cancelled"), c.id)
             throw e
         } catch (t: Throwable) {
+            if (onCpuIfGpuFails && manager.fellBackFromGpu(entry, t)) {
+                // the answer again, from the start, on the CPU; the screen says why
+                _conversation.update { cv -> if (cv.id != c.id) cv else cv.copy(messages = cv.messages.filterNot { it.id == answer.id }) }
+                host.prepare()
+                val ready = host.readiness.first { it is ModelHost.Readiness.Ready || it is ModelHost.Readiness.Failed }
+                if (ready is ModelHost.Readiness.Ready) return stream(entry, tools, extraSystem, lastTurnOnly, onCpuIfGpuFails = false)
+                upsert(current.copy(error = ModelManager.describe(t) + " — and on the CPU: " + (ready as ModelHost.Readiness.Failed).message), c.id)
+                return null
+            }
             val lastUser = c.messages.lastOrNull { it.role == MessageRole.User }
             val media = buildList {
                 if (lastUser?.images?.isNotEmpty() == true) add(Capability.IMAGE)

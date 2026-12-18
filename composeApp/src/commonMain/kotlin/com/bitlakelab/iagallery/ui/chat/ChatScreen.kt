@@ -123,6 +123,7 @@ private fun ChatBody(
     var text by rememberSaveable { mutableStateOf("") }
     val attachments = remember { mutableStateListOf<PendingAttachment>() }
     val unsupported by vm.support.unsupported.collectAsStateWithLifecycle()
+    val gpuFailed by vm.gpuFailed.collectAsStateWithLifecycle()
     fun can(capability: String) = entry.has(capability) && capability !in unsupported[entry.id].orEmpty()
     val supported = feature.requires == null || can(feature.requires)
     val images = feature.images && can(Capability.IMAGE)
@@ -156,6 +157,12 @@ private fun ChatBody(
             )
         } else if (!entry.runnable) {
             Banner("The catalog marks ${entry.displayName} as ${entry.status}: the runtime may not run it yet.", kind = BannerKind.Warning, modifier = Modifier.padding(12.dp))
+        }
+        gpuFailed[entry.id]?.let { why ->
+            Banner(
+                "The GPU failed under ${entry.displayName}, so it runs on the CPU until the app restarts. ($why)",
+                kind = BannerKind.Warning, modifier = Modifier.padding(12.dp),
+            )
         }
         (readiness as? ModelHost.Readiness.Ready)?.let { r ->
             Text(
