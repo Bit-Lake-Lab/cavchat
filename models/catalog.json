@@ -93,7 +93,7 @@
       "displayName": "EmbeddingGemma 2",
       "description": "EmbeddingGemma 2 (740M): multimodal embeddings of text, images, audio and video, for search, retrieval and decisions.",
       "model": "embeddinggemma-2",
-      "bytes": 308825804,
+      "bytes": 827768353,
       "minRamGb": 4,
       "tasks": [
         "smart_album",
@@ -119,25 +119,51 @@
         "repo": "google/embeddinggemma-2",
         "revision": "f9972ac22e696a105c482202646979e33e4b5a1e"
       },
-      "status": "runtime-pending"
+      "status": "ready"
+    },
+    {
+      "id": "embeddinggemma-300m",
+      "displayName": "EmbeddingGemma 300M",
+      "description": "EmbeddingGemma 300M: text embeddings (768 dimensions, over 100 languages) for search, retrieval and decisions over text. No images or sounds.",
+      "model": "embeddinggemma-300m",
+      "bytes": 333608863,
+      "minRamGb": 2,
+      "tasks": [
+        "decision_lab",
+        "biosafety_docs"
+      ],
+      "capabilities": [
+        "embed"
+      ],
+      "defaults": {
+        "devices": [
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "gemma",
+        "url": "https://ai.google.dev/gemma/terms",
+        "mustAccept": true
+      },
+      "origin": {
+        "repo": "unsloth/embeddinggemma-300m",
+        "revision": "bfa3c846ac738e62aa61806ef9112d34acb1dc5a"
+      },
+      "status": "ready"
     },
     {
       "id": "gemma-3n-e2b-it",
       "displayName": "Gemma 3n E2B",
-      "description": "Gemma 3n E2B, instruction-tuned: text, image and audio input, 4096 tokens of context.",
+      "description": "Gemma 3n E2B, instruction-tuned, 4096 tokens of context. Text only for now: images and audio are not read yet.",
       "model": "gemma-3n-e2b-it",
-      "bytes": 10918654022,
+      "bytes": 2165039187,
       "minRamGb": 8,
       "tasks": [
         "llm_chat",
-        "llm_prompt_lab",
-        "llm_ask_image",
-        "llm_ask_audio"
+        "llm_prompt_lab"
       ],
       "capabilities": [
-        "text",
-        "image",
-        "audio"
+        "text"
       ],
       "defaults": {
         "topK": 64,
@@ -145,8 +171,7 @@
         "temperature": 1.0,
         "maxTokens": 4096,
         "devices": [
-          "cpu",
-          "gpu"
+          "cpu"
         ]
       },
       "license": {
@@ -158,25 +183,21 @@
         "repo": "unsloth/gemma-3n-E2B-it",
         "revision": "c4291af6285b4f90d88bdf6f9a634a8d2f262cc8"
       },
-      "status": "runtime-pending"
+      "status": "ready"
     },
     {
       "id": "gemma-3n-e4b-it",
       "displayName": "Gemma 3n E4B",
-      "description": "Gemma 3n E4B, instruction-tuned: text, image and audio input, 4096 tokens of context.",
+      "description": "Gemma 3n E4B, instruction-tuned, 4096 tokens of context. Text only for now: images and audio are not read yet.",
       "model": "gemma-3n-e4b-it",
-      "bytes": 15739789619,
+      "bytes": 3529219492,
       "minRamGb": 12,
       "tasks": [
         "llm_chat",
-        "llm_prompt_lab",
-        "llm_ask_image",
-        "llm_ask_audio"
+        "llm_prompt_lab"
       ],
       "capabilities": [
-        "text",
-        "image",
-        "audio"
+        "text"
       ],
       "defaults": {
         "topK": 64,
@@ -184,8 +205,7 @@
         "temperature": 1.0,
         "maxTokens": 4096,
         "devices": [
-          "cpu",
-          "gpu"
+          "cpu"
         ]
       },
       "license": {
@@ -197,7 +217,7 @@
         "repo": "unsloth/gemma-3n-E4B-it",
         "revision": "45e9fb1dd0e34db5ff9db1f43a49ac5d8e8b8778"
       },
-      "status": "runtime-pending"
+      "status": "ready"
     },
     {
       "id": "gemma-3-1b-it",
@@ -359,9 +379,9 @@
     {
       "id": "kokoro-82m",
       "displayName": "Kokoro 82M",
-      "description": "Kokoro 82M text to speech, 54 voices (en-US, en-GB, es, fr, hi, it, pt-BR, ja, zh).",
+      "description": "Kokoro 82M text to speech, 54 voices. It reads English text (American and British voices); its Spanish, French, Hindi, Italian, Portuguese, Japanese and Chinese voices take phonemes, not text.",
       "model": "kokoro-82m",
-      "bytes": 355411164,
+      "bytes": 296862747,
       "minRamGb": 4,
       "tasks": [
         "tts"
@@ -371,7 +391,6 @@
       ],
       "defaults": {
         "devices": [
-          "gpu",
           "cpu"
         ]
       },
@@ -384,14 +403,14 @@
         "repo": "hexgrad/Kokoro-82M",
         "revision": "f3ff3571791e39611d31c381e3a41a3af07b4987"
       },
-      "status": "runtime-pending"
+      "status": "ready"
     },
     {
       "id": "pocket-tts-100m",
-      "displayName": "PocketTTS 100M",
-      "description": "Kyutai PocketTTS 100M (English model; French, German, Spanish, Italian, Portuguese and Dutch are pocket-tts-fr, -de, -es, -it, -pt and -nl).",
+      "displayName": "PocketTTS 100M (English)",
+      "description": "Kyutai PocketTTS 100M, English text to speech; voices alba, azelma, cosette, eponine, fantine, javert, jean and marius. Speaks at its own pace (speed 1 only).",
       "model": "pocket-tts-en",
-      "bytes": 260932433,
+      "bytes": 169543001,
       "minRamGb": 4,
       "tasks": [
         "tts"
@@ -413,14 +432,188 @@
         "repo": "kyutai/pocket-tts-without-voice-cloning",
         "revision": "0fc18535ef60b43603130f82832a2b6dbbe6b04b"
       },
-      "status": "runtime-pending"
+      "status": "ready"
+    },
+    {
+      "id": "pocket-tts-100m-fr",
+      "displayName": "PocketTTS 100M (French)",
+      "description": "Kyutai PocketTTS 100M, French text to speech; voices alba and estelle. Speaks at its own pace (speed 1 only).",
+      "model": "pocket-tts-fr",
+      "bytes": 131844603,
+      "minRamGb": 4,
+      "tasks": [
+        "tts"
+      ],
+      "capabilities": [
+        "speak"
+      ],
+      "defaults": {
+        "devices": [
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "cc-by-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "kyutai/pocket-tts-without-voice-cloning",
+        "revision": "0fc18535ef60b43603130f82832a2b6dbbe6b04b"
+      },
+      "status": "ready"
+    },
+    {
+      "id": "pocket-tts-100m-de",
+      "displayName": "PocketTTS 100M (German)",
+      "description": "Kyutai PocketTTS 100M, German text to speech; voices alba and juergen. Speaks at its own pace (speed 1 only).",
+      "model": "pocket-tts-de",
+      "bytes": 130369608,
+      "minRamGb": 4,
+      "tasks": [
+        "tts"
+      ],
+      "capabilities": [
+        "speak"
+      ],
+      "defaults": {
+        "devices": [
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "cc-by-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "kyutai/pocket-tts-without-voice-cloning",
+        "revision": "0fc18535ef60b43603130f82832a2b6dbbe6b04b"
+      },
+      "status": "ready"
+    },
+    {
+      "id": "pocket-tts-100m-es",
+      "displayName": "PocketTTS 100M (Spanish)",
+      "description": "Kyutai PocketTTS 100M, Spanish text to speech; voices alba and lola. Speaks at its own pace (speed 1 only).",
+      "model": "pocket-tts-es",
+      "bytes": 129731287,
+      "minRamGb": 4,
+      "tasks": [
+        "tts"
+      ],
+      "capabilities": [
+        "speak"
+      ],
+      "defaults": {
+        "devices": [
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "cc-by-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "kyutai/pocket-tts-without-voice-cloning",
+        "revision": "0fc18535ef60b43603130f82832a2b6dbbe6b04b"
+      },
+      "status": "ready"
+    },
+    {
+      "id": "pocket-tts-100m-it",
+      "displayName": "PocketTTS 100M (Italian)",
+      "description": "Kyutai PocketTTS 100M, Italian text to speech; voices alba and giovanni. Speaks at its own pace (speed 1 only).",
+      "model": "pocket-tts-it",
+      "bytes": 128404135,
+      "minRamGb": 4,
+      "tasks": [
+        "tts"
+      ],
+      "capabilities": [
+        "speak"
+      ],
+      "defaults": {
+        "devices": [
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "cc-by-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "kyutai/pocket-tts-without-voice-cloning",
+        "revision": "0fc18535ef60b43603130f82832a2b6dbbe6b04b"
+      },
+      "status": "ready"
+    },
+    {
+      "id": "pocket-tts-100m-pt",
+      "displayName": "PocketTTS 100M (Portuguese)",
+      "description": "Kyutai PocketTTS 100M, Portuguese text to speech; voices alba and rafael. Speaks at its own pace (speed 1 only).",
+      "model": "pocket-tts-pt",
+      "bytes": 130518101,
+      "minRamGb": 4,
+      "tasks": [
+        "tts"
+      ],
+      "capabilities": [
+        "speak"
+      ],
+      "defaults": {
+        "devices": [
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "cc-by-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "kyutai/pocket-tts-without-voice-cloning",
+        "revision": "0fc18535ef60b43603130f82832a2b6dbbe6b04b"
+      },
+      "status": "ready"
+    },
+    {
+      "id": "pocket-tts-100m-nl",
+      "displayName": "PocketTTS 100M (Dutch)",
+      "description": "Kyutai PocketTTS 100M, Dutch text to speech; voices alba and daan. Speaks at its own pace (speed 1 only).",
+      "model": "pocket-tts-nl",
+      "bytes": 128156983,
+      "minRamGb": 4,
+      "tasks": [
+        "tts"
+      ],
+      "capabilities": [
+        "speak"
+      ],
+      "defaults": {
+        "devices": [
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "cc-by-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "mustAccept": false
+      },
+      "origin": {
+        "repo": "kyutai/pocket-tts-without-voice-cloning",
+        "revision": "0fc18535ef60b43603130f82832a2b6dbbe6b04b"
+      },
+      "status": "ready"
     },
     {
       "id": "phonon-31m-en",
       "displayName": "Phonon 31M",
-      "description": "Gradium Phonon 31M English text to speech.",
+      "description": "Gradium Phonon 31M English text to speech, one voice. Speaks at its own pace (speed 1 only).",
       "model": "phonon-31m-en",
-      "bytes": 103761120,
+      "bytes": 56298444,
       "minRamGb": 4,
       "tasks": [
         "tts"
@@ -442,7 +635,7 @@
         "repo": "gradium/phonon-31m-en",
         "revision": "0a1604157a6c659480e779361a61f809451d0d49"
       },
-      "status": "runtime-pending"
+      "status": "ready"
     },
     {
       "id": "system-asr",

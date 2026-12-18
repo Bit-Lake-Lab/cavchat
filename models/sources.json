@@ -172,6 +172,35 @@
       "dir": "hf/google__embeddinggemma-2"
     },
     {
+      "id": "embeddinggemma-300m",
+      "repo": "unsloth/embeddinggemma-300m",
+      "revision": "bfa3c846ac738e62aa61806ef9112d34acb1dc5a",
+      "files": [
+        "1_Pooling/config.json",
+        "2_Dense/config.json",
+        "2_Dense/model.safetensors",
+        "3_Dense/config.json",
+        "3_Dense/model.safetensors",
+        "README.md",
+        "added_tokens.json",
+        "config.json",
+        "config_sentence_transformers.json",
+        "generation_config.json",
+        "model.safetensors",
+        "modules.json",
+        "sentence_bert_config.json",
+        "special_tokens_map.json",
+        "tokenizer.json",
+        "tokenizer.model",
+        "tokenizer_config.json"
+      ],
+      "same_weights_as": {
+        "repo": "google/embeddinggemma-300m",
+        "revision": "57c266a740f537b4dc058e1b0cda161fd15afa75"
+      },
+      "dir": "hf/unsloth__embeddinggemma-300m@bfa3c84"
+    },
+    {
       "id": "kokoro-82m",
       "repo": "hexgrad/Kokoro-82M",
       "revision": "f3ff3571791e39611d31c381e3a41a3af07b4987",
@@ -236,6 +265,17 @@
         "voices/zm_yunyang.pt"
       ],
       "dir": "hf/hexgrad__Kokoro-82M"
+    },
+    {
+      "id": "misaki-0.9.4",
+      "url": "https://files.pythonhosted.org/packages/82/ec/0ee4110ddb54278b8f21c40a140370ae8f687036c4edf578316602697c56/misaki-0.9.4-py3-none-any.whl",
+      "version": "0.9.4",
+      "files": [
+        "misaki-0.9.4-py3-none-any.whl"
+      ],
+      "size": 3617774,
+      "sha256": "90e2eeb169786c014c429e5058d2ea6bcd02d651f2a24450ba6c9ffc0f8da15a",
+      "dir": "pypi/misaki-0.9.4"
     },
     {
       "id": "pocket-tts",

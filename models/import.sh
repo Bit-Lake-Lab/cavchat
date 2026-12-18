@@ -39,11 +39,13 @@ chmod 600 "$KEY"
 want=("$@")
 wanted() { [ ${#want[@]} -eq 0 ] && return 0; local w; for w in "${want[@]}"; do [ "$w" = "$1" ] && return 0; done; return 1; }
 
-# A recipe's identity: the command and the checked state of every source directory.
+# A recipe's identity: the command and the checked state of every source directory (what
+# download.sh checked in it, or for a directory built here, the identity of its build).
 stamp_of() { # recipe dirs...
   local recipe="$1"; shift
-  { echo "$recipe"; for d in "$@"; do cat "$d/.verified.json" 2>/dev/null || echo "missing $d"; done; } \
-    | shasum -a 256 | cut -d' ' -f1
+  { echo "$recipe"
+    for d in "$@"; do cat "$d/.verified.json" 2>/dev/null || cat "$d/.built" 2>/dev/null || echo "missing $d"; done
+  } | shasum -a 256 | cut -d' ' -f1
 }
 need() { # id stamp -> 0 when the import must run
   [ "$(cat "$STATE/$1.stamp" 2>/dev/null)" != "$2" ]
@@ -51,6 +53,16 @@ need() { # id stamp -> 0 when the import must run
 done_() { echo "$2" > "$STATE/$1.stamp"; }
 present() { # dir: download.sh fetched it
   [ -f "$1/.verified.json" ] || { echo "  skipped: $1 is not downloaded (models/download.sh)" >&2; return 1; }
+}
+# The directory a source was checked or built in: the source itself, or the one above it that
+# download.sh checked (a file of a download, or a part such as a Pocket TTS language).
+checked_dir() { # src
+  local d="$1"; [ -d "$d" ] || d="$(dirname "$d")"
+  while [ ! -f "$d/.verified.json" ] && [ ! -f "$d/.built" ] && [ "$d" != "$IAG_DATA" ] && [ "$d" != / ]; do
+    d="$(dirname "$d")"
+  done
+  [ -f "$d/.verified.json" ] || [ -f "$d/.built" ] || return 1
+  echo "$d"
 }
 
 # A model the native engine runs: the original (a directory, or a file in one), made a GGUF by
@@ -61,30 +73,14 @@ gguf() { # id src type [tensor-type...]
   local id="$1" src="$2" type="$3"; shift 3
   wanted "$id" || return 0
   echo "== $id: $src -> GGUF $type ${*:+(--tensor-type $*)}"
-  local dir="$src"; [ -f "$src" ] && dir="$(dirname "$src")"
-  present "$dir" || return 0
+  local dir
+  dir=$(checked_dir "$src") || { echo "  skipped: $src is not downloaded (models/download.sh)" >&2; return 0; }
   local tt=() t
   for t in "$@"; do tt+=(--tensor-type "$t"); done
   local s; s=$(stamp_of "gguf $type $* $(basename "$src") converter $CONVERTER" "$dir")
   need "$id" "$s" || { echo "  unchanged since the last import"; return 0; }
   "$CAVS_MESH" import "$src" --type "$type" "${tt[@]+"${tt[@]}"}" --into "$HUB" --name "$id" \
     --message "$id: $(basename "$src") as $type${*:+ ($*)}"
-  done_ "$id" "$s"
-}
-
-# A model stored as it is published (safetensors), for the runtimes that will run it.
-stored() { # id dir [representation-id gguf-file]
-  local id="$1" dir="$2"
-  wanted "$id" || return 0
-  echo "== $id: $dir (as published)"
-  [ -f "$dir/.verified.json" ] || [ -f "$dir/.built" ] || { echo "  skipped: $dir is not there" >&2; return 0; }
-  local s; s=$(stamp_of "stored $(basename "$dir") ${3:-} ${4:-}" "$dir")
-  need "$id" "$s" || { echo "  unchanged since the last import"; return 0; }
-  "$CAVSDB" model import "$HUB" "$dir" --name "$id" --message "$id: $(basename "$dir")"
-  if [ -n "${3:-}" ]; then
-    "$CAVSDB" model import "$HUB" "$4" --name "$id" --representation "$3" \
-      --message "$id#$3: $(basename "$4")"
-  fi
   done_ "$id" "$s"
 }
 
@@ -101,41 +97,25 @@ representation() { # id rep dir
   done_ "$id#$rep" "$s"
 }
 
-# Kokoro: its torch checkpoint and voices as safetensors (st.py reads them without PyTorch).
+# Kokoro: hexgrad's checkpoint and voices, and misaki's English lexicons (the `misaki`
+# package's data/, read from its wheel), in one directory, as cavs-mesh's importer takes it.
 build_kokoro() {
-  local src="$HF/hexgrad__Kokoro-82M" out="$WORK/built/kokoro-82m"
+  local src="$HF/hexgrad__Kokoro-82M" misaki="$IAG_DATA/pypi/misaki-0.9.4" out="$WORK/built/kokoro-82m"
   present "$src" || return 1
-  local s; s=$(stamp_of "build kokoro" "$src")
+  present "$misaki" || return 1
+  local s; s=$(stamp_of "build kokoro with misaki's lexicons" "$src" "$misaki")
   [ "$(cat "$out/.built" 2>/dev/null)" = "$s" ] && return 0
-  rm -rf "$out" && mkdir -p "$out"
-  python3 -I "$here/tools/st.py" pack "$out/model.safetensors" "$src/kokoro-v1_0.pth"
-  local voices=() v
-  for v in "$src"/voices/*.pt; do voices+=("voices.$(basename "$v" .pt)=$v"); done
-  python3 -I "$here/tools/st.py" pack "$out/voices.safetensors" "${voices[@]}"
-  python3 -I "$here/tools/st.py" index "$out" model.safetensors voices.safetensors
-  cp "$src/config.json" "$src/README.md" "$src/VOICES.md" "$out/"
-  cp "$src/.verified.json" "$out/.verified.json"
-  echo "$s" > "$out/.built"
-}
-
-# PocketTTS: one model per language, its voices (the ones Google's bundle carries) beside it.
-build_pocket() { # lang code
-  local src="$HF/kyutai__pocket-tts-without-voice-cloning" lang="$1" code="$2"
-  local out="$WORK/built/pocket-tts-$code"
-  present "$src" || return 1
-  local s; s=$(stamp_of "build pocket $lang" "$src")
-  [ "$(cat "$out/.built" 2>/dev/null)" = "$s" ] && return 0
-  rm -rf "$out" && mkdir -p "$out"
-  cp -c "$src/languages/$lang/model.safetensors" "$out/model.safetensors" 2>/dev/null \
-    || cp "$src/languages/$lang/model.safetensors" "$out/model.safetensors"
-  local voices=() v
-  for v in "$src/languages/$lang/embeddings/"*.safetensors; do
-    voices+=("voices.$(basename "$v" .safetensors)=$v")
-  done
-  python3 -I "$here/tools/st.py" pack "$out/voices.safetensors" "${voices[@]}"
-  python3 -I "$here/tools/st.py" index "$out" model.safetensors voices.safetensors
-  cp "$src/languages/$lang/tokenizer.json" "$src/languages/$lang/tokenizer.model" "$out/"
-  cp "$src/.verified.json" "$out/.verified.json"
+  # (run in a condition, where `set -e` does not stop it: each step says when it failed)
+  rm -rf "$out" && mkdir -p "$out" || return 1
+  ln -s "$src/config.json" "$src/kokoro-v1_0.pth" "$src/voices" "$out/" || return 1
+  python3 -I -c '
+import sys, zipfile
+wheel, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(wheel) as z:
+    for name in ("us_gold", "us_silver", "gb_gold", "gb_silver"):
+        with open(f"{out}/{name}.json", "wb") as f:
+            f.write(z.read(f"misaki/data/{name}.json"))
+' "$misaki/misaki-0.9.4-py3-none-any.whl" "$out" || return 1
   echo "$s" > "$out/.built"
 }
 
@@ -144,27 +124,37 @@ build_pocket() { # lang code
 # Q4_K: about the size of Google's .litertlm, at a lower perplexity than plain Q4_0 (README,
 # "Choosing the quantization"). The converter keeps the vision and audio towers (their
 # matrices in Q8_0), the chat template and the processor's settings (cavs-mesh #206).
-GEMMA4_TYPES=(per_layer_token_embd=Q2_K token_embd=Q4_K)
-gguf gemma-4-e2b-it "$HF/google__gemma-4-E2B-it" Q4_K_M "${GEMMA4_TYPES[@]}"
-gguf gemma-4-e4b-it "$HF/google__gemma-4-E4B-it" Q4_K_M "${GEMMA4_TYPES[@]}"
+GEMMA_PLE_TYPES=(per_layer_token_embd=Q2_K token_embd=Q4_K)
+gguf gemma-4-e2b-it "$HF/google__gemma-4-E2B-it" Q4_K_M "${GEMMA_PLE_TYPES[@]}"
+gguf gemma-4-e4b-it "$HF/google__gemma-4-E4B-it" Q4_K_M "${GEMMA_PLE_TYPES[@]}"
+# Gemma 3n: its language model (cavs-mesh #216; the runtime reads no towers of it yet), in the
+# same recipe as Gemma 4 (README, "Choosing the quantization"); the directory as published,
+# towers included, as `#hf`.
+gguf gemma-3n-e2b-it "$HF/unsloth__gemma-3n-E2B-it" Q4_K_M "${GEMMA_PLE_TYPES[@]}"
+representation gemma-3n-e2b-it hf "$HF/unsloth__gemma-3n-E2B-it"
+gguf gemma-3n-e4b-it "$HF/unsloth__gemma-3n-E4B-it" Q4_K_M "${GEMMA_PLE_TYPES[@]}"
+representation gemma-3n-e4b-it hf "$HF/unsloth__gemma-3n-E4B-it"
 gguf gemma-3-1b-it "$HF/unsloth__gemma-3-1b-it" Q4_0 token_embd=Q4_0
 gguf functiongemma-270m-it "$HF/unsloth__functiongemma-270m-it" Q8_0
 gguf functiongemma-270m-mobile-actions "$HF/litert-community__FunctionGemma_270M_Mobile_Actions" Q8_0
-# EmbeddingGemma 2: the text model the engine runs (Q8_0, the precision cavs-mesh checked it
-# in), and the whole directory, image and audio towers included, as `#hf`.
+
+# --- embeddings ------------------------------------------------------------------------------
+# EmbeddingGemma 2: Q8_0 (the precision cavs-mesh checked it in), its vision and audio towers
+# kept (cavs-mesh #211); the whole directory as published as `#hf`.
 gguf embeddinggemma-2 "$HF/google__embeddinggemma-2" Q8_0
 representation embeddinggemma-2 hf "$HF/google__embeddinggemma-2"
+# EmbeddingGemma 300M, text only, with its two Dense projections (cavs-mesh #213), in Q8_0.
+gguf embeddinggemma-300m "$HF/unsloth__embeddinggemma-300m@bfa3c84" Q8_0
 
-# --- stored as published; their runtimes are being written ---------------------------------
-stored gemma-3n-e2b-it "$HF/unsloth__gemma-3n-E2B-it"
-stored gemma-3n-e4b-it "$HF/unsloth__gemma-3n-E4B-it"
-if wanted kokoro-82m; then build_kokoro && stored kokoro-82m "$WORK/built/kokoro-82m"; fi
+# --- speech ----------------------------------------------------------------------------------
+# Container GGUFs of the speech engines' own tensors and files (cavs-mesh #212, #217), in
+# Q8_0, the precision cavs-mesh's tests check them in.
+if wanted kokoro-82m && build_kokoro; then gguf kokoro-82m "$WORK/built/kokoro-82m" Q8_0; fi
+# Pocket TTS: a model for each language (languages/<language>, its voices with it).
 for pair in english:en french:fr german:de spanish:es italian:it portuguese:pt dutch:nl; do
-  if wanted "pocket-tts-${pair#*:}"; then
-    build_pocket "${pair%%:*}" "${pair#*:}" && stored "pocket-tts-${pair#*:}" "$WORK/built/pocket-tts-${pair#*:}"
-  fi
+  gguf "pocket-tts-${pair#*:}" "$HF/kyutai__pocket-tts-without-voice-cloning/languages/${pair%%:*}" Q8_0
 done
-stored phonon-31m-en "$HF/gradium__phonon-31m-en" q8_0 "$HF/gradium__phonon-31m-en/model.q8.gguf"
+gguf phonon-31m-en "$HF/gradium__phonon-31m-en" Q8_0
 # Parakeet: the container GGUF cavs-mesh's speech engine reads (cavs-mesh #205: the model's
 # own tensors, config and tokenizer in one GGUF), in Q8_0; the directory as published as `#hf`.
 gguf parakeet-tdt-0.6b-v3 "$HF/nvidia__parakeet-tdt-0.6b-v3" Q8_0
