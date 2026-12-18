@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import shlex
 import subprocess
+import threading
 
 FIELDS = ("VmRSS", "VmHWM", "RssAnon", "RssFile", "RssShmem")
 
@@ -18,8 +19,14 @@ def start(adb: list[str], pid: str) -> subprocess.Popen:
     """`adb` is the command prefix, e.g. [ADB, "-s", SERIAL]."""
     loop = (f"while [ -d /proc/{pid} ]; do grep -E '^({'|'.join(FIELDS)}):' /proc/{pid}/status; "
             "echo --; sleep 0.1; done")
-    return subprocess.Popen([*adb, "shell", f"su 0 sh -c {shlex.quote(loop)}"],
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    p = subprocess.Popen([*adb, "shell", f"su 0 sh -c {shlex.quote(loop)}"],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    # Drain the pipe as it fills: left unread, it blocks the loop after 64 KiB (~600 samples,
+    # about a minute) and every later sample is lost.
+    p.lines = []  # type: ignore[attr-defined]
+    p.reader = threading.Thread(target=lambda: p.lines.extend(p.stdout), daemon=True)  # type: ignore[attr-defined]
+    p.reader.start()  # type: ignore[attr-defined]
+    return p
 
 
 def peaks(p: subprocess.Popen) -> dict:
@@ -28,10 +35,12 @@ def peaks(p: subprocess.Popen) -> dict:
     if p.poll() is None:
         p.terminate()
     try:
-        out = p.communicate(timeout=30)[0]
+        p.wait(timeout=30)
     except subprocess.TimeoutExpired:
         p.kill()
-        out = p.communicate()[0]
+        p.wait()
+    p.reader.join(timeout=30)  # type: ignore[attr-defined]
+    out = "".join(p.lines)  # type: ignore[attr-defined]
     peak: dict = {}
     cur: dict = {}
     n = 0
