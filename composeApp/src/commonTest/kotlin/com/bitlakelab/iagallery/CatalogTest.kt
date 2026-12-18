@@ -85,8 +85,8 @@ class CatalogTest {
 
     @Test
     fun catalogUrlDefaultsToTheSource() {
-        assertEquals("http://h:1/catalog.json", SettingsRepository.effectiveCatalogUrl(AppSettings(sourceUrl = "http://h:1/"), "http://d"))
-        assertEquals("http://d/catalog.json", SettingsRepository.effectiveCatalogUrl(AppSettings(), "http://d"))
+        assertEquals("http://h:1/v1/objects/data?ns=files&key=catalog.json", SettingsRepository.effectiveCatalogUrl(AppSettings(sourceUrl = "http://h:1/"), "http://d"))
+        assertEquals("http://d/v1/objects/data?ns=files&key=catalog.json", SettingsRepository.effectiveCatalogUrl(AppSettings(), "http://d"))
         assertEquals("http://c", SettingsRepository.effectiveCatalogUrl(AppSettings(catalogUrl = "http://c"), "http://d"))
     }
 
@@ -108,7 +108,7 @@ class CatalogTest {
 
         val r = repo.refresh()
         assertIs<CatalogRepository.RefreshState.Done>(r)
-        assertEquals("http://src/catalog.json", asked)
+        assertEquals("http://src/v1/objects/data?ns=files&key=catalog.json", asked)
         assertEquals(listOf("gemma-4-e4b-it", "pending-one"), repo.catalog.value.models.map { it.id })
         assertEquals(1, repo.forTask("llm_chat").size)
 

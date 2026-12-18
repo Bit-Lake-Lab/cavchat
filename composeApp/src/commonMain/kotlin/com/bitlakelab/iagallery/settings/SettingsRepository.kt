@@ -59,6 +59,9 @@ class SettingsRepository(private val platform: Platform) {
         }
 
         fun effectiveCatalogUrl(s: AppSettings, defaultSource: String): String =
-            s.catalogUrl.ifBlank { s.sourceUrl.ifBlank { defaultSource }.trimEnd('/') + "/catalog.json" }
+            s.catalogUrl.ifBlank { catalogUrlFor(s.sourceUrl.ifBlank { defaultSource }) }
+
+        /** Where a CAVS DB server keeps the catalog: the object `catalog.json` in namespace `files`. */
+        fun catalogUrlFor(source: String): String = source.trimEnd('/') + "/v1/objects/data?ns=files&key=catalog.json"
     }
 }

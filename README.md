@@ -35,6 +35,12 @@ xcrun simctl launch <udid> com.bitlakelab.iagallery
 
 Desktop screens can be rendered without a window:
 `IAG_DATA_DIR=/tmp/iag ./gradlew :composeApp:snapshot --args="/tmp/shots 1100x820 home settings"`.
+With launch options and `--wait=<seconds>` it runs a feature first, with the real runtime:
+
+```sh
+IAG_DATA_DIR=/tmp/iag ./gradlew :composeApp:snapshot --args="/tmp/shots 1100x820 task:llm_chat:gemma-3-1b-it \
+  --iag-download=1 --iag-accept-license=1 '--iag-prompt=Explain how a rainbow forms.' --wait=120"
+```
 
 ### Launch options
 
@@ -45,9 +51,12 @@ the same everywhere:
 |---|---|
 | `route` | `home`, `settings`, `models[:<task>]`, `info:<model>`, `task:<task>[:<model>]`, `benchmark[:<model>]` |
 | `prompt` | sent once to the chat-shaped screen `route` opens, when its model is ready |
-| `download` | `1`: download the model of that screen first (only models that need no licence acceptance) |
+| `download` | `1`: download the model of that screen first |
+| `accept-license` | `1`: whoever runs the script accepts the licence of that model (Gemma's terms); without it a model that asks for acceptance is not downloaded |
 | `engine` | `mesh` or `demo` (kept in the settings) |
 | `source` | the CAVS DB server URL (kept in the settings) |
+| `token`, `token-file` | the server's bearer token, or a file on this machine holding it (kept in the settings) |
+| `catalog` | a catalog URL, or a file path on this machine (desktop, iOS simulator), loaded at start |
 
 ```sh
 # desktop
@@ -61,7 +70,10 @@ adb -s <device> shell "am start -a android.intent.action.VIEW -d 'iagallery://op
 
 ### SDK modes
 
-`gradle.properties` `iag.sdk` says where the cavs-kmp SDK comes from (override with `-Piag.sdk=…`):
+`gradle.properties` `iag.sdk` says where the cavs-kmp SDK comes from (override with `-Piag.sdk=…`).
+The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.0` and `:models:0.1.0`, with the CAVS Mesh
+runtime's binaries inside (Android `.so` in the AAR, desktop library in the jar, iOS static
+library in the klib).
 
 | mode | SDK | engine at run time |
 |---|---|---|
@@ -76,8 +88,9 @@ GitHub Packages needs `gpr.user` / `gpr.key` in `~/.gradle/gradle.properties` (a
 
 Models come from a CAVS DB server (`cavsdb serve`). Defaults: `http://10.0.2.2:8787` on the
 Android emulator (the host's loopback), `http://127.0.0.1:8787` on the iOS simulator and the
-desktop. Change it in Settings; the catalog refreshes from `<source>/catalog.json` unless a
-catalog URL is set.
+desktop. Change it in Settings, with a token when the server asks for one. The catalog refreshes
+from the source, where it is the object `catalog.json` in namespace `files`
+(`<source>/v1/objects/data?ns=files&key=catalog.json`), unless a catalog URL is set.
 
 ## Licences
 

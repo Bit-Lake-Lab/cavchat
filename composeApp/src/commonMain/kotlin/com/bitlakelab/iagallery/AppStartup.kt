@@ -20,18 +20,20 @@ class AppStartup(
         started = true
         scope.launch {
             catalog.load()
-            catalog.refreshServed()
+            if (options.catalog != null) catalog.refresh() else catalog.refreshServed()
         }
     }
 
     /** Applies launch options; also called when a running app gets a new intent. */
     fun apply(options: LaunchOptions) {
         launch.set(options)
-        if (options.engine != null || options.source != null) {
+        if (options.engine != null || options.source != null || options.catalog != null || options.token != null) {
             settings.update { s ->
                 s.copy(
                     engineMode = options.engine ?: s.engineMode,
                     sourceUrl = options.source ?: s.sourceUrl,
+                    catalogUrl = options.catalog ?: s.catalogUrl,
+                    sourceToken = options.token ?: s.sourceToken,
                 )
             }
         }

@@ -6,7 +6,7 @@
       "id": "gemma-4-e2b-it",
       "displayName": "Gemma 4 E2B",
       "description": "Gemma 4 E2B instruction-tuned: text, image and audio in, text out, up to 32K context.",
-      "model": "gemma-4-e2b-it@latest",
+      "model": "gemma-4-e2b-it",
       "bytes": 0,
       "minRamGb": 8,
       "tasks": [
@@ -47,7 +47,7 @@
       "id": "gemma-4-e4b-it",
       "displayName": "Gemma 4 E4B",
       "description": "Gemma 4 E4B instruction-tuned: text, image and audio in, text out, up to 32K context.",
-      "model": "gemma-4-e4b-it@latest",
+      "model": "gemma-4-e4b-it",
       "bytes": 0,
       "minRamGb": 12,
       "tasks": [
@@ -88,7 +88,7 @@
       "id": "gemma-3n-e2b-it",
       "displayName": "Gemma 3n E2B",
       "description": "Gemma 3n E2B instruction-tuned, multimodal.",
-      "model": "gemma-3n-e2b-it@latest",
+      "model": "gemma-3n-e2b-it",
       "bytes": 0,
       "minRamGb": 8,
       "tasks": [
@@ -125,7 +125,7 @@
       "id": "gemma-3n-e4b-it",
       "displayName": "Gemma 3n E4B",
       "description": "Gemma 3n E4B instruction-tuned, multimodal.",
-      "model": "gemma-3n-e4b-it@latest",
+      "model": "gemma-3n-e4b-it",
       "bytes": 0,
       "minRamGb": 12,
       "tasks": [
@@ -162,7 +162,7 @@
       "id": "gemma-3-1b-it",
       "displayName": "Gemma 3 1B",
       "description": "Gemma 3 1B instruction-tuned, text only.",
-      "model": "gemma-3-1b-it@latest",
+      "model": "gemma-3-1b-it",
       "bytes": 0,
       "minRamGb": 6,
       "tasks": [
@@ -195,7 +195,7 @@
       "id": "functiongemma-270m-tiny-garden",
       "displayName": "TinyGarden 270M",
       "description": "FunctionGemma 270M fine-tuned for the Tiny Garden game.",
-      "model": "functiongemma-270m-tiny-garden@latest",
+      "model": "functiongemma-270m-tiny-garden",
       "bytes": 0,
       "minRamGb": 6,
       "tasks": [
@@ -227,7 +227,7 @@
       "id": "functiongemma-270m-mobile-actions",
       "displayName": "MobileActions 270M",
       "description": "FunctionGemma 270M fine-tuned for device actions.",
-      "model": "functiongemma-270m-mobile-actions@latest",
+      "model": "functiongemma-270m-mobile-actions",
       "bytes": 0,
       "minRamGb": 6,
       "tasks": [
@@ -259,7 +259,7 @@
       "id": "embeddinggemma-2-740m",
       "displayName": "EmbeddingGemma 2",
       "description": "EmbeddingGemma 2 (740M): text and image embeddings for search and decisions.",
-      "model": "embeddinggemma-2-740m@latest",
+      "model": "embeddinggemma-2-740m",
       "bytes": 0,
       "minRamGb": 4,
       "tasks": [
@@ -290,7 +290,7 @@
       "id": "magic-touch",
       "displayName": "Magic touch",
       "description": "Interactive segmenter: tap an object to cut it out.",
-      "model": "magic-touch@latest",
+      "model": "magic-touch",
       "bytes": 0,
       "tasks": [
         "mp_scrapbook"
@@ -308,7 +308,7 @@
       "id": "kokoro-82m",
       "displayName": "Kokoro 82M (TTS)",
       "description": "Kokoro 82M text to speech.",
-      "model": "kokoro-82m@latest",
+      "model": "kokoro-82m",
       "bytes": 0,
       "minRamGb": 4,
       "tasks": [
@@ -329,7 +329,7 @@
       "id": "pocket-tts-100m",
       "displayName": "PocketTTS 100M (TTS)",
       "description": "PocketTTS 100M text to speech.",
-      "model": "pocket-tts-100m@latest",
+      "model": "pocket-tts-100m",
       "bytes": 0,
       "minRamGb": 4,
       "tasks": [
@@ -347,7 +347,7 @@
       "id": "phonon-31m-en",
       "displayName": "Phonon 31M (TTS)",
       "description": "Phonon 31M English text to speech.",
-      "model": "phonon-31m-en@latest",
+      "model": "phonon-31m-en",
       "bytes": 0,
       "minRamGb": 4,
       "tasks": [
@@ -361,7 +361,7 @@
       "id": "parakeet-tdt-0.6b-v3",
       "displayName": "Parakeet TDT 0.6B (ASR)",
       "description": "Parakeet TDT 0.6B v3 speech recognition, 25 languages.",
-      "model": "parakeet-tdt-0.6b-v3@latest",
+      "model": "parakeet-tdt-0.6b-v3",
       "bytes": 0,
       "minRamGb": 4,
       "tasks": [
@@ -382,7 +382,7 @@
       "id": "smollm2-135m-instruct",
       "displayName": "SmolLM2 135M (dev)",
       "description": "A tiny text model for development and quick tests.",
-      "model": "smollm2-135m-instruct@latest",
+      "model": "smollm2-135m-instruct",
       "bytes": 0,
       "minRamGb": 1,
       "tasks": [
@@ -408,6 +408,75 @@
       },
       "origin": {
         "repo": "HuggingFaceTB/SmolLM2-135M-Instruct"
+      }
+    },
+    {
+      "id": "gemma-3-270m-it",
+      "displayName": "Gemma 3 270M (dev)",
+      "description": "Gemma 3 270M instruction-tuned: a very small text model for development and quick tests.",
+      "model": "gemma-3-270m-it",
+      "bytes": 0,
+      "minRamGb": 1,
+      "tasks": [
+        "llm_chat",
+        "llm_prompt_lab"
+      ],
+      "capabilities": [
+        "text"
+      ],
+      "defaults": {
+        "topK": 64,
+        "topP": 0.95,
+        "temperature": 1.0,
+        "maxTokens": 1024,
+        "maxContext": 4096,
+        "devices": [
+          "cpu",
+          "gpu"
+        ]
+      },
+      "license": {
+        "id": "gemma",
+        "url": "https://ai.google.dev/gemma/terms",
+        "mustAccept": true
+      },
+      "origin": {
+        "repo": "google/gemma-3-270m-it"
+      }
+    },
+    {
+      "id": "functiongemma-270m-it",
+      "displayName": "FunctionGemma 270M (dev)",
+      "description": "FunctionGemma 270M, the base function-calling model (not fine-tuned for a task): for development of the tool loops.",
+      "model": "functiongemma-270m-it",
+      "bytes": 0,
+      "minRamGb": 1,
+      "tasks": [
+        "llm_agent_chat",
+        "llm_tiny_garden",
+        "llm_mobile_actions"
+      ],
+      "capabilities": [
+        "text",
+        "tools"
+      ],
+      "defaults": {
+        "topK": 64,
+        "topP": 0.95,
+        "temperature": 1.0,
+        "maxTokens": 1024,
+        "maxContext": 4096,
+        "devices": [
+          "cpu"
+        ]
+      },
+      "license": {
+        "id": "gemma",
+        "url": "https://ai.google.dev/gemma/terms",
+        "mustAccept": true
+      },
+      "origin": {
+        "repo": "google/functiongemma-270m-it"
       }
     }
   ]

@@ -18,7 +18,12 @@
   `EngineManager`, which opens `CavsMesh` on the configured source and falls back to the demo
   engine (with the reason shown on the home screen) when the runtime is missing or fails.
 - **The SDK switch is one place.** `iag.sdk` in `gradle.properties` selects the shim, a
-  composite build of `../cavs/cavs-kmp`, or the published artifacts (`composeApp/build.gradle.kts`).
+  composite build of `../cavs/cavs-kmp`, or the published artifacts (`composeApp/build.gradle.kts`);
+  the published cavs-kmp 0.1.0 is the default. Model references are bare names (`gemma-3-1b-it`):
+  the source has no `latest` tag.
+- **The catalog lives on the source.** It is bundled (`models/catalog.json`) and refreshed from the
+  CAVS DB server, where it is the object `catalog.json` in namespace `files`
+  (`<source>/v1/objects/data?ns=files&key=catalog.json`).
 - **Capabilities gate features.** A catalog entry lists `tasks` and `capabilities` (`text`,
   `image`, `audio`, `tools`, `thinking`, `embed`, `embed_image`, `transcribe`, `speak`,
   `segment`). A feature shows its full UI and says "not supported by this model yet" until a

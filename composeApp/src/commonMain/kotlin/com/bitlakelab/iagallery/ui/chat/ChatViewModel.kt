@@ -72,7 +72,10 @@ open class ChatViewModel(
                 if (launch.autoDownload) {
                     val r = host.readiness.first { it !is ModelHost.Readiness.NoModel }
                     val e = host.selected.value
-                    if (r is ModelHost.Readiness.NeedsDownload && e != null && !manager.needsLicense(e)) host.prepare()
+                    if (r is ModelHost.Readiness.NeedsDownload && e != null) {
+                        if (manager.needsLicense(e) && launch.acceptLicense) manager.acceptLicense(e)
+                        if (!manager.needsLicense(e)) host.prepare()
+                    }
                 }
                 host.readiness.first { it is ModelHost.Readiness.Ready }
                 send(prompt)

@@ -33,7 +33,8 @@ class ModelHost(
         data object NoModel : Readiness
         data object NeedsDownload : Readiness
         data class Preparing(val phase: String, val done: Long, val total: Long) : Readiness
-        data class Ready(val initMs: Long, val engine: String) : Readiness
+        /** [initMs]: download (when needed) and load, as the app saw it; [loadMs]: the load alone, from the runtime. */
+        data class Ready(val initMs: Long, val engine: String, val device: String = "", val loadMs: Long = 0) : Readiness
         data class Failed(val message: String) : Readiness
     }
 
@@ -103,7 +104,7 @@ class ModelHost(
                         is EnsureEvent.Progress -> _readiness.value = Readiness.Preparing(ev.phase, ev.done, ev.total)
                         is EnsureEvent.Ready -> {
                             preparedId = entry.id
-                            _readiness.value = Readiness.Ready(start.elapsedNow().inWholeMilliseconds, ev.engine)
+                            _readiness.value = Readiness.Ready(start.elapsedNow().inWholeMilliseconds, ev.engine, ev.device, ev.loadMs)
                         }
                     }
                 }
