@@ -2,16 +2,36 @@ package com.bitlakelab.cavchat.catalog
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 
 /**
- * The model catalog (cavs-kmp docs/API.md §3), plus the "status" field the models track adds.
- * One entry per model a user can pick; `model` is the name the runtime resolves at the source.
+ * The model catalog the app shows. It reads two formats into the same entries:
+ *
+ * - the unified catalog of the model hub (`cavchat/catalog.json`, `"version": 4`, cavchat-cloud
+ *   docs/MODELS.md §2), shared with CavCode: what every build uses now;
+ * - the app's former catalog (`"schema": 1`, cavs-kmp docs/API.md §3), still read for imported
+ *   entries and the tests.
+ *
+ * One entry per model a user can pick; `model` is the name the app asks the runtime for.
  */
 @Serializable
 data class Catalog(
     val schema: Int = 1,
     val source: String? = null,
     val models: List<CatalogEntry> = emptyList(),
+    /** The unified catalog's `version` (4), 0 for the former format. */
+    val version: Int = 0,
+    /** The key the hub signs every model with (unified catalog). */
+    val signingKey: String? = null,
 )
 
 @Serializable
@@ -35,6 +55,25 @@ data class CatalogEntry(
     val status: String? = null,
     /** Added on this device from a local file rather than from the catalog. */
     val imported: Boolean = false,
+    /**
+     * Its role ([ModelKind]): `chat` (picked in the chat), `speech_to_text` (dictation) or
+     * `text_to_speech` (read-aloud). Always set once parsed.
+     */
+    val kind: String = "",
+    /** Where it is offered ([Product]): `chat` (this app), `code` (CavCode), or both. */
+    val products: List<String> = emptyList(),
+    val family: String? = null,
+    /** Per product, the tier it is the first pick for on that much RAM: `small`, `medium`, `large`. */
+    val recommended: Map<String, String> = emptyMap(),
+    /** A speech model's voices. */
+    val voices: List<Voice> = emptyList(),
+    /** The context it is loaded with, in tokens. */
+    val contextLength: Int? = null,
+    /** The hub's exact reference (`gemma-4-e4b-it@v2`), when the catalog gives one. */
+    val ref: String? = null,
+    /** Who made it, for credits: the original model's author and page. */
+    val author: String? = null,
+    val modelUrl: String? = null,
 ) {
     fun supports(task: String): Boolean = task in tasks
     /** Whether the model has [capability]; also accepts the names Gallery's allowlist uses. */
@@ -53,6 +92,15 @@ data class CatalogEntry(
     /** A file stored as a CAVS DB object ("files:<key>") rather than a model the runtime loads. */
     val isFileObject: Boolean get() = model.startsWith("files:")
 
+    /** Download size in bytes, 0 when unknown (the unified catalog's `size_bytes`). */
+    val sizeBytes: Long get() = bytes
+
+    /** CavCode lists it too: installing or removing it here does it there as well. */
+    val sharedWithCode: Boolean get() = Product.CODE in products
+
+    /** The tier it is recommended at for [product], null when it is not a first pick there. */
+    fun recommendedFor(product: String = Product.CHAT): String? = recommended[product]
+
     companion object {
         val READY_STATUSES = setOf("ready", "available", "published", "served", "ok")
         val SERVED_STATUSES = READY_STATUSES + setOf("runtime-pending", "stored")
@@ -70,6 +118,28 @@ data class ModelDefaults(
 )
 
 @Serializable
+data class Voice(
+    val id: String,
+    val name: String = id,
+    val language: String? = null,
+)
+
+/** The unified catalog's `kind`. */
+object ModelKind {
+    const val CHAT = "chat"
+    const val SPEECH_TO_TEXT = "speech_to_text"
+    const val TEXT_TO_SPEECH = "text_to_speech"
+    /** Older catalogs' embedding and segmentation models, which the unified catalog does not list. */
+    const val OTHER = "other"
+}
+
+/** The unified catalog's `products`. */
+object Product {
+    const val CHAT = "chat"
+    const val CODE = "code"
+}
+
+@Serializable
 data class License(
     val id: String,
     val url: String? = null,
@@ -82,32 +152,51 @@ data class Origin(
     val revision: String? = null,
 )
 
-/** Capability names used in the catalog. */
+/**
+ * Capability names. The unified catalog's are [TEXT], [VISION], [AUDIO], [TOOLS], [REASONING],
+ * [SPEECH_TO_TEXT] and [TEXT_TO_SPEECH]; the former catalog's names for the same things
+ * ([IMAGE], [THINKING], [TRANSCRIBE], [SPEAK]) match them too, either way round.
+ */
 object Capability {
     const val TEXT = "text"
-    const val IMAGE = "image"
+    /** Images; the chat sends a video as frames, so a model with vision takes videos too. */
+    const val VISION = "vision"
+    /** Spoken input: an audio part in the chat. */
     const val AUDIO = "audio"
+    /** Function calling: skills use it, and CavCode needs it. */
     const val TOOLS = "tools"
+    /** Thinking that can be switched on. */
+    const val REASONING = "reasoning"
+    const val SPEECH_TO_TEXT = "speech_to_text"
+    const val TEXT_TO_SPEECH = "text_to_speech"
+
+    const val IMAGE = "image"
     const val THINKING = "thinking"
-    const val EMBED = "embed"
-    const val EMBED_IMAGE = "embed_image"
     const val TRANSCRIBE = "transcribe"
     const val SPEAK = "speak"
+    const val EMBED = "embed"
+    const val EMBED_IMAGE = "embed_image"
     const val SEGMENT = "segment"
 
-    /** Gallery's allowlist names ("embeddings", "asr", "tts", "segmentation") for the same things. */
-    private val ALIASES = mapOf(
-        EMBED to setOf("embeddings", "embedding"),
-        TRANSCRIBE to setOf("asr"),
-        SPEAK to setOf("tts"),
-        SEGMENT to setOf("segmentation"),
+    /** The unified catalog's capability keys, in the order the app shows them. */
+    val UNIFIED = listOf(TEXT, VISION, AUDIO, TOOLS, REASONING, SPEECH_TO_TEXT, TEXT_TO_SPEECH)
+
+    /** Names that mean the same capability (the former catalog's, Gallery's allowlist names). */
+    private val SYNONYMS: List<Set<String>> = listOf(
+        setOf(VISION, IMAGE),
+        setOf(REASONING, THINKING),
+        setOf(SPEECH_TO_TEXT, TRANSCRIBE, "asr"),
+        setOf(TEXT_TO_SPEECH, SPEAK, "tts"),
+        setOf(EMBED, "embeddings", "embedding"),
+        setOf(SEGMENT, "segmentation"),
     )
 
+    private fun namesFor(wanted: String): Set<String> = SYNONYMS.firstOrNull { wanted in it } ?: setOf(wanted)
+
     fun matches(capabilities: List<String>, wanted: String): Boolean {
-        if (wanted in capabilities) return true
-        if (ALIASES[wanted].orEmpty().any { it in capabilities }) return true
+        if (namesFor(wanted).any { it in capabilities }) return true
         // an embedding model that also lists image input embeds images
-        if (wanted == EMBED_IMAGE) return matches(capabilities, EMBED) && IMAGE in capabilities
+        if (wanted == EMBED_IMAGE) return matches(capabilities, EMBED) && matches(capabilities, VISION)
         return false
     }
 }
@@ -120,4 +209,127 @@ val CatalogJson = Json {
     prettyPrint = true
 }
 
-fun parseCatalog(text: String): Catalog = CatalogJson.decodeFromString(Catalog.serializer(), text)
+/** Reads either catalog format (see [Catalog]). */
+fun parseCatalog(text: String): Catalog {
+    val root = CatalogJson.parseToJsonElement(text).jsonObject
+    val version = (root["version"] as? JsonPrimitive)?.intOrNull ?: 0
+    if (version >= UnifiedCatalog.MIN_VERSION) return UnifiedCatalog.read(root, version)
+    val c = CatalogJson.decodeFromJsonElement(Catalog.serializer(), root)
+    return c.copy(models = c.models.map { it.normalized() })
+}
+
+/** Fills in what the former format leaves out: the [CatalogEntry.kind] and the products. */
+fun CatalogEntry.normalized(): CatalogEntry {
+    val k = kind.ifEmpty {
+        when {
+            has(Capability.TEXT) || tasks.any { it.startsWith("llm_") } -> ModelKind.CHAT
+            has(Capability.SPEECH_TO_TEXT) -> ModelKind.SPEECH_TO_TEXT
+            has(Capability.TEXT_TO_SPEECH) -> ModelKind.TEXT_TO_SPEECH
+            else -> ModelKind.OTHER
+        }
+    }
+    return copy(kind = k, products = products.ifEmpty { listOf(Product.CHAT) })
+}
+
+/**
+ * The unified catalog (cavchat-cloud docs/MODELS.md §2) as the app's entries. The runtime is asked
+ * for a model by its `id`: the shared runtime knows models by id, and the phones' runtime is given
+ * the matching `ref` underneath. Tasks are derived from the kind and capabilities, for the screens
+ * that still pick models by task.
+ */
+object UnifiedCatalog {
+    const val MIN_VERSION = 2
+
+    fun read(root: JsonObject, version: Int): Catalog {
+        val models = (root["models"] as? JsonArray).orEmptyList().mapNotNull { (it as? JsonObject)?.let(::entry) }
+        return Catalog(schema = 1, version = version, models = models, signingKey = root.string("signing_key"))
+    }
+
+    fun entry(m: JsonObject): CatalogEntry? {
+        val id = m.string("id") ?: return null
+        val caps = (m["capabilities"] as? JsonObject).orEmptyObject()
+            .filterValues { (it as? JsonPrimitive)?.booleanOrNull == true }.keys
+        val kind = m.string("kind") ?: when {
+            Capability.SPEECH_TO_TEXT in caps && Capability.TEXT !in caps -> ModelKind.SPEECH_TO_TEXT
+            Capability.TEXT_TO_SPEECH in caps && Capability.TEXT !in caps -> ModelKind.TEXT_TO_SPEECH
+            else -> ModelKind.CHAT
+        }
+        // a chat model reads text, and a speech model has its own kind's capability, whether or not
+        // the catalog says so
+        val capabilities = buildList {
+            if (kind == ModelKind.CHAT) add(Capability.TEXT)
+            if (kind == ModelKind.SPEECH_TO_TEXT) add(Capability.SPEECH_TO_TEXT)
+            if (kind == ModelKind.TEXT_TO_SPEECH) add(Capability.TEXT_TO_SPEECH)
+            addAll(Capability.UNIFIED.filter { it in caps })
+            addAll(caps.filter { it !in Capability.UNIFIED }.sorted())
+        }.distinct()
+        val products = (m["products"] as? JsonArray).orEmptyList().mapNotNull { it.stringOrNull() }
+            .ifEmpty { listOf(Product.CHAT) }
+        val sampling = (m["sampling"] as? JsonObject).orEmptyObject()
+        val source = m["source"] as? JsonObject
+        val context = m.int("context_length")
+        return CatalogEntry(
+            id = id,
+            displayName = m.string("name") ?: id,
+            description = m.string("description").orEmpty(),
+            model = id,
+            bytes = m.long("size_bytes") ?: 0L,
+            minRamGb = m.double("min_ram_gb"),
+            tasks = tasksFor(kind, capabilities),
+            capabilities = capabilities,
+            defaults = ModelDefaults(
+                topK = sampling.int("top_k"),
+                topP = sampling.double("top_p")?.toFloat(),
+                temperature = sampling.double("temperature")?.toFloat(),
+                maxContext = context,
+            ),
+            license = m.string("license")?.let { License(id = it, url = m.string("license_url")) },
+            origin = source?.string("model")?.let { Origin(repo = it) },
+            status = m.string("status"),
+            kind = kind,
+            products = products,
+            family = m.string("family"),
+            recommended = recommended(m["recommended"]),
+            voices = (m["voices"] as? JsonArray).orEmptyList().mapNotNull { v ->
+                when (v) {
+                    is JsonObject -> v.string("id")?.let { Voice(it, v.string("name") ?: it, v.string("language")) }
+                    is JsonPrimitive -> v.stringOrNull()?.let { Voice(it) }
+                    else -> null
+                }
+            },
+            contextLength = context,
+            ref = m.string("ref"),
+            author = source?.string("author"),
+            modelUrl = source?.string("model_url"),
+        )
+    }
+
+    /** The former catalog's task ids for what a model of [kind] with [capabilities] does. */
+    fun tasksFor(kind: String, capabilities: List<String>): List<String> = when (kind) {
+        ModelKind.CHAT -> buildList {
+            add("llm_chat")
+            add("llm_prompt_lab")
+            if (Capability.matches(capabilities, Capability.VISION)) add("llm_ask_image")
+            if (Capability.matches(capabilities, Capability.AUDIO)) add("llm_ask_audio")
+            if (Capability.matches(capabilities, Capability.TOOLS)) add("llm_agent_chat")
+        }
+        ModelKind.SPEECH_TO_TEXT -> listOf("asr")
+        ModelKind.TEXT_TO_SPEECH -> listOf("tts")
+        else -> emptyList()
+    }
+
+    /** `{"chat": "small"}`; a bare tier (CavCode's catalog before products) is CavCode's. */
+    private fun recommended(e: JsonElement?): Map<String, String> = when (e) {
+        is JsonObject -> e.mapNotNull { (k, v) -> v.stringOrNull()?.let { k to it } }.toMap()
+        is JsonPrimitive -> e.stringOrNull()?.takeIf { e.isString && it.isNotBlank() }?.let { mapOf(Product.CODE to it) }.orEmpty()
+        else -> emptyMap()
+    }
+
+    private fun JsonElement.stringOrNull(): String? = (this as? JsonPrimitive)?.contentOrNull
+    private fun JsonObject.string(key: String): String? = this[key]?.stringOrNull()
+    private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+    private fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.let { it.longOrNull ?: it.doubleOrNull?.toLong() }
+    private fun JsonObject.double(key: String): Double? = (this[key] as? JsonPrimitive)?.doubleOrNull
+    private fun JsonObject?.orEmptyObject(): JsonObject = this ?: JsonObject(emptyMap())
+    private fun JsonArray?.orEmptyList(): List<JsonElement> = this ?: emptyList()
+}

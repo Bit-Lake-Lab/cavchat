@@ -55,7 +55,7 @@ class CatalogRepository(
 
     private fun recompute() {
         val c = base.value
-        val imported = settings.settings.value.importedModels.filter { i -> c.models.none { it.id == i.id } }
+        val imported = settings.settings.value.importedModels.filter { i -> c.models.none { it.id == i.id } }.map { it.normalized() }
         _catalog.value = c.copy(models = c.models + imported)
     }
 

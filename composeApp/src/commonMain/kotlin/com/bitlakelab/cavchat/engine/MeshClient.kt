@@ -15,6 +15,7 @@ import com.bitlakelab.cavs.mesh.RemoteModel
 import com.bitlakelab.cavs.mesh.Speech
 import com.bitlakelab.cavs.mesh.Transcript
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 
 /**
  * Every model call the app makes goes through this interface. It is the cavs-kmp SDK's
@@ -43,18 +44,29 @@ interface MeshClient : AutoCloseable {
     suspend fun segmentStrokes(model: String, image: Part.Image, strokes: List<com.bitlakelab.cavs.mesh.Stroke>): Mask
     suspend fun resetSession(session: String)
     suspend fun deviceInfo(): DeviceInfo
+
+    /**
+     * What changes in the runtime, whoever changed it (see [RuntimeEvent]): a snapshot first, then
+     * every change. Collect it for as long as the screen shows models; it does not end on its own.
+     */
+    fun events(): Flow<RuntimeEvent>
 }
 
-/** The real runtime: a thin pass-through to the SDK. */
+/**
+ * The runtime embedded in the app (phones): a thin pass-through to the SDK, which also reports
+ * what it does as [RuntimeEvent]s, since nothing else uses its store.
+ */
 class SdkMeshClient(private val mesh: CavsMesh) : MeshClient {
     override val kind = "cavs-mesh"
     override val runtimeVersion: String get() = CavsMesh.runtimeVersion
 
+    private val local = LocalRuntimeEvents { mesh.installed() }
+
     override suspend fun catalog() = mesh.catalog()
-    override fun ensure(model: String, options: EnsureOptions) = mesh.ensure(model, options)
+    override fun ensure(model: String, options: EnsureOptions) = mesh.ensure(model, options).reported(model, local)
     override suspend fun installed() = mesh.installed()
-    override suspend fun remove(model: String) = mesh.remove(model)
-    override suspend fun unload(model: String) = mesh.unload(model)
+    override suspend fun remove(model: String) = mesh.remove(model).also { local.installedChanged() }
+    override suspend fun unload(model: String) = mesh.unload(model).also { local.installedChanged() }
     override suspend fun chat(model: String, request: ChatRequest) = mesh.chat(model, request)
     override fun chatStream(model: String, request: ChatRequest) = mesh.chatStream(model, request)
     override suspend fun embed(model: String, inputs: List<String>) = mesh.embed(model, inputs)
@@ -69,5 +81,33 @@ class SdkMeshClient(private val mesh: CavsMesh) : MeshClient {
         mesh.segment(model, image, strokes)
     override suspend fun resetSession(session: String) = mesh.resetSession(session)
     override suspend fun deviceInfo() = mesh.deviceInfo()
+    override fun events() = local.stream()
     override fun close() = mesh.close()
+}
+
+/**
+ * [this] `ensure` flow, also reported to [local]: its progress as [RuntimeEvent.Pull] (`load` is
+ * not a download step), its end as [RuntimeEvent.PullDone] and a new [RuntimeEvent.Installed], or
+ * its failure as [RuntimeEvent.PullError].
+ */
+internal fun Flow<EnsureEvent>.reported(model: String, local: LocalRuntimeEvents): Flow<EnsureEvent> = flow {
+    try {
+        collect { ev ->
+            when (ev) {
+                is EnsureEvent.Progress -> if (ev.phase in RuntimeEvent.PHASES) local.emit(RuntimeEvent.Pull(model, ev.phase, ev.done, ev.total))
+                is EnsureEvent.Ready -> {
+                    local.emit(RuntimeEvent.PullDone(model, ev.manifestId))
+                    local.installedChanged()
+                }
+            }
+            emit(ev)
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        local.emit(RuntimeEvent.PullError(model, "cancelled", "cancelled"))
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { local.installedChanged() }
+        throw e
+    } catch (t: Throwable) {
+        local.emit(RuntimeEvent.PullError(model, (t as? com.bitlakelab.cavs.mesh.CavsMeshException)?.code ?: "internal_error", t.message ?: "failed"))
+        throw t
+    }
 }
