@@ -45,6 +45,9 @@ class FakeDirectHost(private val host: FakeCavCodeHost, private val scope: Corou
     /** Answers `path.resume` with ok:false whatever the proof. */
     var refuseResume = false
 
+    /** How long the host takes to answer a LAN connection's `path.auth`. */
+    var authDelay: Long = 0
+
     /** Requests that arrive on a direct connection get no answer (to have one in flight at a loss). */
     var swallowDirectRequests = false
 
@@ -119,6 +122,7 @@ class FakeDirectHost(private val host: FakeCavCodeHost, private val scope: Corou
             val auth = frames.read().message
             if (auth !is PathMessage.Auth || auth.role != PathMessage.ROLE_CLIENT) return@withTimeoutOrNull null
             if (lock.withLock { entry.used.also { entry.used = true } }) return@withTimeoutOrNull null
+            if (authDelay > 0) delay(authDelay)
             frames.write(Tunnel.encode(PathMessage.Auth(PathMessage.ROLE_HOST)))
             Triple(entry.tunnel, frames, B64Url.encode(conn))
         }
@@ -246,6 +250,9 @@ class FakeDirectHost(private val host: FakeCavCodeHost, private val scope: Corou
             flush(direct = false)
             held.clear()
         }
+
+        /** Writes [text] on the relay whatever the switch state (a misbehaving host). */
+        suspend fun sendOnRelay(text: String) = relay(text)
 
         /** Breaks the direct connection from the host's side (the computer's network went away). */
         fun dropLink() {

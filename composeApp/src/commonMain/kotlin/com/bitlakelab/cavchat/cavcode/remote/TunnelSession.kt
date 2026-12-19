@@ -2,6 +2,9 @@ package com.bitlakelab.cavchat.cavcode.remote
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -70,7 +73,7 @@ internal class TunnelSession(
 ) {
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
-    private val inputs = Channel<Input>(INPUT_CAPACITY)
+    private val inputs = Channel<Input>(INPUT_CAPACITY, onUndeliveredElement = ::discard)
     private val pending = ConcurrentMap<Int, CompletableDeferred<RemoteResponse>>()
     private val outbound = Outbound(relay)
     private val inbox = OrderedInbox(direct.timings.heldLimitBytes)
@@ -189,13 +192,25 @@ internal class TunnelSession(
     /** Ends the session: the direct connection closes and waiting requests fail with [error]. */
     fun close(error: Exception = RemoteUnavailable(LOST, retryable = true)) {
         job.cancel()
-        inputs.close()
+        // inputs still queued are discarded: a connection made meanwhile closes
+        inputs.cancel()
         link?.close("closed")
         link = null
         for (id in pending.keys()) pending.take(id)?.completeExceptionally(error)
     }
 
+    /** False once the session ended; an input that never reaches the actor goes to [discard]. */
     private suspend fun post(input: Input): Boolean = runCatching { inputs.send(input) }.isSuccess
+
+    /** An input the actor will never handle: its connection closes, whoever waits gets an answer. */
+    private fun discard(input: Input) {
+        when (input) {
+            is Input.Connected -> input.made.close()
+            is Input.RelayLost -> input.reply.complete(false)
+            is Input.ResumeWith -> input.reply.complete(null)
+            else -> Unit
+        }
+    }
 
     private fun timer(ms: Long, input: Input): Job = scope.launch {
         delay(ms)
@@ -216,7 +231,16 @@ internal class TunnelSession(
                     is PathMessage.Lost -> onPeerLost(m)
                     // answered while the connection resumes, before this session reads the channel
                     is PathMessage.Resumed -> Unit
-                    else -> deliver(inbox.accept(Leg.Relay, m, input.size))
+                    else -> {
+                        val outcome = inbox.accept(Leg.Relay, m, input.size)
+                        // too much waiting on the relay for the direct path's switch: lose the direct path
+                        if (outcome is OrderedInbox.Outcome.Overflow) {
+                            val conn = (inbox.reading as? Leg.Direct)?.conn ?: link?.conn
+                            if (conn != null) lose(conn, "overflow", tellHost = true) else for (x in inbox.moveToRelay()) dispatch(x)
+                        } else {
+                            deliver(outcome)
+                        }
+                    }
                 }
             }
             is Input.FromDirect -> {
@@ -357,12 +381,8 @@ internal class TunnelSession(
         }
         connecting = scope.launch {
             val made = PathRace.first(strategies.mapIndexed { i, s -> suspend { delay(i * timings.nextPathAfter); s.connect(offer) } })
-            try {
-                post(if (made != null) Input.Connected(made, offer) else Input.ConnectFailed)
-            } catch (e: CancellationException) {
-                made?.close()
-                throw e
-            }
+            // a Connected the actor never handles (the session ended) closes in discard()
+            post(if (made != null) Input.Connected(made, offer) else Input.ConnectFailed)
         }
     }
 
@@ -373,22 +393,31 @@ internal class TunnelSession(
             checkOrphanSwitch()
             return
         }
-        val l = DirectLink(made, offer.offer, PathCrypto.resumeKey(offer.secret, offer.offer), timings, direct.now)
-        link = l
-        negotiator.onConnected()
-        l.start(
-            scope,
-            deliver = { m, size -> post(Input.FromDirect(l, m, size)) },
-            onEnd = { reason -> post(Input.LinkEnded(l, reason)) },
-        )
+        var l: DirectLink? = null
         try {
-            outbound.toDirect(l)
+            val created = DirectLink(made, offer.offer, PathCrypto.resumeKey(offer.secret, offer.offer), timings, direct.now)
+            l = created
+            link = created
+            // close() may have run while the key was derived (that does not check for it)
+            currentCoroutineContext().ensureActive()
+            negotiator.onConnected()
+            created.start(
+                scope,
+                deliver = { m, size -> post(Input.FromDirect(created, m, size)) },
+                onEnd = { reason -> post(Input.LinkEnded(created, reason)) },
+            )
+            outbound.toDirect(created)
+            // a link started in a cancelled scope never runs its reader, which would close it
+            currentCoroutineContext().ensureActive()
         } catch (e: CancellationException) {
+            // the session ended at a suspension point: nothing else will close this connection
+            if (link === l) link = null
+            l?.close("closed") ?: made.close()
             throw e
         } catch (_: Exception) {
             // the relay is going away under us: its reader will end the channel
-            link = null
-            l.close("relay")
+            if (link === l) link = null
+            l?.close("relay") ?: made.close()
             return
         }
         updatePath()
@@ -521,20 +550,29 @@ internal class TunnelSession(
 
 /** Runs [attempts] at once and returns the first non-null result; later ones are closed. */
 internal object PathRace {
-    suspend fun first(attempts: List<suspend () -> Handshaken?>): Handshaken? = kotlinx.coroutines.coroutineScope {
+    suspend fun first(attempts: List<suspend () -> Handshaken?>): Handshaken? {
         val winner = CompletableDeferred<Handshaken?>()
-        val jobs = attempts.map { attempt ->
-            launch {
-                val made = attempt() ?: return@launch
-                if (!winner.complete(made)) made.close()
+        try {
+            return kotlinx.coroutines.coroutineScope {
+                val jobs = attempts.map { attempt ->
+                    launch {
+                        val made = attempt() ?: return@launch
+                        if (!winner.complete(made)) made.close()
+                    }
+                }
+                launch {
+                    jobs.forEach { it.join() }
+                    winner.complete(null)
+                }
+                val result = winner.await()
+                jobs.forEach { it.cancel() }
+                result
             }
+        } catch (e: CancellationException) {
+            // cancelled after a winner was chosen (the scope then throws instead of returning it,
+            // even while only the losers wind down): nobody else will close it
+            if (!winner.complete(null)) @OptIn(ExperimentalCoroutinesApi::class) winner.getCompleted()?.close()
+            throw e
         }
-        launch {
-            jobs.forEach { it.join() }
-            winner.complete(null)
-        }
-        val result = winner.await()
-        jobs.forEach { it.cancel() }
-        result
     }
 }

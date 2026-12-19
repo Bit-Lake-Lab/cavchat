@@ -8,6 +8,8 @@ import com.bitlakelab.cavchat.cavcode.api.SessionView
 import com.bitlakelab.cavchat.cavcode.remote.B64Url
 import com.bitlakelab.cavchat.cavcode.remote.ConnectionPath
 import com.bitlakelab.cavchat.cavcode.remote.DirectConfig
+import com.bitlakelab.cavchat.cavcode.remote.DirectTimings
+import com.bitlakelab.cavchat.cavcode.remote.Tunnel
 import com.bitlakelab.cavchat.cavcode.remote.HostLookup
 import com.bitlakelab.cavchat.cavcode.remote.LanPath
 import com.bitlakelab.cavchat.cavcode.remote.PathKind
@@ -27,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
@@ -65,7 +68,7 @@ class DirectConnectionTest {
         fun sentOnRelay(socket: Int = relay.sockets.lastIndex) = relay.sockets[socket].tunnelFromClient
     }
 
-    private suspend fun TestScope.rig(configure: FakeDirectHost.() -> Unit = {}): Rig {
+    private suspend fun TestScope.rig(timings: DirectTimings = DirectTimings(), configure: FakeDirectHost.() -> Unit = {}): Rig {
         val bg = backgroundScope
         val keys = RemoteCrypto.generateKeyPair()
         val host = FakeCavCodeHost(bg)
@@ -78,7 +81,7 @@ class DirectConnectionTest {
         val clock = { testScheduler.currentTime }
         val connection = RemoteConnection(
             listing, relay, { listed.value }, bg, now = clock,
-            direct = DirectConfig(enabled, listOf(LanPath(lan)), now = clock),
+            direct = DirectConfig(enabled, listOf(LanPath(lan, timings)), timings, now = clock),
         )
         connection.start()
         return Rig(this, relay, host, directHost, lan, enabled, listed, connection)
@@ -135,6 +138,38 @@ class DirectConnectionTest {
         // the link is still alive afterwards: pings answered, more requests on it
         delay(2.minutes)
         assertIs<ConnectionPath.Direct>(r.connection.path.value)
+        assertEquals("0.1.0", r.api.info().version)
+    }
+
+    @Test
+    fun aSessionEndingDuringAnAttemptClosesItsConnection() = runTest {
+        // the session ends around the moment the host answers path.auth, in every order the
+        // scheduler can take: no socket the client opened stays open
+        for (offset in 95L..105L) for (turns in 0..4) {
+            val r = rig { authDelay = 100 }
+            r.connected()
+            until { r.lan.pipes.isNotEmpty() }
+            delay(offset)
+            repeat(turns) { yield() }
+            r.connection.close()
+            delay(30.seconds)
+            assertTrue(r.lan.pipes.all { it.closed }, "offset $offset, turns $turns: ${r.lan.pipes.map { it.closed }}")
+        }
+    }
+
+    @Test
+    fun tooMuchWaitingOnTheRelayLosesTheDirectPath() = runTest {
+        val r = rig(DirectTimings(heldLimitBytes = 10_000))
+        r.connected()
+        r.onDirect()
+        until { r.connects == 1 }
+        // a host that keeps writing on the relay after its switch: held, then too much
+        val tunnel = r.direct.tunnels.single()
+        repeat(20) { tunnel.sendOnRelay(Tunnel.encode(TunnelMessage.Res(90_000 + it, 200, JsonPrimitive("x".repeat(1_000))))) }
+        r.onRelay()
+        until { r.direct.lostFromClient.isNotEmpty() }
+        assertEquals("overflow", r.direct.lostFromClient.single().reason)
+        until { r.connects == 2 }
         assertEquals("0.1.0", r.api.info().version)
     }
 

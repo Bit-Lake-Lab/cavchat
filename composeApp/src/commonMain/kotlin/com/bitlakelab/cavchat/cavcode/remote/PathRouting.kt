@@ -30,7 +30,10 @@ internal class OrderedInbox(private val limitBytes: Long) {
         /** Messages to handle now, in order; the `path.switch` messages among them already moved reading. */
         data class Deliver(val messages: List<TunnelMessage>) : Outcome
 
-        /** Too much waiting on a path that is not read: the direct connection is dropped as lost. */
+        /**
+         * More than the limit waiting on a path that is not read (either one): the direct
+         * connection is dropped as lost, and what waited on the relay is delivered.
+         */
         data object Overflow : Outcome
     }
 
@@ -58,6 +61,9 @@ internal class OrderedInbox(private val limitBytes: Long) {
         heldBytes = 0
         return out
     }
+
+    /** Back to reading the relay (an overflow with no direct connection left): see [moveTo]. */
+    fun moveToRelay(): List<TunnelMessage> = moveTo(Leg.Relay)
 
     private fun process(m: TunnelMessage, out: MutableList<TunnelMessage>) {
         out += m
