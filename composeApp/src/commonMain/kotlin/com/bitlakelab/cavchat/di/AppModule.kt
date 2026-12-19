@@ -116,7 +116,12 @@ val appModule = module {
         // direct connections on the local network, while Settings allows them (DIRECT.md §3)
         val direct = com.bitlakelab.cavchat.cavcode.remote.DirectConfig(
             enabled = settings.settings.map { it.directConnections }.stateIn(scope, SharingStarted.Eagerly, settings.settings.value.directConnections),
-            paths = listOf(com.bitlakelab.cavchat.cavcode.remote.LanPath(com.bitlakelab.cavchat.cavcode.remote.KtorStreamConnector())),
+            paths = listOf(
+                com.bitlakelab.cavchat.cavcode.remote.LanPath(
+                    com.bitlakelab.cavchat.cavcode.remote.KtorStreamConnector(),
+                    allowLoopback = get<com.bitlakelab.cavchat.account.AccountEndpoints>().isDevelopment,
+                ),
+            ),
         )
         com.bitlakelab.cavchat.cavcode.CavCodeRemote(
             account = account,

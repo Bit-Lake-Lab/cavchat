@@ -1,6 +1,7 @@
 package com.bitlakelab.cavchat.cavcode
 
 import com.bitlakelab.cavchat.cavcode.remote.DuplexStream
+import com.bitlakelab.cavchat.cavcode.remote.IpAddress
 import com.bitlakelab.cavchat.cavcode.remote.LanCandidate
 import com.bitlakelab.cavchat.cavcode.remote.StreamConnector
 import io.ktor.utils.io.ByteChannel
@@ -22,7 +23,13 @@ object MemoryDuplex {
 
     /** One end; closing either end breaks both directions, as a reset TCP connection does. */
     class Pipe(override val input: ByteReadChannel, override val output: ByteWriteChannel, private val both: List<ByteChannel>) : DuplexStream {
-        override fun close() = both.forEach { it.cancel(null) }
+        var closed = false
+            private set
+
+        override fun close() {
+            closed = true
+            both.forEach { it.cancel(null) }
+        }
     }
 }
 
@@ -36,14 +43,18 @@ class FakeLan(private val scope: CoroutineScope, val address: LanCandidate = Lan
     var reachable = true
     var refuse = false
     val connects = mutableListOf<String>()
+
+    /** The client's end of every connection made, open or closed. */
+    val pipes = mutableListOf<MemoryDuplex.Pipe>()
     private val live = mutableListOf<MemoryDuplex.Pipe>()
 
-    override suspend fun connect(host: String, port: Int): DuplexStream {
-        connects += "$host:$port"
+    override suspend fun connect(address: IpAddress, port: Int): DuplexStream {
+        connects += "${address.text}:$port"
         if (refuse) error("connection refused")
-        if (!reachable || host != address.host || port != address.port) awaitCancellation()
+        if (!reachable || address != IpAddress.parse(this.address.host) || port != this.address.port) awaitCancellation()
         val (client, server) = MemoryDuplex.pair()
         live += client
+        pipes += client
         val handler = accept ?: error("nothing listens")
         scope.launch { handler(server) }
         return client

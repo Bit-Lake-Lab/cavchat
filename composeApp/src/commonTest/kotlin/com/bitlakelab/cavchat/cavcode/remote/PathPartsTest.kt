@@ -112,13 +112,47 @@ class PathPartsTest {
     }
 
     @Test
-    fun onlyLocalAddressesAreTried() {
-        val ok = listOf("192.168.0.62", "10.0.2.2", "172.16.0.1", "172.31.255.255", "100.64.0.1", "100.127.1.1", "169.254.1.1", "127.0.0.1", "fd12:3456::1", "fc00::1", "::1")
-        val no = listOf("8.8.8.8", "172.32.0.1", "100.128.0.1", "192.169.0.1", "2001:db8::1", "fe80::1", "example.com", "192.168.0", "192.168.0.256", "1.2.3.4.5", "")
+    fun onlyNumericAddressesInTheContractsRangesAreTried() {
+        val ok = listOf(
+            "192.168.0.62", "10.0.2.2", "10.255.255.255", "172.16.0.1", "172.31.255.255", "100.64.0.1", "100.127.1.1",
+            "169.254.1.1", "fd12:3456::1", "fc00::1", "FD00::ABCD", "fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+        )
+        val loopback = listOf("127.0.0.1", "127.1.2.3", "::1", "0:0:0:0:0:0:0:1")
+        val no = listOf(
+            // public, or outside the ranges
+            "8.8.8.8", "172.32.0.1", "172.15.0.1", "100.128.0.1", "100.63.255.255", "192.169.0.1", "169.255.0.1",
+            "2001:db8::1", "fe80::1", "fc::1", "fe00::1", "::", "0.0.0.0", "::ffff:192.168.0.1",
+            // not a plain numeric address
+            "example.com", "192.168.0", "192.168.0.256", "1.2.3.4.5", "", "010.0.0.1", "10.0.0.01", "10.00.0.1",
+            "fd00:zz", "fd00::zz", "fdé::1", "fd00::1%en0", "[fd00::1]", "fd00:::1", "fd00::1::2", "1:2:3:4:5:6:7:8:9",
+            "fd001::1", "fd00:1:2:3:4:5:6", "\u0661\u0669\u0662.168.0.1", "192.168.0.1 ", " 10.0.0.1", "+10.0.0.1",
+        )
         ok.forEach { assertTrue(LanCandidates.allowed(it), it) }
-        no.forEach { assertFalse(LanCandidates.allowed(it), it) }
+        loopback.forEach {
+            assertFalse(LanCandidates.allowed(it), "$it only in development")
+            assertTrue(LanCandidates.allowed(it, allowLoopback = true), it)
+        }
+        no.forEach {
+            assertFalse(LanCandidates.allowed(it), it)
+            assertFalse(LanCandidates.allowed(it, allowLoopback = true), it)
+        }
+        // what the client connects to: the address's bytes, deduplicated by value
         val many = (1..12).map { LanCandidate("192.168.0.$it", 5000) } + LanCandidate("192.168.0.1", 5000) + LanCandidate("192.168.0.99", 0)
-        assertEquals((1..8).map { LanCandidate("192.168.0.$it", 5000) }, LanCandidates.usable(many))
+        assertEquals((1..8).map { LanTarget(IpAddress.parse("192.168.0.$it")!!, 5000) }, LanCandidates.usable(many))
+        val same = listOf(LanCandidate("fd00::1", 1), LanCandidate("FD00:0:0:0:0:0:0:1", 1), LanCandidate("fd00:0::0:1", 1))
+        assertEquals(1, LanCandidates.usable(same).size)
+        assertEquals("fd00:0:0:0:0:0:0:1", LanCandidates.usable(same).single().address.text)
+        assertEquals(16, IpAddress.parse("fd00::1")!!.bytes().size)
+        assertContentEquals(byteArrayOf(10, 0, 2, 2), IpAddress.parse("10.0.2.2")!!.bytes())
+    }
+
+    @Test
+    fun loopbackOffersAreTriedOnlyInDevelopment() {
+        val offer = PathMessage.Offer(offer, secret, 60, listOf(LanCandidate("127.0.0.1", 8798)))
+        val never = StreamConnector { _, _ -> error("not called") }
+        assertFalse(LanPath(never).canTry(offer))
+        assertTrue(LanPath(never, allowLoopback = true).canTry(offer))
+        assertTrue(LanPath(never).canTry(offer.copy(lan = listOf(LanCandidate("192.168.0.62", 8798)))))
     }
 
     @Test

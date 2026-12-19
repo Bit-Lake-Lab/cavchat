@@ -68,7 +68,7 @@ class DirectTcpTest {
             val listing = RemoteHost("rh_1", name = "MacBook", deviceId = "dev_1", platform = "macos", publicKey = B64Url.encode(keys.publicKey))
             val connection = RemoteConnection(
                 listing, relay, { HostLookup.Found(listing) }, scope,
-                direct = DirectConfig(MutableStateFlow(true), listOf(LanPath(KtorStreamConnector(lazy { selector })))),
+                direct = DirectConfig(MutableStateFlow(true), listOf(LanPath(KtorStreamConnector(lazy { selector }), allowLoopback = true))),
             )
             val api = CavCodeApi(RemoteCaller { m, p, q, b -> connection.request(m, p, q, b) })
             connection.start()

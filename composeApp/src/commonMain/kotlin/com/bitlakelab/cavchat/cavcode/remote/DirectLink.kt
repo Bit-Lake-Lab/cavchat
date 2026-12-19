@@ -1,6 +1,7 @@
 package com.bitlakelab.cavchat.cavcode.remote
 
 import io.ktor.network.selector.SelectorManager
+import io.ktor.network.sockets.InetSocketAddress
 import io.ktor.network.sockets.aSocket
 import io.ktor.network.sockets.openReadChannel
 import io.ktor.network.sockets.openWriteChannel
@@ -35,13 +36,16 @@ interface DuplexStream {
 /** Opens TCP connections (the socket factory the LAN path uses; replaced in tests). */
 fun interface StreamConnector {
     /** Throws when the connection cannot be made; the caller bounds the time it takes. */
-    suspend fun connect(host: String, port: Int): DuplexStream
+    suspend fun connect(address: IpAddress, port: Int): DuplexStream
 }
 
-/** Raw TCP with Ktor's sockets, on the JVM, Android and iOS alike. No TLS: frames are sealed. */
+/**
+ * Raw TCP with Ktor's sockets, on the JVM, Android and iOS alike, to the address's bytes (no
+ * name resolution). No TLS: frames are sealed.
+ */
 class KtorStreamConnector(private val selector: Lazy<SelectorManager> = lazy { SelectorManager(Dispatchers.IO) }) : StreamConnector {
-    override suspend fun connect(host: String, port: Int): DuplexStream {
-        val socket = aSocket(selector.value).tcp().connect(host, port) { noDelay = true; keepAlive = true }
+    override suspend fun connect(address: IpAddress, port: Int): DuplexStream {
+        val socket = aSocket(selector.value).tcp().connect(InetSocketAddress(address.bytes(), port)) { noDelay = true; keepAlive = true }
         return object : DuplexStream {
             override val input = socket.openReadChannel()
             override val output = socket.openWriteChannel(autoFlush = false)
