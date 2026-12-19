@@ -286,7 +286,7 @@ class ModelManager(
      */
     fun prepare(entry: CatalogEntry, options: EnsureOptions = ensureOptions(entry)): Flow<EnsureEvent> =
         ensure(entry, options).catch { t ->
-            if (options.device == Device.Cpu || !isGpuFailure(t)) throw t
+            if (!picksDevice || options.device == Device.Cpu || !isGpuFailure(t)) throw t
             markGpuFailed(entry, t)
             emitAll(ensure(entry, options.copy(device = Device.Cpu)))
         }
@@ -296,6 +296,7 @@ class ModelManager(
      * is unloaded and loads on the CPU next ([prepare]); the caller makes it ready and tries again.
      */
     suspend fun fellBackFromGpu(entry: CatalogEntry, t: Throwable): Boolean {
+        if (!picksDevice) return false
         val on = loadedOn.value[entry.id] ?: return false
         if (on == "cpu" || !isGpuFailure(t)) return false
         markGpuFailed(entry, t)
@@ -307,6 +308,9 @@ class ModelManager(
         loadedOn.update { it - entry.id }
         _gpuFailed.update { it + (entry.id to describe(t)) }
     }
+
+    /** Whether the app chooses where models run (not with the runtime the computer's apps share). */
+    val picksDevice: Boolean get() = engines.client.picksDevice
 
     /** The user picked a device for [entry] again: it may try the GPU again. */
     fun forgetGpuFailure(entry: CatalogEntry) {

@@ -43,6 +43,8 @@ fun ConfigDialog(
     onDismiss: () -> Unit,
     onSave: (ModelConfig) -> Unit,
     showSystemPrompt: Boolean = true,
+    /** The device choice; not where the runtime picks it (the one the computer's apps share). */
+    showAccelerator: Boolean = true,
 ) {
     var c by remember { mutableStateOf(initial) }
     var tab by remember { mutableIntStateOf(0) }
@@ -66,13 +68,15 @@ fun ConfigDialog(
                         LabeledSlider("TopK", c.topK.toFloat(), 1f..100f, c.topK.toString()) { c = c.copy(topK = it.roundToInt()) }
                         LabeledSlider("TopP", c.topP, 0f..1f, oneDecimal(c.topP.toDouble(), 2)) { c = c.copy(topP = it) }
                         LabeledSlider("Temperature", c.temperature, 0f..2f, oneDecimal(c.temperature.toDouble(), 2)) { c = c.copy(temperature = it) }
-                        Text("Accelerator", style = MaterialTheme.typography.labelLarge)
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            Accelerator.entries.forEachIndexed { i, a ->
-                                SegmentedButton(
-                                    selected = c.accelerator == a, onClick = { c = c.copy(accelerator = a) },
-                                    shape = SegmentedButtonDefaults.itemShape(i, Accelerator.entries.size),
-                                ) { Text(ChatViewModel.acceleratorLabel(a)) }
+                        if (showAccelerator) {
+                            Text("Accelerator", style = MaterialTheme.typography.labelLarge)
+                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                                Accelerator.entries.forEachIndexed { i, a ->
+                                    SegmentedButton(
+                                        selected = c.accelerator == a, onClick = { c = c.copy(accelerator = a) },
+                                        shape = SegmentedButtonDefaults.itemShape(i, Accelerator.entries.size),
+                                    ) { Text(ChatViewModel.acceleratorLabel(a)) }
+                                }
                             }
                         }
                         if (entry.has(Capability.THINKING)) {
