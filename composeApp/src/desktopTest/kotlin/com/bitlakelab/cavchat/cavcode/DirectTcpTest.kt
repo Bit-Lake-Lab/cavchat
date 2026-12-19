@@ -79,6 +79,11 @@ class DirectTcpTest {
             val sid = api.createSession(api.projects()[0].canonical).id
             assertEquals(sid, api.session(sid).id)
             assertTrue(directHost.receivedOnDirect.count { it == "req" } >= 4, directHost.receivedOnDirect.toString())
+            // a 2.5 MB answer, fragmented, over the socket; the link stays up and answers after it
+            val big = connection.request("GET", "/api/test/large", mapOf("bytes" to kotlinx.serialization.json.JsonPrimitive("2500000")))
+            assertEquals(2_500_000, ((big.body as kotlinx.serialization.json.JsonObject)["data"] as kotlinx.serialization.json.JsonPrimitive).content.length)
+            assertEquals("0.1.0", api.info().version)
+            assertTrue(connection.path.value is ConnectionPath.Direct)
 
             // the computer's side of the TCP connection goes away: back to the relay, still working
             accepted.forEach { it.close() }

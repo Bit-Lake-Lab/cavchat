@@ -27,6 +27,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -120,6 +122,20 @@ class DirectConnectionTest {
         assertEquals(relayCount, r.sentOnRelay(0).size, "nothing more on the relay while switched")
         assertTrue(r.direct.receivedOnDirect.count { it == "req" } >= 6, r.direct.receivedOnDirect.toString())
         assertEquals(1, r.connects)
+    }
+
+    @Test
+    fun aLargeMessageCrossesTheLanInFragments() = runTest {
+        val r = rig()
+        r.connected()
+        r.onDirect()
+        val big = r.connection.request("GET", "/api/test/large", mapOf("bytes" to JsonPrimitive("2500000")))
+        assertEquals(2_500_000, ((big.body as JsonObject)["data"] as JsonPrimitive).content.length)
+        assertTrue(r.direct.receivedOnDirect.contains("req"))
+        // the link is still alive afterwards: pings answered, more requests on it
+        delay(2.minutes)
+        assertIs<ConnectionPath.Direct>(r.connection.path.value)
+        assertEquals("0.1.0", r.api.info().version)
     }
 
     @Test
