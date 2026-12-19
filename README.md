@@ -42,7 +42,7 @@ Mobile Actions and Tiny Garden still show in the history and open in the chat.
 |---|---|
 | `composeApp/` | the Compose Multiplatform app: `commonMain` (the app), `androidMain`, `iosMain`, `desktopMain` (thin platform code) |
 | `composeApp/src/sdkShim/` | the SDK's types without a runtime, compiled in when `cavchat.sdk=shim` |
-| `composeApp/catalog/dev-catalog.json` | the catalog bundled when `models/catalog.json` is absent |
+| `composeApp/mesh.json` | the `cavs-mesh` binary the desktop app ships, pinned per target (version, commit, API level, sha256) |
 | `iosApp/` | the Xcode project that hosts the Compose framework |
 | `models/` | the model catalog and the CAVS DB repository scripts (models track) |
 | `benchmarks/` | the comparison with Google's stack (comparison track) |
@@ -89,7 +89,6 @@ the same everywhere:
 | `prompt` | sent once to the chat, when its model is ready |
 | `download` | `1`: download the chat's model first |
 | `accept-license` | `1`: whoever runs the script accepts the licence of that model (Gemma's terms); without it a model that asks for acceptance is not downloaded |
-| `engine` | `mesh` or `demo` (kept in the settings) |
 | `source` | the CAVS DB server URL (kept in the settings) |
 | `token`, `token-file` | the server's bearer token, or a file on this machine holding it (kept in the settings) |
 | `catalog` | a catalog URL, or a file path on this machine (desktop, iOS simulator), loaded at start; `download` waits for it |
@@ -111,13 +110,14 @@ adb -s <device> shell "am start -a android.intent.action.VIEW -d 'cavchat://open
 ### SDK modes
 
 `gradle.properties` `cavchat.sdk` says where the cavs-kmp SDK comes from (override with `-Pcavchat.sdk=…`).
-The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.7` and `:models:0.1.7` (CAVS Mesh
+The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.7` (CAVS Mesh
 838b588: Gemma 4 with its vision and audio towers, the vision tower on the GPU, Metal weights
 read from the model files rather than copied, Android GPUs whose faults no longer bring the
 app down (a Pixel 10 Pro's PowerVR runs Gemma 4), Gemma 3n text,
 speech to text (Parakeet), text to speech (Kokoro, Pocket TTS, Phonon), Magic touch, media
-embeddings (EmbeddingGemma 2), and a pulled model kept on the device once), with the CAVS Mesh runtime's binaries inside (Android `.so` in the AAR, desktop library in the jar, iOS static
-library in the klib).
+embeddings (EmbeddingGemma 2), and a pulled model kept on the device once), with the CAVS Mesh runtime's binaries inside (Android `.so` in the AAR, iOS static
+library in the klib). The desktop app uses only the SDK's types: the build strips the runtime
+library from the jar, since models run in the computer's shared runtime (below).
 
 | mode | SDK | engine at run time |
 |---|---|---|
@@ -128,13 +128,38 @@ library in the klib).
 GitHub Packages needs `gpr.user` / `gpr.key` in `~/.gradle/gradle.properties` (a token with
 `read:packages`), or `GITHUB_ACTOR` / `GITHUB_TOKEN`.
 
-### Model source
+### Models on the desktop: the shared runtime
 
-Models come from a CAVS DB server (`cavsdb serve`). Defaults: `http://10.0.2.2:8787` on the
-Android emulator (the host's loopback), `http://127.0.0.1:8787` on the iOS simulator and the
-desktop. Change it in Settings, with a token when the server asks for one. The catalog refreshes
-from the source, where it is the object `catalog.json` in namespace `files`
-(`<source>/v1/objects/data?ns=files&key=catalog.json`), unless a catalog URL is set.
+On the desktop, CavChat and CavCode share one model store per computer, kept by one
+`cavs-mesh serve` (cavchat-cloud `docs/MODELS.md`): a model downloaded or removed in either app
+is downloaded or removed for both, and each app shows the other's downloads as they happen.
+
+- The folder is `~/.local/share/cavchat/runtime` (`$XDG_DATA_HOME/cavchat/runtime` when set,
+  `%USERPROFILE%\.local\share\cavchat\runtime` on Windows; `CAVCHAT_RUNTIME_DIR` overrides it).
+  Its `config.json` may name the hub (`{"source": "http://127.0.0.1:8787"}`); without it, the
+  built-in one. serve keeps `serve.json` (its address and token) and `serve.log` there.
+- The app finds serve through `serve.json`, or starts the `cavs-mesh` it ships. A serve below the
+  API level the app needs is replaced when it is idle and used meanwhile; a newer one is never
+  replaced.
+- The packaged app carries the binary for its OS, pinned in `composeApp/mesh.json`; the build
+  (`prepareMeshBinary`) takes it from `-Pcavchat.mesh.dist` (default
+  `/Volumes/Data/cavcode-dist/mesh`, `<commit>/<target>/cavs-mesh`), checks its sha256 and puts it
+  in the app's resources. `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a binary (and
+  `CAVCHAT_MESH_API` to its API level).
+- The catalog is the hub's `cavchat/catalog.json`, read through serve; nothing is bundled, and the
+  copy fetched last is kept for offline starts.
+- Models the previous version kept in its own store (`<app data>/mesh`) and that the catalog has
+  are downloaded into the shared runtime on first run (from a local hub, a copy). The old folder
+  stays until Settings frees it.
+
+### Model source on phones
+
+Phones keep the embedded runtime and their own store. Models come from a CAVS DB server
+(`cavsdb serve`). Defaults: `http://10.0.2.2:8787` on the Android emulator (the host's loopback),
+`http://127.0.0.1:8787` on the iOS simulator. Change it in Settings, with a token when the server
+asks for one. The catalog refreshes from the source, where it is the object
+`cavchat/catalog.json` in namespace `files`
+(`<source>/v1/objects/data?ns=files&key=cavchat/catalog.json`), unless a catalog URL is set.
 
 ## Account (optional)
 

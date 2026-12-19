@@ -62,5 +62,13 @@ object Files {
 
     fun size(path: String): Long = SystemFileSystem.metadataOrNull(Path(path))?.size ?: 0L
 
+    /** The bytes of every file under [path] (a file's own size when it is one). */
+    fun treeSize(path: String): Long {
+        val p = Path(path)
+        val meta = SystemFileSystem.metadataOrNull(p) ?: return 0L
+        if (!meta.isDirectory) return meta.size.coerceAtLeast(0L)
+        return runCatching { SystemFileSystem.list(p) }.getOrDefault(emptyList()).sumOf { treeSize(it.toString()) }
+    }
+
     fun join(vararg parts: String): String = parts.joinToString("/") { it.trimEnd('/') }
 }

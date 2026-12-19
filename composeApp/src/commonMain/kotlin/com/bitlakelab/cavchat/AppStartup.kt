@@ -17,6 +17,8 @@ class AppStartup(
     private val settings: SettingsRepository,
     private val launch: LaunchRequests,
     private val scope: CoroutineScope,
+    /** Runs once the catalog has been refreshed at start (desktop: moving the previous version's models). */
+    private val afterCatalog: suspend () -> Unit = {},
 ) {
     private val catalog by lazy(catalog)
     private var started = false
@@ -38,6 +40,7 @@ class AppStartup(
             } finally {
                 launch.catalogLoading(false)
             }
+            runCatching { afterCatalog() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
         }
     }
 

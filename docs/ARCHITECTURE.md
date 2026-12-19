@@ -8,9 +8,10 @@
  Features (commonMain/feature/…)     chat sessions, tool loops, games, search indexes
         │
  MeshClient (commonMain/engine)      every model call: the cavs-kmp SDK's CavsMesh API
-   ├── SdkMeshClient                 → cavs-kmp → CAVS Mesh runtime (C ABI) → CAVS DB source
+   ├── SdkMeshClient                 → phones: cavs-kmp → CAVS Mesh runtime (C ABI) → CAVS DB source
+   ├── ServeMeshClient (desktopMain) → desktop: HTTP → the computer's shared `cavs-mesh serve`
    └── UnavailableMeshClient         → while the runtime cannot be opened: every call says why
- Catalog (commonMain/catalog)        API.md §3 JSON: bundled, refreshed from the source
+ Catalog (commonMain/catalog)        the hub's unified catalog (cavchat/catalog.json), cached
  Platform (android/ios/desktopMain)  files dir, RAM, pickers, recorder, speech, device actions
 ```
 
@@ -26,16 +27,26 @@
   `llama-server` on PATH, auto would pick llama.cpp, which does not run Gemma 4 with its towers).
   A catalog that changes an entry's model reference (a new version) makes the open screens load
   that one.
-- **The catalog lives on the source.** It is bundled (`models/catalog.json`) and refreshed from the
-  CAVS DB server, where it is the object `catalog.json` in namespace `files`
-  (`<source>/v1/objects/data?ns=files&key=catalog.json`).
+- **The desktop shares its models with CavCode.** `engine/serve` (desktopMain) finds the
+  computer's `cavs-mesh serve` through `<runtime folder>/serve.json` or starts the binary the app
+  ships (`ServeLocator`: the API-level rule, idle = no pull, nothing loading, no stream), and
+  `ServeMeshClient` does every model call over its HTTP API: catalog, pulls (SSE, cancel =
+  `DELETE`), removal, chat (text, images, `input_audio`), transcription, speech, status.
+  `/v1/events` feeds `ModelManager`, so downloads and removals made by CavCode show at once. The
+  old store of the previous version (`<data>/mesh`) is moved by `models/PreviousStore`.
+- **The catalog lives on the hub.** Nothing is bundled. It is the unified catalog
+  `cavchat/catalog.json` (version 4), read through serve on the desktop (`MeshClient.hubCatalog`)
+  and from the source on phones; the copy fetched last is kept in `<data>/catalog.json`. With no
+  model installed, the chat starts on the catalog's `recommended` tier that fits the device
+  (`FirstPick`).
 - **Capabilities gate features.** A catalog entry lists `tasks` and `capabilities` (`text`,
   `image`, `audio`, `tools`, `thinking`, `embed`, `embed_image`, `transcribe`, `speak`,
   `segment`). A feature shows its full UI and says "not supported by this model yet" until a
   model with the capability is in the catalog.
 - **State on disk.** Settings, conversations and indexes are JSON files in the platform's data
   directory (Android `filesDir`, iOS `Documents`, desktop `~/Library/Application Support/CavChat`).
-  The runtime keeps its CAVS DB store under `<data>/mesh`.
+  On phones the runtime keeps its CAVS DB store under `<data>/mesh`; on the desktop the models are
+  in the shared runtime folder.
 - **The account is optional and apart.** Signing in is KMPAuth (Google and Apple through
   Firebase), behind `FirebaseSession`; `commonMain/account` holds what follows: the session
   opened with CavChat Cloud, its heartbeat, revocation and sign-out (`AccountManager`, over the

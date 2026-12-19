@@ -1,5 +1,6 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -74,7 +75,6 @@ kotlin {
                 implementation(libs.cryptography.core)
                 if (sdkMode != "shim") {
                     implementation("com.bitlakelab.cavs:mesh:$sdkVersion")
-                    implementation("com.bitlakelab.cavs:models:$sdkVersion")
                 }
             }
         }
@@ -126,17 +126,90 @@ kotlin {
     }
 }
 
-// The app's resources plus the model catalog it ships: the models track's models/catalog.json when
-// the repository has it, the development catalog otherwise.
-val bundledCatalog = rootProject.layout.projectDirectory.file("models/catalog.json").asFile
-    .takeIf { it.exists() } ?: layout.projectDirectory.file("catalog/dev-catalog.json").asFile
+// The app's resources. No model catalog is bundled: it comes from the model hub (on desktop through
+// the shared runtime), and the copy fetched last is kept in the app's data.
 val mergeAppResources = tasks.register<Sync>("mergeAppResources") {
     from("src/commonMain/composeResources")
-    from(bundledCatalog) {
-        into("files")
-        rename { "catalog.json" }
-    }
     into(layout.buildDirectory.dir("generated/appResources/commonMain"))
+}
+
+// The desktop app talks to the computer's shared model runtime over HTTP (cavchat-cloud
+// docs/MODELS.md §6): it keeps the SDK's types but not the runtime library the SDK's jar carries.
+interface ArchiveServices {
+    @get:javax.inject.Inject val archives: ArchiveOperations
+}
+if (sdkMode == "maven") {
+    val meshJvm = configurations.detachedConfiguration(dependencies.create("com.bitlakelab.cavs:mesh-jvm:$sdkVersion"))
+        .apply { isTransitive = false }
+    val archives = objects.newInstance<ArchiveServices>().archives
+    val meshJvmWithoutNatives = tasks.register<Jar>("meshJvmWithoutNatives") {
+        from(meshJvm.elements.map { files -> files.map { archives.zipTree(it.asFile) } }) { exclude("natives/**", "META-INF/MANIFEST.MF") }
+        archiveFileName.set("mesh-jvm-$sdkVersion-without-natives.jar")
+        destinationDirectory.set(layout.buildDirectory.dir("meshJvm"))
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    }
+    configurations.matching { it.name == "desktopRuntimeClasspath" || it.name == "desktopTestRuntimeClasspath" }.configureEach {
+        exclude(group = "com.bitlakelab.cavs", module = "mesh-jvm")
+    }
+    kotlin.sourceSets.getByName("desktopMain").dependencies { runtimeOnly(files(meshJvmWithoutNatives)) }
+    kotlin.sourceSets.getByName("desktopTest").dependencies { runtimeOnly(files(meshJvmWithoutNatives)) }
+}
+
+/**
+ * The `cavs-mesh` binary the desktop app starts as the computer's shared model runtime
+ * (cavchat-cloud docs/MODELS.md §4), pinned in `mesh.json` as CavCode pins its own: the binary for
+ * this OS, from `<cavchat.mesh.dist>/<commit>/<file>`, checked against its sha256 and put in the
+ * app's resources with `cavs-mesh.json` (its version and API level) beside it.
+ */
+abstract class PrepareMeshBinary : DefaultTask() {
+    @get:InputFile abstract val pin: RegularFileProperty
+    @get:Input abstract val dist: Property<String>
+    @get:Input abstract val target: Property<String>
+    @get:Input abstract val resourceDir: Property<String>
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun prepare() {
+        @Suppress("UNCHECKED_CAST")
+        val json = groovy.json.JsonSlurper().parse(pin.get().asFile) as Map<String, Any?>
+        val commit = json["commit"] as String
+        @Suppress("UNCHECKED_CAST")
+        val t = (json["targets"] as Map<String, Map<String, Any?>>)[target.get()]
+            ?: throw GradleException("mesh.json pins no cavs-mesh for ${target.get()}")
+        val binary = File(dist.get(), "$commit/${t["file"]}")
+        if (!binary.isFile) throw GradleException("cavs-mesh $commit for ${target.get()} is not at $binary (set -Pcavchat.mesh.dist)")
+        val digest = MessageDigest.getInstance("SHA-256")
+        binary.inputStream().use { input ->
+            val buf = ByteArray(1 shl 20)
+            while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
+        }
+        val sha = digest.digest().joinToString("") { "%02x".format(it) }
+        if (sha != t["sha256"]) throw GradleException("$binary: sha256 $sha, mesh.json pins ${t["sha256"]}")
+        val out = output.get().asFile
+        out.deleteRecursively()
+        val dir = File(out, resourceDir.get()).apply { mkdirs() }
+        val dest = File(dir, binary.name)
+        binary.copyTo(dest, overwrite = true)
+        dest.setExecutable(true, false)
+        File(dir, "cavs-mesh.json").writeText(
+            groovy.json.JsonOutput.toJson(mapOf("version" to json["version"], "commit" to commit, "api" to json["api"])) + "\n",
+        )
+    }
+}
+
+val prepareMeshBinary = tasks.register<PrepareMeshBinary>("prepareMeshBinary") {
+    val os = System.getProperty("os.name").lowercase()
+    val arch = if (System.getProperty("os.arch").lowercase() in setOf("aarch64", "arm64")) "arm64" else "x64"
+    val (pinOs, composeOs) = when {
+        os.startsWith("mac") -> "darwin" to "macos"
+        os.startsWith("windows") -> "windows" to "windows"
+        else -> "linux" to "linux"
+    }
+    pin.set(layout.projectDirectory.file("mesh.json"))
+    dist.set(providers.gradleProperty("cavchat.mesh.dist").orElse("/Volumes/Data/cavcode-dist/mesh"))
+    target.set("$pinOs-$arch")
+    resourceDir.set("$composeOs-$arch")
+    output.set(layout.buildDirectory.dir("meshResources"))
 }
 
 compose.resources {
@@ -196,6 +269,8 @@ compose.desktop {
                 "java.compiler", "java.instrument", "java.naming", "java.net.http", "java.sql",
                 "jdk.httpserver", "jdk.management", "jdk.unsupported", "jdk.crypto.ec",
             )
+            // the shared model runtime's binary for this OS (prepareMeshBinary)
+            appResourcesRootDir.set(prepareMeshBinary.flatMap { it.output })
             packageName = "CavChat"
             packageVersion = appVersion
             vendor = "BitLake Lab"
@@ -230,4 +305,19 @@ tasks.register<JavaExec>("fakeCavCodeHost") {
     dependsOn(tests.compileTaskProvider)
     classpath = files(tests.output.allOutputs, tests.runtimeDependencyFiles)
     mainClass.set("com.bitlakelab.cavchat.cavcode.LiveFakeHostKt")
+}
+
+// The packaging copies the app's resources without their mode: give the model runtime's binary
+// back its executable bit in the app image, which the installers are made from (the app also
+// copies it beside the shared runtime when it cannot run it in place).
+// The app image does not see a change in the resources alone: the pinned binary is an input of
+// its own.
+afterEvaluate {
+    tasks.matching { it.name.matches(Regex("create(Release)?Distributable(Impl)?")) }.configureEach {
+        inputs.files(prepareMeshBinary.flatMap { it.output }).withPropertyName("meshBinary")
+        doLast {
+            outputs.files.asFileTree.matching { include("**/resources/cavs-mesh", "**/resources/cavs-mesh.exe") }
+                .forEach { it.setExecutable(true, false) }
+        }
+    }
 }

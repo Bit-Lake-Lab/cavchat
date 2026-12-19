@@ -47,7 +47,8 @@ val appModule = module {
     single {
         CatalogRepository(
             settings = get(), platform = get(), engines = get(), http = get(),
-            bundled = { Res.readBytes("files/catalog.json").decodeToString() },
+            // nothing is bundled: the catalog comes from the hub, and the copy fetched last is kept
+            bundled = { CatalogRepository.EMPTY },
             scope = get(APP_SCOPE),
         )
     }
@@ -115,7 +116,11 @@ val appModule = module {
     viewModel { p -> com.bitlakelab.cavchat.ui.cavcode.CavCodeSessionViewModel(p[0], p[1], get()) }
     single { com.bitlakelab.cavchat.feature.voice.VoiceService(get(), get(), get(), get(), get(), get(), get(APP_SCOPE)) }
     // the catalog (and with it the engine) made after the launch options are in the settings
-    single { AppStartup({ get<CatalogRepository>() }, get(), get(), get(APP_SCOPE)) }
+    single {
+        AppStartup({ get<CatalogRepository>() }, get(), get(), get(APP_SCOPE)) {
+            getOrNull<com.bitlakelab.cavchat.models.PreviousStore>()?.migrate()
+        }
+    }
     viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { p -> ChatViewModel(p.get(), p.getOrNull(), get(), get(), get(), get(), get(), get(), get()) }
 }

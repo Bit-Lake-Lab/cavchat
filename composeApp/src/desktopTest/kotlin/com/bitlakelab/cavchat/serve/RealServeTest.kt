@@ -1,0 +1,91 @@
+package com.bitlakelab.cavchat.serve
+
+import com.bitlakelab.cavchat.catalog.parseCatalog
+import com.bitlakelab.cavchat.engine.RuntimeEvent
+import com.bitlakelab.cavchat.engine.serve.BundledMesh
+import com.bitlakelab.cavchat.engine.serve.ServeLocator
+import com.bitlakelab.cavchat.engine.serve.ServeMeshClient
+import com.bitlakelab.cavchat.engine.serve.SharedRuntime
+import com.bitlakelab.cavchat.engine.serve.serveHttpClient
+import com.bitlakelab.cavs.mesh.ChatEvent
+import com.bitlakelab.cavs.mesh.ChatMessage
+import com.bitlakelab.cavs.mesh.ChatRequest
+import com.bitlakelab.cavs.mesh.EnsureEvent
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * Against a real `cavs-mesh serve` and hub, when `CAVCHAT_MESH_BIN` names the binary and
+ * `CAVCHAT_TEST_HUB` the hub: starts serve in a folder of its own, downloads a small model, chats
+ * with it, removes it and stops serve. `CAVCHAT_TEST_MODEL` picks the model (default
+ * smollm2-135m-instruct). With `CAVCHAT_TEST_SPEECH=1` it also reads a sentence aloud with Kokoro
+ * and transcribes it with Parakeet.
+ */
+class RealServeTest {
+    @Test
+    fun downloadChatAndRemoveOnARealServe() {
+        val hub = System.getenv("CAVCHAT_TEST_HUB")?.takeIf { it.isNotBlank() } ?: return
+        val binary = BundledMesh.find() ?: return
+        val model = System.getenv("CAVCHAT_TEST_MODEL") ?: "smollm2-135m-instruct"
+        val folder = Files.createTempDirectory("cavchat-real-runtime").toFile()
+        File(folder, SharedRuntime.CONFIG_FILE).writeText("""{"source":"$hub"}""")
+        val http = serveHttpClient()
+        val locator = ServeLocator(folder, { binary }, http, requiredApi = binary.api, log = { println("serve: $it") })
+        val client = ServeMeshClient(locator, http)
+        try {
+            runBlocking {
+                val catalog = parseCatalog(client.hubCatalog()!!)
+                println("catalog: ${catalog.models.size} models, version ${catalog.version}")
+                assertTrue(catalog.models.any { it.model == model })
+                val e = locator.endpoint()
+                println("serve ${e.version} API ${e.api} at ${e.url}")
+
+                val events = async { withTimeout(300_000) { client.events().first { it is RuntimeEvent.Installed && it.models.any { m -> m.model == model } } } }
+                val pulled = withTimeout(300_000) { client.ensure(model).toList() }
+                val phases = pulled.filterIsInstance<EnsureEvent.Progress>().map { it.phase }.distinct()
+                println("phases: $phases")
+                assertTrue(pulled.last() is EnsureEvent.Ready)
+                events.await()
+                assertTrue(client.installed().any { it.model == model })
+
+                val stream = withTimeout(120_000) {
+                    client.chatStream(model, ChatRequest(listOf(ChatMessage.user("Say hello in one short sentence.")), maxTokens = 32)).toList()
+                }
+                val done = stream.last() as ChatEvent.Done
+                println("answer: ${done.response.text.trim()} (${done.response.completionTokens} tokens)")
+                assertTrue(done.response.text.isNotBlank())
+                println("device: ${client.deviceInfo()}")
+
+                client.remove(model)
+                assertTrue(client.installed().none { it.model == model })
+
+                if (System.getenv("CAVCHAT_TEST_SPEECH") == "1") {
+                    withTimeout(600_000) { client.ensure("kokoro-82m").toList() }
+                    val speech = client.speak("kokoro-82m", "The capital of France is Paris.", voice = "af_heart", speed = 1f)
+                    println("speech: ${speech.wav.size} bytes at ${speech.sampleRate} Hz")
+                    assertTrue(speech.wav.size > 10_000)
+                    withTimeout(600_000) { client.ensure("parakeet-tdt-0.6b-v3").toList() }
+                    val heard = client.transcribe("parakeet-tdt-0.6b-v3", speech.wav, language = "en", timestamps = true)
+                    println("heard: ${heard.text} (${heard.segments.size} segments)")
+                    assertTrue(heard.text.contains("Paris", ignoreCase = true))
+                    client.remove("kokoro-82m")
+                    client.remove("parakeet-tdt-0.6b-v3")
+                }
+            }
+        } finally {
+            locator.known()?.pid?.let { ProcessHandle.of(it).ifPresent { p -> p.destroy() } }
+            Thread.sleep(500)
+            println(File(folder, SharedRuntime.LOG_FILE).takeIf { it.exists() }?.readText()?.takeLast(2000))
+            folder.deleteRecursively()
+        }
+    }
+}
