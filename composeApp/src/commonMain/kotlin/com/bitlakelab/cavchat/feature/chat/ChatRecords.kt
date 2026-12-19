@@ -44,6 +44,23 @@ data class ToolCard(
 @Serializable
 data class ToolCallRecord(val id: String, val name: String, val argumentsJson: String)
 
+/**
+ * A video sent in a message, as the model takes it: stills ([frames], JPEG files under the
+ * conversation's folder) and, when it has one and the platform could read it, its sound ([audio],
+ * a WAV file).
+ */
+@Serializable
+data class VideoRecord(
+    val name: String,
+    val frames: List<String>,
+    val audio: String? = null,
+    val durationMs: Long = 0,
+)
+
+/** A text file sent in a message: its name and a copy of its text under the conversation's folder. */
+@Serializable
+data class FileRecord(val name: String, val path: String)
+
 @Serializable
 data class ChatMessageRecord(
     val id: String = newId(),
@@ -54,6 +71,9 @@ data class ChatMessageRecord(
     val images: List<String> = emptyList(),
     /** WAV files (paths under the conversation's folder). */
     val audio: List<String> = emptyList(),
+    val videos: List<VideoRecord> = emptyList(),
+    /** Text files, given to the model as text. */
+    val files: List<FileRecord> = emptyList(),
     val toolCalls: List<ToolCallRecord> = emptyList(),
     val toolCallId: String? = null,
     val toolName: String? = null,

@@ -19,6 +19,7 @@ actual fun rememberFilePicker(kind: PickKind, onPicked: (PickedFile) -> Unit): (
                 PickKind.Video -> setOf("mp4", "mov", "m4v", "webm", "mkv")
                 PickKind.Audio -> setOf("wav", "mp3", "m4a", "aac", "flac", "ogg")
                 PickKind.Document -> setOf("txt", "md", "pdf", "json", "csv", "html")
+                PickKind.Text -> TEXT_EXTENSIONS
                 PickKind.Json -> setOf("json")
                 PickKind.Any -> emptySet()
             }
@@ -56,3 +57,10 @@ internal fun guessMime(ext: String): String = when (ext.lowercase()) {
     "mov" -> "video/quicktime"
     else -> "application/octet-stream"
 }
+
+/** Text and source files a chat message can carry as text. */
+internal val TEXT_EXTENSIONS = setOf(
+    "txt", "md", "markdown", "csv", "tsv", "json", "jsonl", "xml", "html", "htm", "css", "yaml", "yml", "toml", "ini", "log",
+    "kt", "kts", "java", "py", "js", "mjs", "ts", "tsx", "jsx", "swift", "go", "rs", "c", "h", "cpp", "hpp", "cs", "rb",
+    "php", "sh", "zsh", "bash", "sql", "gradle", "properties", "tex", "srt", "vtt",
+)

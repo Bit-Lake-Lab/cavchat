@@ -134,7 +134,7 @@ fun CavCodeSessionScreen(vm: CavCodeSessionViewModel, onBack: () -> Unit, onSign
                 busy = running && ui.draft.isBlank(),
                 enabled = connected && view.info != null && !ui.sending,
                 onSend = vm::send, onStop = vm::stop,
-                images = false, audio = false,
+                capabilities = com.bitlakelab.cavchat.ui.chat.ComposerCapabilities(),
                 placeholder = if (running) "Steer CavCode…" else "Ask CavCode…",
                 extraActions = {
                     Pickers(ui.agents, view.info?.agent, ui.models, view.info?.model?.id, connected, vm::selectAgent, vm::selectModel)

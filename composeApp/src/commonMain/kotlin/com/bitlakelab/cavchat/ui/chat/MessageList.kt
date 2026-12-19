@@ -16,6 +16,8 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -204,6 +206,12 @@ private fun UserMessage(
             }
         }
         m.audio.forEach { p -> AudioClip(p, readMedia) }
+        if (m.videos.isNotEmpty() || m.files.isNotEmpty()) {
+            Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                m.videos.forEach { v -> VideoThumb(v, readMedia) }
+                m.files.forEach { f -> FileChip(f.name) }
+            }
+        }
         if (editing && onEdit != null) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(10.dp)) {
@@ -231,6 +239,45 @@ private fun UserMessage(
             Row(Modifier.height(32.dp).alpha(if (show) 1f else 0f)) {
                 ActionIcon(Icons.Outlined.ContentCopy, "Copy", enabled = show) { copy(m.text) }
                 if (editable && onEdit != null) ActionIcon(Icons.Outlined.Edit, "Edit", enabled = show, tag = "edit") { draft = m.text; editing = true }
+            }
+        }
+    }
+}
+
+/** A video sent in a message: its first still, its length and how many stills the model saw. */
+@Composable
+private fun VideoThumb(v: com.bitlakelab.cavchat.feature.chat.VideoRecord, readMedia: (String) -> ByteArray?) {
+    val bmp = remember(v) { v.frames.firstOrNull()?.let(readMedia)?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() } }
+    Box(Modifier.size(width = 200.dp, height = 132.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("message-video")) {
+        if (bmp != null) Image(bmp, "Video: ${v.name}", contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+        Surface(
+            shape = RoundedCornerShape(8.dp), color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f),
+            contentColor = androidx.compose.ui.graphics.Color.White,
+            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
+        ) {
+            Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Movie, null, Modifier.size(14.dp))
+                val secs = (v.durationMs + 500) / 1000
+                Text(
+                    " " + (if (secs > 0) "${secs / 60}:${(secs % 60).toString().padStart(2, '0')} · " else "") +
+                        "${v.frames.size} stills" + if (v.audio != null) " · sound" else "",
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+    }
+}
+
+/** A text file sent in a message. */
+@Composable
+private fun FileChip(name: String) {
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.testTag("message-file")) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Description, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
+                Text("Text file", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

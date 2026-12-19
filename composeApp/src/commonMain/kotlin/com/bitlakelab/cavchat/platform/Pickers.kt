@@ -5,7 +5,8 @@ import androidx.compose.runtime.Composable
 /** A file the user picked or captured, read into memory. Images are JPEG or PNG, at most ~2K a side. */
 class PickedFile(val name: String, val mime: String, val bytes: ByteArray)
 
-enum class PickKind { Image, Video, Audio, Document, Json, Any }
+/** [Text]: plain text and source files, attached to a chat message as text. */
+enum class PickKind { Image, Video, Audio, Document, Text, Json, Any }
 
 /** Returns a function that opens the platform's picker for [kind]; [onPicked] runs on the main thread. */
 @Composable

@@ -12,6 +12,22 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +39,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -68,11 +83,24 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 val ConversationMaxWidth = 760.dp
 
 /**
+ * What the composer offers for the model in use: one button for each kind of attachment the model
+ * takes (images, videos, audio), and text files for any model.
+ */
+data class ComposerCapabilities(
+    val images: Boolean = false,
+    val video: Boolean = false,
+    val audio: Boolean = false,
+    val files: Boolean = false,
+)
+
+/**
  * The chat input, docked under the conversation: a rounded box that grows to about eight lines,
- * "+" for attachments when the model takes them (images from the gallery, the camera or a file;
- * an audio file or a recording), feature buttons ([extraActions]: dictation…), and send, which
- * turns into stop while an answer is written. Enter sends and Shift+Enter breaks the line on a
- * physical keyboard. When [enabled] is false the box says why ([placeholder]).
+ * a row of buttons for what the model takes ([capabilities]: an image or a photo, a video, a
+ * voice message or an audio file, a text file), the feature buttons ([extraActions]: thinking,
+ * skills; [trailingActions]: dictation), and send, which turns into stop while an answer is
+ * written. Enter sends and Shift+Enter breaks the line on a physical keyboard. When [enabled] is
+ * false the box says why ([placeholder]). Attachments the model does not take ([isSupported])
+ * show greyed. [working] is a note while an attachment is being read (a video).
  */
 @Composable
 fun Composer(
@@ -85,27 +113,38 @@ fun Composer(
     enabled: Boolean,
     onSend: () -> Unit,
     onStop: () -> Unit,
-    images: Boolean,
-    audio: Boolean,
+    capabilities: ComposerCapabilities,
     placeholder: String,
     modifier: Modifier = Modifier,
     footnote: String? = null,
+    onPickVideo: ((PickedFile) -> Unit)? = null,
+    onError: (String) -> Unit = {},
+    isSupported: (PendingAttachment) -> Boolean = { true },
+    working: String? = null,
     extraActions: @Composable RowScope.() -> Unit = {},
+    trailingActions: @Composable RowScope.() -> Unit = {},
 ) {
     val pickImage = rememberFilePicker(PickKind.Image) { f -> onAttach(f.asAttachment(PendingAttachment.Kind.Image)) }
     val camera = rememberCameraCapture { f -> onAttach(f.asAttachment(PendingAttachment.Kind.Image)) }
+    val pickVideo = rememberFilePicker(PickKind.Video) { f -> onPickVideo?.invoke(f) }
     val pickAudio = rememberFilePicker(PickKind.Audio) { f ->
-        onAttach(PendingAttachment(PendingAttachment.Kind.Audio, f.name, "audio/wav", com.bitlakelab.cavchat.media.AudioFiles.toWav(f.bytes, f.mime) ?: f.bytes))
+        val wav = com.bitlakelab.cavchat.media.AudioFiles.toWav(f.bytes, f.mime)
+        if (wav != null) onAttach(PendingAttachment(PendingAttachment.Kind.Audio, f.name, "audio/wav", wav))
+        else onError("\u201C${f.name}\u201D could not be read as audio.")
+    }
+    val pickText = rememberFilePicker(PickKind.Text) { f ->
+        try { onAttach(Attachments.textFile(f)) } catch (e: Attachments.Failed) { onError(e.message.orEmpty()) }
     }
     val recorder = com.bitlakelab.cavchat.media.rememberAudioRecorder()
     val askMic = com.bitlakelab.cavchat.media.rememberMicPermission()
     val recording by recorder.recording.collectAsStateWithLifecycle()
-    val canSend = enabled && !busy && (text.isNotBlank() || attachments.isNotEmpty())
+    val canSend = enabled && !busy && working == null && (text.isNotBlank() || attachments.any(isSupported))
     val state = rememberEnterSendState(text)
     val send by rememberUpdatedState(onSend)
     val sendable by rememberUpdatedState(canSend)
     val textChanged by rememberUpdatedState(onText)
     val colors = MaterialTheme.colorScheme
+    val attachEnabled = enabled && !busy && !recording && working == null
 
     Column(
         modifier.fillMaxWidth().imePadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
@@ -117,11 +156,14 @@ fun Composer(
             modifier = Modifier.widthIn(max = ConversationMaxWidth).fillMaxWidth().testTag("composer"),
         ) {
             Column(Modifier.padding(6.dp)) {
-                if (attachments.isNotEmpty()) {
+                if (attachments.isNotEmpty() || working != null) {
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()).padding(start = 6.dp, top = 6.dp, end = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) { attachments.forEach { a -> AttachmentChip(a) { onRemove(a) } } }
+                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        attachments.forEach { a -> AttachmentChip(a, supported = isSupported(a)) { onRemove(a) } }
+                        if (working != null) WorkingChip(working)
+                    }
                 }
                 BasicTextField(
                     value = state.field,
@@ -143,19 +185,39 @@ fun Composer(
                     },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (images || audio) {
-                        AttachMenu(
-                            enabled = enabled && !busy && !recording,
-                            onImage = pickImage.takeIf { images }, onCamera = camera.takeIf { images },
-                            onAudioFile = pickAudio.takeIf { audio },
-                            onRecord = if (audio) ({ askMic { granted -> if (granted) recorder.start() } }) else null,
-                        )
-                    }
                     if (recording) {
-                        RecordingPill(recorder) { wav -> onAttach(PendingAttachment(PendingAttachment.Kind.Audio, "Recording", "audio/wav", wav)) }
+                        RecordingPill(recorder) { wav -> onAttach(PendingAttachment(PendingAttachment.Kind.Audio, "Voice message", "audio/wav", wav)) }
+                    } else {
+                        if (capabilities.images) {
+                            if (camera != null) {
+                                MenuButton(Icons.Outlined.Image, "Add an image", "attach-image", attachEnabled) { close ->
+                                    DropdownMenuItem(text = { Text("Photo or image") }, leadingIcon = { Icon(Icons.Outlined.Image, null) }, onClick = { close(); pickImage() })
+                                    DropdownMenuItem(text = { Text("Take a photo") }, leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null) }, onClick = { close(); camera() })
+                                }
+                            } else {
+                                ComposerButton(Icons.Outlined.Image, "Add an image", "attach-image", attachEnabled, pickImage)
+                            }
+                        }
+                        if (capabilities.video && onPickVideo != null) {
+                            ComposerButton(Icons.Outlined.Movie, if (capabilities.audio) "Add a video (pictures and sound)" else "Add a video", "attach-video", attachEnabled, pickVideo)
+                        }
+                        if (capabilities.audio) {
+                            MenuButton(Icons.Outlined.GraphicEq, "Add audio", "attach-audio", attachEnabled) { close ->
+                                DropdownMenuItem(
+                                    text = { Text("Record a voice message") }, leadingIcon = { Icon(Icons.Outlined.Mic, null) },
+                                    onClick = { close(); askMic { granted -> if (granted && !recorder.start()) onError("The microphone is not available.") } },
+                                    modifier = Modifier.testTag("record"),
+                                )
+                                DropdownMenuItem(text = { Text("Audio file") }, leadingIcon = { Icon(Icons.Outlined.AudioFile, null) }, onClick = { close(); pickAudio() })
+                            }
+                        }
+                        if (capabilities.files) {
+                            ComposerButton(Icons.Outlined.AttachFile, "Add a text file", "attach-file", attachEnabled, pickText)
+                        }
                     }
                     extraActions()
                     Spacer(Modifier.weight(1f))
+                    trailingActions()
                     if (busy) {
                         FilledIconButton(
                             onClick = onStop, modifier = Modifier.size(36.dp).testTag("stop"),
@@ -183,35 +245,36 @@ fun Composer(
     }
 }
 
+/** An icon button of the composer, with its name as a tooltip (hover, or a long press). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AttachMenu(
-    enabled: Boolean,
-    onImage: (() -> Unit)?,
-    onCamera: (() -> Unit)?,
-    onAudioFile: (() -> Unit)?,
-    onRecord: (() -> Unit)?,
-) {
+fun ComposerButton(icon: ImageVector, label: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(40.dp).testTag(tag)) { Icon(icon, label, Modifier.size(22.dp)) }
+    }
+}
+
+/** A composer button that opens a short menu ([items] gets the function that closes it). */
+@Composable
+private fun MenuButton(icon: ImageVector, label: String, tag: String, enabled: Boolean, items: @Composable (close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.testTag("attach")) {
-            Icon(Icons.Outlined.Add, "Add photos or audio")
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            onImage?.let { f ->
-                DropdownMenuItem(text = { Text("Photo or image") }, leadingIcon = { Icon(Icons.Outlined.Image, null) }, onClick = { open = false; f() })
-            }
-            onCamera?.let { f ->
-                DropdownMenuItem(text = { Text("Take a photo") }, leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null) }, onClick = { open = false; f() })
-            }
-            onAudioFile?.let { f ->
-                DropdownMenuItem(text = { Text("Audio file") }, leadingIcon = { Icon(Icons.Outlined.AudioFile, null) }, onClick = { open = false; f() })
-            }
-            onRecord?.let { f ->
-                DropdownMenuItem(
-                    text = { Text("Record audio") }, leadingIcon = { Icon(Icons.Outlined.Mic, null) },
-                    onClick = { open = false; f() }, modifier = Modifier.testTag("record"),
-                )
-            }
+        ComposerButton(icon, label, tag, enabled) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) { items { open = false } }
+    }
+}
+
+@Composable
+private fun WorkingChip(text: String) {
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(width = 168.dp, height = 64.dp).testTag("attachment-working")) {
+        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 2)
         }
     }
 }
@@ -241,19 +304,37 @@ private fun RecordingPill(recorder: com.bitlakelab.cavchat.media.AudioRecorder, 
 private fun PickedFile.asAttachment(kind: PendingAttachment.Kind) = PendingAttachment(kind, name, mime, bytes)
 
 @Composable
-private fun AttachmentChip(a: PendingAttachment, onRemove: () -> Unit) {
-    Box {
-        if (a.kind == PendingAttachment.Kind.Image) {
-            val bmp = remember(a) { runCatching { a.bytes.decodeToImageBitmap() }.getOrNull() }
-            if (bmp != null) Image(bmp, a.name, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)))
-        } else {
-            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(64.dp)) {
+private fun AttachmentChip(a: PendingAttachment, supported: Boolean, onRemove: () -> Unit) {
+    Box(Modifier.alpha(if (supported) 1f else 0.38f).testTag(if (supported) "attachment" else "attachment-unsupported")) {
+        when (a.kind) {
+            PendingAttachment.Kind.Image, PendingAttachment.Kind.Video -> {
+                val bmp = remember(a) { runCatching { a.bytes.decodeToImageBitmap() }.getOrNull() }
+                Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+                    if (bmp != null) Image(bmp, a.name, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp))
+                    if (a.kind == PendingAttachment.Kind.Video) {
+                        Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.55f), modifier = Modifier.size(26.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.PlayArrow, "Video: ${a.name}", Modifier.size(18.dp), tint = Color.White) }
+                        }
+                    }
+                }
+            }
+            PendingAttachment.Kind.Audio -> Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(64.dp)) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.GraphicEq, a.name) }
+            }
+            PendingAttachment.Kind.Text -> Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.height(64.dp).widthIn(min = 120.dp, max = 200.dp)) {
+                Row(Modifier.padding(start = 10.dp, end = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Description, null, Modifier.size(22.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(a.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Text file", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.inverseSurface, modifier = Modifier.align(Alignment.TopEnd).padding(2.dp).size(20.dp)) {
             IconButton(onClick = onRemove, modifier = Modifier.size(20.dp)) {
-                Icon(Icons.Outlined.Close, "Remove", Modifier.size(12.dp), tint = MaterialTheme.colorScheme.inverseOnSurface)
+                Icon(Icons.Outlined.Close, "Remove ${a.name}", Modifier.size(12.dp), tint = MaterialTheme.colorScheme.inverseOnSurface)
             }
         }
     }

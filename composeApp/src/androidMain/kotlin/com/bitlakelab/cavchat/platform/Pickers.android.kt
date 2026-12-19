@@ -43,6 +43,8 @@ actual fun rememberFilePicker(kind: PickKind, onPicked: (PickedFile) -> Unit): (
             val types = when (kind) {
                 PickKind.Audio -> arrayOf("audio/*")
                 PickKind.Document -> arrayOf("text/*", "application/pdf", "application/json", "application/octet-stream")
+                // source files often come as octet-stream: the app checks the bytes are text
+                PickKind.Text -> arrayOf("text/*", "application/json", "application/xml", "application/x-yaml", "application/javascript", "application/x-sh", "application/octet-stream")
                 PickKind.Json -> arrayOf("application/json", "text/*", "application/octet-stream")
                 else -> arrayOf("*/*")
             }

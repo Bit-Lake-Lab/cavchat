@@ -88,6 +88,30 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun videosGoAsStillsAndSoundAndTextFilesAsText() = runTest {
+        val (_, vm) = readyChat("vision")
+        val still = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 9)
+        val wav = com.bitlakelab.cavchat.media.Wav.encodePcm16(ShortArray(1600), 16000)
+        val video = PendingAttachment(
+            PendingAttachment.Kind.Video, "clip.mp4", "image/jpeg", still, frames = listOf(still, still, still), audio = wav, durationMs = 3_000,
+        )
+        val file = PendingAttachment(PendingAttachment.Kind.Text, "notes.md", "text/plain", "# Plan\nShip it".encodeToByteArray())
+        vm.send("Sum it up", listOf(video, file))
+        vm.busy.first { !it }
+        val user = vm.conversation.value.messages.first()
+        val v = user.videos.single()
+        assertEquals(3, v.frames.size)
+        assertNotNull(v.audio)
+        assertEquals("notes.md", user.files.single().name)
+        assertEquals("# Plan\nShip it", vm.readMedia(user.files.single().path)!!.decodeToString())
+        // the fake engine counts what it was given: three stills and one clip
+        val answer = vm.conversation.value.messages.last().text
+        assertTrue(answer.contains("3 image"), answer)
+        assertTrue(answer.contains("1 audio"), answer)
+        assertTrue(answer.contains("notes.md"), answer)
+    }
+
+    @Test
     fun configChangesAreKeptPerModel() = runTest {
         val (app, vm) = readyChat()
         val e = app.catalog.entry("chat")!!

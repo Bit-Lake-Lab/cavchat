@@ -121,6 +121,8 @@ actual fun rememberFilePicker(kind: PickKind, onPicked: (PickedFile) -> Unit): (
                     PickKind.Audio -> listOf(UTTypeAudio)
                     PickKind.Video -> listOf(UTTypeMovie)
                     PickKind.Document -> listOf(UTTypeText, UTTypePDF, UTTypeJSON)
+                    // plain text, source code and JSON all conform to public.text
+                    PickKind.Text -> listOf(UTTypeText)
                     PickKind.Json -> listOf(UTTypeJSON, UTTypeText)
                     else -> listOf(UTTypeItem)
                 }

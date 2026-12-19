@@ -16,6 +16,8 @@ import com.bitlakelab.cavchat.feature.chat.LiveConversation
 import com.bitlakelab.cavchat.feature.chat.Conversation
 import com.bitlakelab.cavchat.feature.chat.ConversationStore
 import com.bitlakelab.cavchat.feature.chat.ConversationSummary
+import com.bitlakelab.cavchat.feature.chat.FileRecord
+import com.bitlakelab.cavchat.feature.chat.VideoRecord
 import com.bitlakelab.cavchat.feature.chat.MessageRole
 import com.bitlakelab.cavchat.feature.chat.RunUpdate
 import com.bitlakelab.cavchat.feature.chat.ToolCallRecord
@@ -38,8 +40,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** An attachment waiting in the composer. */
-class PendingAttachment(val kind: Kind, val name: String, val mime: String, val bytes: ByteArray) {
-    enum class Kind { Image, Audio }
+/**
+ * Something attached to the message being written. [bytes]: the image, the WAV, the text (UTF-8),
+ * or a video's first still; a video also carries its [frames] and its sound ([audio], WAV).
+ */
+class PendingAttachment(
+    val kind: Kind,
+    val name: String,
+    val mime: String,
+    val bytes: ByteArray,
+    val frames: List<ByteArray> = emptyList(),
+    val audio: ByteArray? = null,
+    val durationMs: Long = 0,
+) {
+    enum class Kind { Image, Audio, Video, Text }
 }
 
 /**
@@ -141,7 +155,20 @@ open class ChatViewModel(
         val audio = attachments.filter { it.kind == PendingAttachment.Kind.Audio }.mapIndexed { i, a ->
             store.saveAttachment(c.taskId, c.id, "$msgId-a$i.wav", a.bytes)
         }
-        val user = ChatMessageRecord(id = msgId, role = MessageRole.User, text = text.trim(), images = images, audio = audio)
+        val videos = attachments.filter { it.kind == PendingAttachment.Kind.Video }.mapIndexed { i, a ->
+            VideoRecord(
+                name = a.name,
+                frames = a.frames.mapIndexed { f, jpeg -> store.saveAttachment(c.taskId, c.id, "$msgId-v$i-$f.jpg", jpeg) },
+                audio = a.audio?.let { store.saveAttachment(c.taskId, c.id, "$msgId-v$i.wav", it) },
+                durationMs = a.durationMs,
+            )
+        }
+        val files = attachments.filter { it.kind == PendingAttachment.Kind.Text }.mapIndexed { i, a ->
+            FileRecord(a.name, store.saveAttachment(c.taskId, c.id, "$msgId-f$i.txt", a.bytes))
+        }
+        val user = ChatMessageRecord(
+            id = msgId, role = MessageRole.User, text = text.trim(), images = images, audio = audio, videos = videos, files = files,
+        )
         c = c.copy(
             modelId = entry.id,
             title = if (c.messages.none { it.role == MessageRole.User }) titleFrom(text.ifBlank { attachments.first().name }) else c.title,
@@ -308,8 +335,8 @@ open class ChatViewModel(
             }
             val lastUser = c.messages.lastOrNull { it.role == MessageRole.User }
             val media = buildList {
-                if (lastUser?.images?.isNotEmpty() == true) add(Capability.IMAGE)
-                if (lastUser?.audio?.isNotEmpty() == true) add(Capability.AUDIO)
+                if (lastUser?.images?.isNotEmpty() == true || lastUser?.videos?.isNotEmpty() == true) add(Capability.IMAGE)
+                if (lastUser?.audio?.isNotEmpty() == true || lastUser?.videos?.any { it.audio != null } == true) add(Capability.AUDIO)
             }
             if (media.isNotEmpty() && RuntimeSupport.isUnsupported(t)) {
                 media.forEach { support.markUnsupported(entry.id, it) }

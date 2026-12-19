@@ -45,6 +45,11 @@ fun DictateButton(enabled: Boolean, onText: (String) -> Unit) {
     val requests = koinInject<LaunchRequests>()
     val system = rememberSystemDictation(settings.language, onText) { voice.fail(it) }
     val useSystem = settings.asrEngine == VoiceService.SYSTEM && system != null
+    val manager = koinInject<com.bitlakelab.cavchat.models.ModelManager>()
+    val status by manager.status.collectAsStateWithLifecycle()
+    // shown when something can listen: the platform's dictation, or a speech-to-text model here
+    val available = useSystem || remember(status) { voice.asrModels().any { manager.isInstalled(it.id) } } ||
+        requests.hasDictation
     val recorder = rememberAudioRecorder()
     val askMic = rememberMicPermission()
     val recording by recorder.recording.collectAsStateWithLifecycle()
@@ -75,6 +80,7 @@ fun DictateButton(enabled: Boolean, onText: (String) -> Unit) {
     }
 
     when {
+        !available -> Unit
         working -> CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
         recording -> IconButton(
             onClick = { recorder.stop()?.let(::transcribe) },
@@ -88,6 +94,6 @@ fun DictateButton(enabled: Boolean, onText: (String) -> Unit) {
                 else askMic { granted -> if (!(granted && recorder.start())) voice.fail("The microphone is not available.") }
             },
             enabled = enabled, modifier = Modifier.testTag("dictate"),
-        ) { Icon(Icons.Outlined.KeyboardVoice, "Dictate") }
+        ) { Icon(Icons.Outlined.KeyboardVoice, "Dictate", Modifier.size(22.dp)) }
     }
 }
