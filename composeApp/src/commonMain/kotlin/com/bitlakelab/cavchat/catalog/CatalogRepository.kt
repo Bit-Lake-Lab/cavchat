@@ -42,6 +42,14 @@ class CatalogRepository(
 
     /** Names the source serves (from the runtime's catalog), by model name without the version. */
     val served: StateFlow<Map<String, RemoteModel>> = _served.asStateFlow()
+
+    private val _runtimeUpdates = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * Catalog ids the runtime says have a newer version than the one installed (the shared
+     * runtime's `update_available`, which also covers references that are not versions).
+     */
+    val runtimeUpdates: StateFlow<Set<String>> = _runtimeUpdates.asStateFlow()
     val refreshState: StateFlow<RefreshState> = _refresh.asStateFlow()
 
     private val _catalog = MutableStateFlow(Catalog())
@@ -66,12 +74,20 @@ class CatalogRepository(
         recompute()
     }
 
-    /** Fetches the catalog from the configured URL and asks the runtime what the source serves. */
+    /**
+     * Fetches the catalog: from a catalog URL or file the settings name (launch options, scripts),
+     * else from the runtime, which reads the hub's unified catalog, else from the source's URL
+     * (a runtime that cannot read it). Offline, the copy the app has stays.
+     */
     suspend fun refresh(): RefreshState {
         _refresh.value = RefreshState.Running
-        val url = settings.catalogUrl
+        val explicit = settings.settings.value.catalogUrl.isNotBlank()
+        val fromRuntime = if (explicit) Result.success(null) else runCatching { engines.client.hubCatalog() }
+        val url = if (!explicit && fromRuntime.getOrNull() != null) "the model runtime" else settings.catalogUrl
         val result = runCatching {
-            val text = if (url.startsWith("/") || url.startsWith("file:")) {
+            val text = if (!explicit && (fromRuntime.isFailure || fromRuntime.getOrNull() != null)) {
+                fromRuntime.getOrThrow()!!
+            } else if (url.startsWith("/") || url.startsWith("file:")) {
                 // a catalog file on this machine (desktop, the iOS simulator)
                 Files.readText(url.removePrefix("file://").removePrefix("file:")) ?: error("cannot read $url")
             } else {
@@ -85,7 +101,8 @@ class CatalogRepository(
                 response.bodyAsText()
             }
             val parsed = parseCatalog(text)
-            check(parsed.models.isNotEmpty()) { "the catalog at $url lists no models" }
+            check(parsed.models.isNotEmpty()) { "the catalog from $url lists no models" }
+            _runtimeUpdates.value = if (url == "the model runtime") UnifiedCatalog.updatesIn(text) else emptySet()
             Files.writeText(cachePath, text)
             base.value = parsed
             recompute()

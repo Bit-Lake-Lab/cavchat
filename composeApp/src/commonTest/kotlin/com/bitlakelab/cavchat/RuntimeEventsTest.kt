@@ -1,6 +1,5 @@
 package com.bitlakelab.cavchat
 
-import com.bitlakelab.cavchat.engine.DemoMeshClient
 import com.bitlakelab.cavchat.engine.MeshClient
 import com.bitlakelab.cavchat.engine.RuntimeEvent
 import com.bitlakelab.cavchat.models.ModelStatus
@@ -19,7 +18,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** A runtime another app uses too: what that app does arrives as events. */
-private class SharedRuntime : MeshClient by DemoMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1) {
+private class SharedRuntime : MeshClient by FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1) {
     var installedNow = listOf<InstalledModel>()
     val other = MutableSharedFlow<RuntimeEvent>(extraBufferCapacity = 64)
     override val kind = "shared"
@@ -91,7 +90,7 @@ class RuntimeEventsTest {
 
     @Test
     fun theDemoEngineReportsItsOwnDownloads() = runTest {
-        val demo = DemoMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1)
+        val demo = FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1)
         val events = backgroundScope.async { demo.events().take(2 + 16 + 4 + 1).toList() }
         testScheduler.runCurrent()
         demo.ensure("m").collect {}

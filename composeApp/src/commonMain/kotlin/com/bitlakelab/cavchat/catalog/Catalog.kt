@@ -304,6 +304,19 @@ object UnifiedCatalog {
         )
     }
 
+    /** The ids the shared runtime's copy of the catalog marks `update_available`. */
+    fun updatesIn(text: String): Set<String> = runCatching {
+        val root = CatalogJson.parseToJsonElement(text).jsonObject
+        (root["models"] as? JsonArray).orEmptyList().mapNotNull { m ->
+            val o = m as? JsonObject ?: return@mapNotNull null
+            o.string("id")?.takeIf { (o["update_available"] as? JsonPrimitive)?.booleanOrNull == true }
+        }.toSet()
+    }.getOrDefault(emptySet())
+
+    /** The version a reference names: `gemma-4-e4b-it@v2#gguf` -> `v2`; null when it names none. */
+    fun versionOf(ref: String): String? =
+        ref.substringAfter('@', "").substringBefore('#').takeIf { it.matches(Regex("v\\d+")) }
+
     /** The former catalog's task ids for what a model of [kind] with [capabilities] does. */
     fun tasksFor(kind: String, capabilities: List<String>): List<String> = when (kind) {
         ModelKind.CHAT -> buildList {

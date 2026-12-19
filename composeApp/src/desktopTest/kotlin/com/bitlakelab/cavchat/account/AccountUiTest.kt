@@ -1,5 +1,6 @@
 package com.bitlakelab.cavchat.account
 
+import com.bitlakelab.cavchat.fakeEngine
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
@@ -24,7 +25,6 @@ import com.bitlakelab.cavchat.Route
 import com.bitlakelab.cavchat.di.initKoin
 import com.bitlakelab.cavchat.platform.PlatformActions
 import com.bitlakelab.cavchat.platform.desktopModule
-import com.bitlakelab.cavchat.settings.EngineMode
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import org.koin.mp.KoinPlatform
@@ -74,9 +74,8 @@ class AccountUiTest {
     private fun ComposeUiTest.start(route: Route): Started {
         val dir = Files.createTempDirectory("cavchat-account-ui").toString()
         System.setProperty("cavchat.dataDir", dir)
-        File(dir, "settings.json").writeText("""{"engineMode":"Demo"}""")
         val values = mapOf("account-api" to server.url, "account-web" to server.url, "account-firebase" to server.url)
-        initKoin(desktopModule, LaunchOptions(route = route, engine = EngineMode.Demo, values = values))
+        initKoin(desktopModule, LaunchOptions(route = route, values = values), fakeEngine())
         val koin = KoinPlatform.getKoin()
         val endpoints = koin.get<AccountEndpoints>()
         val http = koin.get<io.ktor.client.HttpClient>()

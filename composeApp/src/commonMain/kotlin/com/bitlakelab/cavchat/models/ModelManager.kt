@@ -8,7 +8,9 @@ import com.bitlakelab.cavchat.catalog.Capability
 import com.bitlakelab.cavchat.catalog.CatalogEntry
 import com.bitlakelab.cavchat.catalog.CatalogRepository
 import com.bitlakelab.cavchat.catalog.DeviceFit
+import com.bitlakelab.cavchat.catalog.UnifiedCatalog
 import com.bitlakelab.cavchat.engine.EngineManager
+import com.bitlakelab.cavchat.engine.EnsureArgs
 import com.bitlakelab.cavchat.engine.RuntimeEvent
 import com.bitlakelab.cavs.mesh.InstalledModel
 import com.bitlakelab.cavchat.platform.Platform
@@ -23,6 +25,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.emitAll
@@ -35,7 +40,8 @@ sealed interface ModelStatus {
     data class Downloading(val phase: String, val done: Long, val total: Long) : ModelStatus {
         val fraction: Float? get() = if (phase == "fetch" && total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
     }
-    data class Installed(val bytesOnDisk: Long, val loaded: Boolean, val manifestId: String) : ModelStatus
+    /** [version]: the version installed (`v2`), empty when the runtime does not say. */
+    data class Installed(val bytesOnDisk: Long, val loaded: Boolean, val manifestId: String, val version: String = "") : ModelStatus
     data class Failed(val message: String) : ModelStatus
 }
 
@@ -79,6 +85,27 @@ class ModelManager(
 
     /** Whether the runtime's events reach the app (desktop: the link to the shared runtime is up). */
     val connected: StateFlow<Boolean> = _connected.asStateFlow()
+
+    /**
+     * The installed models whose catalog entry has moved to a newer version: the runtime says so,
+     * or the installed version differs from the one the catalog's reference names. [update]
+     * downloads it.
+     */
+    val updates: StateFlow<Set<String>> = combine(_status, catalog.catalog, catalog.runtimeUpdates) { st, c, fromRuntime ->
+        c.models.filter { e ->
+            val s = st[e.id] as? ModelStatus.Installed ?: return@filter false
+            val wanted = e.ref?.let(UnifiedCatalog::versionOf)
+            e.id in fromRuntime || (wanted != null && s.version.isNotEmpty() && s.version != wanted)
+        }.map { it.id }.toSet()
+    }.stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    fun updateAvailable(entry: CatalogEntry): Boolean = entry.id in updates.value
+
+    /** Downloads the catalog's newer version of an installed model (see [updates]). */
+    fun update(entry: CatalogEntry) {
+        val o = ensureOptions(entry)
+        download(entry, o.copy(engineArgs = o.engineArgs + (EnsureArgs.UPDATE to "1")))
+    }
 
     /** Downloads the runtime reports (any app's), by catalog id, until they end. */
     private val activePulls = MutableStateFlow<Set<String>>(emptySet())
@@ -187,7 +214,7 @@ class ModelManager(
                 val i = byName[CatalogRepository.modelName(e.model)] ?: byName[e.id]
                 e.id to when {
                     current is ModelStatus.Downloading && (jobs[e.id]?.isActive == true || e.id in pulling) -> current
-                    i != null -> ModelStatus.Installed(i.bytesOnDisk, i.loaded || e.id in _resident.value, i.manifestId)
+                    i != null -> ModelStatus.Installed(i.bytesOnDisk, i.loaded || e.id in _resident.value, i.manifestId, versionOf(i))
                     current is ModelStatus.Failed -> current
                     else -> ModelStatus.NotInstalled
                 }
@@ -226,11 +253,13 @@ class ModelManager(
     }
 
     /** Starts (or joins) the download of [entry]. The licence must have been accepted. */
-    fun download(entry: CatalogEntry) {
+    fun download(entry: CatalogEntry) = download(entry, ensureOptions(entry))
+
+    private fun download(entry: CatalogEntry, options: EnsureOptions) {
         if (jobs[entry.id]?.isActive == true) return
         jobs[entry.id] = scope.launch {
             try {
-                prepare(entry).collect {}
+                prepare(entry, options).collect {}
             } catch (e: CancellationException) {
                 set(entry.id, ModelStatus.NotInstalled)
                 refresh()
@@ -288,11 +317,10 @@ class ModelManager(
                     set(entry.id, ModelStatus.Downloading(ev.phase, ev.done, ev.total))
                 }
                 is EnsureEvent.Ready -> {
-                    val bytes = runCatching { engines.client.installed() }.getOrNull()
+                    val installed = runCatching { engines.client.installed() }.getOrNull()
                         ?.firstOrNull { CatalogRepository.modelName(it.model) == CatalogRepository.modelName(entry.model) }
-                        ?.bytesOnDisk ?: ev.bytesFetched
                     loadedOn.update { it + (entry.id to ev.device) }
-                    set(entry.id, ModelStatus.Installed(bytes, true, ev.manifestId))
+                    set(entry.id, ModelStatus.Installed(installed?.bytesOnDisk ?: ev.bytesFetched, true, ev.manifestId, installed?.let(::versionOf).orEmpty()))
                 }
             }
         }
@@ -317,6 +345,13 @@ class ModelManager(
     companion object {
         /** The context the app asks for at most: enough for every feature, kind to phone memory. */
         const val MAX_CONTEXT = 8192
+
+        /**
+         * The version an installed model is at: the shared runtime gives it (`v2`); the embedded
+         * one names the model by the reference it resolved (`gemma-4-e4b-it@v2#…`).
+         */
+        fun versionOf(i: InstalledModel): String =
+            UnifiedCatalog.versionOf(i.model) ?: i.manifestId.takeIf { it.matches(Regex("v\\d+")) }.orEmpty()
 
         /** How long to wait before listening to the runtime's events again after they stopped. */
         const val EVENTS_RETRY_MS = 1_000L

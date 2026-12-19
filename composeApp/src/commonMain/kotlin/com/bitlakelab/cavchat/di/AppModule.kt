@@ -5,6 +5,7 @@ import com.bitlakelab.cavchat.LaunchOptions
 import com.bitlakelab.cavchat.LaunchRequests
 import com.bitlakelab.cavchat.catalog.CatalogRepository
 import com.bitlakelab.cavchat.engine.EngineManager
+import com.bitlakelab.cavchat.engine.RuntimeOpener
 import com.bitlakelab.cavchat.engine.RuntimeSupport
 import com.bitlakelab.cavchat.resources.Res
 import com.bitlakelab.cavchat.settings.SettingsRepository
@@ -32,7 +33,9 @@ val APP_SCOPE = named("appScope")
 val appModule = module {
     single(APP_SCOPE) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single { SettingsRepository(get()) }
-    single { EngineManager(get(), get(), get(APP_SCOPE)) }
+    // the platform's runtime: a platform module may provide its own opener (desktop: the shared
+    // runtime); phones use the runtime embedded in the app
+    single { EngineManager(get(), get(), get(APP_SCOPE), (getOrNull<RuntimeOpener>() ?: RuntimeOpener.Embedded)::open) }
     single {
         HttpClient {
             install(HttpTimeout) {
@@ -118,8 +121,9 @@ val appModule = module {
 }
 
 /** Starts Koin with the platform's module (which provides [com.bitlakelab.cavchat.platform.Platform]). */
-fun initKoin(platformModule: Module, options: LaunchOptions = LaunchOptions()): KoinApplication {
-    val app = startKoin { modules(platformModule, appModule) }
+fun initKoin(platformModule: Module, options: LaunchOptions = LaunchOptions(), vararg overrides: Module): KoinApplication {
+    // [overrides] replace what the modules before them provide (tests: a fake runtime)
+    val app = startKoin { modules(listOf(platformModule, appModule) + overrides) }
     app.koin.get<AppStartup>().start(options)
     return app
 }

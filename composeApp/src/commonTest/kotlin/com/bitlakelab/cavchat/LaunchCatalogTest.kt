@@ -2,7 +2,6 @@ package com.bitlakelab.cavchat
 
 import com.bitlakelab.cavs.mesh.EnsureEvent
 import com.bitlakelab.cavs.mesh.EnsureOptions
-import com.bitlakelab.cavchat.engine.DemoMeshClient
 import com.bitlakelab.cavchat.engine.MeshClient
 import com.bitlakelab.cavchat.feature.chat.ChatFeatures
 import com.bitlakelab.cavchat.feature.chat.ConversationStore
@@ -21,7 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** A runtime that keeps the names it was asked to fetch. */
-private class Fetching(private val demo: DemoMeshClient = DemoMeshClient(null, 1, 1)) : MeshClient by demo {
+private class Fetching(private val demo: FakeMeshClient = FakeMeshClient(null, 1, 1)) : MeshClient by demo {
     override val kind = "mesh"
     val ensured = mutableListOf<String>()
     override fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent> {

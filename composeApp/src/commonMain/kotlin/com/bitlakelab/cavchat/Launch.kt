@@ -1,10 +1,8 @@
 package com.bitlakelab.cavchat
 
-import com.bitlakelab.cavchat.settings.EngineMode
-
 /**
  * What the app is started with, besides a plain launch: a screen to open, a prompt to send, the
- * engine and source to use. Scripts (screenshots, end-to-end runs) and deep links use it.
+ * source to use. Scripts (screenshots, end-to-end runs) and deep links use it.
  *
  * Arguments are `--cavchat-<key>=<value>` (desktop and iOS launch arguments); Android passes the same
  * keys as intent extras (`cavchat-route`, `cavchat-prompt`, ...).
@@ -15,7 +13,6 @@ data class LaunchOptions(
     val model: String? = null,
     /** Sent once to the chat, when its model is ready. */
     val prompt: String? = null,
-    val engine: EngineMode? = null,
     val source: String? = null,
     /** Bearer token for the source (`token`, or `token-file`: a file on this machine holding it). */
     val token: String? = null,
@@ -37,11 +34,6 @@ data class LaunchOptions(
             route = values["route"]?.let(Routes::parse),
             model = values["model"]?.takeIf { it.isNotBlank() } ?: values["route"]?.let(Routes::taskModel),
             prompt = values["prompt"]?.takeIf { it.isNotBlank() },
-            engine = when (values["engine"]?.lowercase()) {
-                "demo" -> EngineMode.Demo
-                "mesh", "auto" -> EngineMode.Auto
-                else -> null
-            },
             source = values["source"]?.takeIf { it.isNotBlank() },
             catalog = values["catalog"]?.takeIf { it.isNotBlank() },
             token = values["token"]?.takeIf { it.isNotBlank() }

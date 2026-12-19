@@ -28,7 +28,6 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.bitlakelab.cavchat.di.initKoin
 import com.bitlakelab.cavchat.feature.chat.ConversationStore
 import com.bitlakelab.cavchat.platform.desktopModule
-import com.bitlakelab.cavchat.settings.EngineMode
 import org.koin.core.context.stopKoin
 import org.koin.mp.KoinPlatform
 import java.nio.file.Files
@@ -37,7 +36,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * The conversation on the demo engine: download from the empty chat, Enter sends, the answer's
+ * The conversation on the fake engine: download from the empty chat, Enter sends, the answer's
  * Markdown is drawn without its markers, regenerate and edit-and-resend replace the turn, and the
  * menu deletes the chat.
  */
@@ -54,8 +53,7 @@ class ConversationUiTest {
     fun sendRegenerateEditAndDelete() = runComposeUiTest {
         val dir = Files.createTempDirectory("cavchat-conversation").toString()
         System.setProperty("cavchat.dataDir", dir)
-        java.io.File(dir, "settings.json").writeText("""{"engineMode":"Demo"}""")
-        initKoin(desktopModule, LaunchOptions(engine = EngineMode.Demo))
+        initKoin(desktopModule, LaunchOptions(), fakeEngine())
         val store = KoinPlatform.getKoin().get<ConversationStore>()
         val owner = object : ViewModelStoreOwner, LifecycleOwner {
             override val viewModelStore = ViewModelStore()
@@ -81,8 +79,8 @@ class ConversationUiTest {
         onNodeWithTag("chat-input").performKeyInput { pressKey(Key.Enter) }
         waitUntil(timeoutMillis = 15_000) { count("regenerate") > 0 }
         assertEquals(1, count("user-message"))
-        assertEquals(true, hasText("This is the demo engine: no model ran."))
-        assertEquals(false, hasText("**demo engine**"))
+        assertEquals(true, hasText("This is the fake engine of the tests: no model ran."))
+        assertEquals(false, hasText("**fake engine**"))
 
         // regenerate replaces the answer
         onNodeWithTag("regenerate").performClick()

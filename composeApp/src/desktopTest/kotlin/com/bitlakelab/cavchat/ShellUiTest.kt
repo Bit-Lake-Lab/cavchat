@@ -30,7 +30,6 @@ import com.bitlakelab.cavchat.feature.chat.ConversationStore
 import com.bitlakelab.cavchat.feature.chat.MessageRole
 import com.bitlakelab.cavchat.feature.chat.nowMs
 import com.bitlakelab.cavchat.platform.desktopModule
-import com.bitlakelab.cavchat.settings.EngineMode
 import org.koin.core.context.stopKoin
 import org.koin.mp.KoinPlatform
 import java.nio.file.Files
@@ -49,8 +48,7 @@ class ShellUiTest {
     fun sidebarListsOpensRenamesAndSearchesChats() = runComposeUiTest {
         val dir = Files.createTempDirectory("cavchat-shell").toString()
         System.setProperty("cavchat.dataDir", dir)
-        java.io.File(dir, "settings.json").writeText("""{"engineMode":"Demo"}""")
-        initKoin(desktopModule, LaunchOptions(engine = EngineMode.Demo))
+        initKoin(desktopModule, LaunchOptions(), fakeEngine())
         val store = KoinPlatform.getKoin().get<ConversationStore>()
         fun chat(title: String, daysAgo: Int, task: String = "llm_chat") = Conversation(
             taskId = task, title = title, updatedAt = nowMs() - daysAgo * 86_400_000L,

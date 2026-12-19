@@ -70,7 +70,10 @@ class SettingsRepository(private val platform: Platform) {
         fun effectiveCatalogUrl(s: AppSettings, defaultSource: String): String =
             s.catalogUrl.ifBlank { catalogUrlFor(s.sourceUrl.ifBlank { defaultSource }) }
 
-        /** Where a CAVS DB server keeps the catalog: the object `catalog.json` in namespace `files`. */
-        fun catalogUrlFor(source: String): String = source.trimEnd('/') + "/v1/objects/data?ns=files&key=catalog.json"
+        /**
+         * Where a CAVS DB server keeps the unified catalog: the object `cavchat/catalog.json` in
+         * namespace `files` (a runtime that reads the hub itself is asked instead).
+         */
+        fun catalogUrlFor(source: String): String = source.trimEnd('/') + "/v1/objects/data?ns=files&key=cavchat/catalog.json"
     }
 }

@@ -9,14 +9,16 @@
         │
  MeshClient (commonMain/engine)      every model call: the cavs-kmp SDK's CavsMesh API
    ├── SdkMeshClient                 → cavs-kmp → CAVS Mesh runtime (C ABI) → CAVS DB source
-   └── DemoMeshClient                → canned answers, for UI work, tests and shim builds
+   └── UnavailableMeshClient         → while the runtime cannot be opened: every call says why
  Catalog (commonMain/catalog)        API.md §3 JSON: bundled, refreshed from the source
  Platform (android/ios/desktopMain)  files dir, RAM, pickers, recorder, speech, device actions
 ```
 
 - **One door to models.** Screens never touch the SDK directly; they get a `MeshClient` from
-  `EngineManager`, which opens `CavsMesh` on the configured source and falls back to the demo
-  engine (with the reason shown on the home screen) when the runtime is missing or fails.
+  `EngineManager`, which opens the platform's runtime (`RuntimeOpener`) on the configured source.
+  When it cannot be opened, every call fails with the reason (`EngineManager.State.failure`);
+  nothing answers in place of a model. Tests give the app a fake runtime (`fakeEngine()` in
+  commonTest, passed to `initKoin`).
 - **The SDK switch is one place.** `cavchat.sdk` in `gradle.properties` selects the shim, a
   composite build of `../cavs/cavs-kmp`, or the published artifacts (`composeApp/build.gradle.kts`);
   the published cavs-kmp 0.1.7 is the default. Model references are bare names (`gemma-3-1b-it`):
@@ -149,7 +151,7 @@ speaking. `--cavchat-dictate=<wav>` feeds a file to the dictation button for scr
 
 ### Launch options
 
-`Launch.kt`: `--cavchat-route`, `--cavchat-model`, `--cavchat-prompt`, `--cavchat-download`, `--cavchat-engine`,
+`Launch.kt`: `--cavchat-route`, `--cavchat-model`, `--cavchat-prompt`, `--cavchat-download`,
 `--cavchat-source` as launch arguments (desktop, iOS) or intent extras / `cavchat://open?...`
 (Android). They set the first back stack and hand the prompt, once, to the chat. With
 `--cavchat-catalog`, a launch download waits until that catalog is loaded

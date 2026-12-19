@@ -5,7 +5,6 @@ import com.bitlakelab.cavs.mesh.ChatEvent
 import com.bitlakelab.cavs.mesh.ChatRequest
 import com.bitlakelab.cavs.mesh.Part
 import com.bitlakelab.cavchat.catalog.Capability
-import com.bitlakelab.cavchat.engine.DemoMeshClient
 import com.bitlakelab.cavchat.engine.MeshClient
 import com.bitlakelab.cavchat.engine.RuntimeSupport
 import com.bitlakelab.cavchat.feature.chat.ChatFeatures
@@ -30,7 +29,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** A runtime that runs text but refuses images, as the runtime does before it has vision. */
-private class TextOnly(private val demo: DemoMeshClient = DemoMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1)) : MeshClient by demo {
+private class TextOnly(private val demo: FakeMeshClient = FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1)) : MeshClient by demo {
     override val kind = "mesh"
     override fun chatStream(model: String, request: ChatRequest): Flow<ChatEvent> =
         if (request.messages.any { m -> m.parts.any { it is Part.Image } }) {
