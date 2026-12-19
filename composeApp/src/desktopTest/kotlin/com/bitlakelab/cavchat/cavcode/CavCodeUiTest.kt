@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.isRoot
@@ -162,11 +163,14 @@ class CavCodeUiTest {
         onNodeWithTag("cavcode-host").performClick()
         waitUntil(timeoutMillis = 10_000) { textExists("Fix the login redirect") }
         onNodeWithText("Connected · CavCode 0.1.0").assertExists()
+        onNode(hasContentDescription("New session")).assertExists()
         shot("cavcode-host")
 
         // a session with history
         onNodeWithText("Fix the login redirect").performClick()
         waitUntil(timeoutMillis = 10_000) { exists("cavcode-tool") && textExists("ignores the") }
+        // the whole history fits one page: nothing earlier to offer
+        assertTrue(!textExists("Show earlier messages"))
         shot("cavcode-session-history")
 
         // a new turn: permission, then a question

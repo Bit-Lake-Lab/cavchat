@@ -4,6 +4,7 @@ import com.bitlakelab.cavchat.cavcode.remote.RemoteResponse
 import com.bitlakelab.cavchat.cavcode.remote.Tunnel
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -51,21 +52,30 @@ class CavCodeApi(private val caller: RemoteCaller) {
             putJsonObject("location") { put("directory", directory) }
             agent?.let { put("agent", it) }
             model?.let { put("model", json.encodeToJsonElement(ModelRef.serializer(), it)) }
-            put("id", newId("ses_"))
+            put("id", newId("ses_", descending = true))
         }
         return send("POST", "/api/session", body, DataOf.serializer(SessionInfo.serializer())).data
     }
 
-    /** The newest [limit] messages, oldest first (the API pages newest first). */
-    suspend fun messages(sessionId: String, limit: Int = 50): Page<Message> {
-        val page = get("/api/session/$sessionId/message", Page.serializer(Message.serializer()), q("order" to "desc", "limit" to limit.toString()))
-        return page.copy(data = page.data.reversed())
-    }
+    /**
+     * The newest [limit] messages, oldest first (the API pages newest first). The page's
+     * `cursor.next` is kept only when the page is full: a shorter page has nothing before it.
+     */
+    suspend fun messages(sessionId: String, limit: Int = 50): Page<Message> =
+        messagePage(sessionId, q("order" to "desc", "limit" to limit.toString()), limit)
 
     /** Older messages from a page's `cursor.next`, oldest first. */
-    suspend fun olderMessages(sessionId: String, cursor: String, limit: Int = 50): Page<Message> {
-        val page = get("/api/session/$sessionId/message", Page.serializer(Message.serializer()), q("cursor" to cursor, "limit" to limit.toString()))
-        return page.copy(data = page.data.reversed())
+    suspend fun olderMessages(sessionId: String, cursor: String, limit: Int = 50): Page<Message> =
+        messagePage(sessionId, q("cursor" to cursor, "limit" to limit.toString()), limit)
+
+    /** A page of messages, each read on its own: one this app cannot read is left out, not the page. */
+    private suspend fun messagePage(sessionId: String, query: Map<String, JsonElement>, limit: Int): Page<Message> {
+        val body = call("GET", "/api/session/$sessionId/message", query, JsonNull) as? JsonObject ?: return Page()
+        val items = (body["data"] as? JsonArray).orEmpty()
+        val messages = items.mapNotNull { runCatching { json.decodeFromJsonElement(Message.serializer(), it) }.getOrNull() }
+        val cursor = body["cursor"]?.let { runCatching { json.decodeFromJsonElement(Cursor.serializer(), it) }.getOrNull() }
+        val next = cursor?.next?.takeIf { items.size >= limit }
+        return Page(messages.reversed(), cursor?.copy(next = next))
     }
 
     suspend fun inbox(sessionId: String): List<InboxItem> =
@@ -170,12 +180,14 @@ class CavCodeApi(private val caller: RemoteCaller) {
         private var counter = 0
 
         /**
-         * An id in CavCode's format: [prefix] and 26 characters that sort by time (12 hex digits
-         * of milliseconds × 4096 + a counter, then 14 random base-62 characters).
+         * An id in CavCode's format (its `schema/src/identifier.ts`): [prefix] and 26 characters,
+         * 12 hex digits of milliseconds × 4096 + a counter, then 14 random base-62 characters.
+         * Messages sort oldest first; sessions ([descending]) newest first, the time bits inverted.
          */
-        fun newId(prefix: String, nowMs: Long = Clock.System.now().toEpochMilliseconds()): String {
+        fun newId(prefix: String, descending: Boolean = false, nowMs: Long = Clock.System.now().toEpochMilliseconds()): String {
             val n = synchronizedCounter(nowMs)
-            val value = nowMs * 0x1000L + n
+            val current = nowMs * 0x1000L + n
+            val value = if (descending) current.inv() else current
             val time = (0 until 6).joinToString("") { i -> ((value shr (40 - 8 * i)) and 0xff).toString(16).padStart(2, '0') }
             val rand = (0 until 14).map { CHARS[Random.nextInt(62)] }.joinToString("")
             return prefix + time + rand

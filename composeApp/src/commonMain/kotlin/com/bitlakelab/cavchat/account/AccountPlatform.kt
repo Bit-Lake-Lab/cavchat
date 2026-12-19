@@ -28,8 +28,8 @@ interface AccountPlatform {
     val firebaseHeaders: Map<String, String> get() = emptyMap()
 
     /**
-     * Whether launch options may point the account at other servers (a local mock in tests):
-     * debug builds on Android, always where launch options only come from this machine.
+     * Whether launch options may point the account at other servers (a local mock in tests) or
+     * sign in with a test token: debug builds on Android and iOS, always on the desktop.
      */
     val allowsEndpointOverride: Boolean
 

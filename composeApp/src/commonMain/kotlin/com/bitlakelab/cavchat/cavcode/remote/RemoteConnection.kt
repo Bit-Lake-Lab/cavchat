@@ -398,10 +398,11 @@ class RemoteConnection(
 
         /** The events the app's screens use (CavCode docs/remote-api.md §5.8). */
         val SESSION_EVENT_TYPES = listOf(
-            "session.created", "session.renamed", "session.archived", "session.deleted",
+            "session.created", "session.renamed", "session.archived", "session.unarchived", "session.deleted", "session.moved",
             "session.agent.selected", "session.model.selected", "session.usage.updated",
             "session.execution.started", "session.execution.succeeded", "session.execution.failed", "session.execution.interrupted",
-            "session.inbox.enqueued", "session.inbox.delivered", "session.inbox.cancelled",
+            "session.inbox.enqueued", "session.inbox.delivered", "session.inbox.cancelled", "session.inbox.delivery.changed",
+            "session.synthetic", "session.skill.activated", "session.shell.started", "session.shell.ended",
             "session.step.started", "session.step.ended", "session.step.failed",
             "session.text.started", "session.text.delta", "session.text.ended",
             "session.reasoning.started", "session.reasoning.delta", "session.reasoning.ended",

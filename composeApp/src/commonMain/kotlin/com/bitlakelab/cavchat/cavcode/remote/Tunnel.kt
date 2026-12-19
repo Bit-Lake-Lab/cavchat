@@ -28,7 +28,11 @@ sealed interface TunnelMessage {
 }
 
 object Tunnel {
-    val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+    /**
+     * Unknown fields ignored; defaults written (a `ModelRef` always carries `providerID`, which
+     * CavCode's service requires), nulls left out.
+     */
+    val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
 
     fun encode(m: TunnelMessage): String = when (m) {
         is TunnelMessage.Req -> buildJsonObject {

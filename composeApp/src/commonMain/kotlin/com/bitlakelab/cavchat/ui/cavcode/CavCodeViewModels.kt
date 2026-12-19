@@ -44,8 +44,9 @@ internal fun Throwable.userMessage(): String = when (this) {
     is RemoteUnavailable -> message ?: "Can't reach your computer right now."
     is CavCodeApiException -> when (status) {
         403 -> "CavCode doesn't allow that from another device."
+        413 -> "That is too large to send to your computer."
         429 -> "Too many requests at once; try again in a moment."
-        503 -> "CavCode is starting or stopping on your computer; try again in a moment."
+        502, 503 -> "CavCode is starting or stopping on your computer; try again in a moment."
         else -> message ?: "CavCode answered $status."
     }
     else -> message ?: "Something went wrong."

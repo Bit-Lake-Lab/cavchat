@@ -3,6 +3,8 @@ package com.bitlakelab.cavchat.cavcode.api
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 
 /*
  * The payloads of CavCode's API as its remote channel carries them (CavCode docs/remote-api.md
@@ -97,12 +99,34 @@ data class Message(
     // skill
     val name: String? = null,
     // shell, compaction
+    val shellID: String? = null,
     val command: String? = null,
     val status: String? = null,
-    val exit: Int? = null,
+    /** A shell's exit: a number, but read as whatever comes (a fraction, a string such as "Infinity"). */
+    val exit: JsonElement? = null,
     val output: ShellOutput? = null,
     val summary: String? = null,
-)
+) {
+    /** The shell's exit code as a number, when it reads as one. */
+    val exitCode: Double?
+        get() {
+            val p = exit as? JsonPrimitive ?: return null
+            return when (p.content) {
+                "Infinity" -> Double.POSITIVE_INFINITY
+                "-Infinity" -> Double.NEGATIVE_INFINITY
+                else -> p.doubleOrNull
+            }
+        }
+
+    /** The exit as shown: "2", "1.5", "Infinity"; null when there is none. */
+    val exitLabel: String?
+        get() {
+            val p = exit as? JsonPrimitive ?: return null
+            if (p is kotlinx.serialization.json.JsonNull) return null
+            val n = exitCode
+            return if (n != null && n.isFinite() && n == kotlin.math.floor(n) && kotlin.math.abs(n) < 1e15) n.toLong().toString() else p.content
+        }
+}
 
 @Serializable
 data class Retry(val attempt: Int = 0, val at: Long = 0, val error: SessionError? = null)
@@ -137,7 +161,11 @@ data class ToolState(
 @Serializable
 data class ToolContent(val type: String, val text: String? = null, val uri: String? = null, val mime: String? = null, val name: String? = null)
 
-/** A prompt waiting in the session's inbox (sent while the agent was busy). */
+/**
+ * Work waiting in the session's inbox: a prompt sent while the agent was busy (`user`), a note
+ * for the model (`synthetic`), a summary of the conversation (`compaction`) or a move to another
+ * folder (`move`).
+ */
 @Serializable
 data class InboxItem(
     val id: String,
@@ -146,10 +174,28 @@ data class InboxItem(
     val time: MessageTime = MessageTime(),
     val payload: InboxPayload = InboxPayload(),
     val delivery: String = "steer",
-)
+) {
+    /** A prompt the user sent, shown as theirs and cancellable. */
+    val isPrompt: Boolean get() = type == "user"
+
+    /** What the queue shows for an item that is not a prompt; null for one to leave out. */
+    val note: String?
+        get() = when (type) {
+            "compaction" -> "Summarizing the conversation (queued)"
+            "move" -> "Moving to ${payload.location?.directory?.takeIf { it.isNotBlank() } ?: "another folder"} (queued)"
+            "synthetic" -> payload.description?.takeIf { it.isNotBlank() }?.let { "$it (queued)" }
+            else -> null
+        }
+}
 
 @Serializable
-data class InboxPayload(val text: String = "")
+data class InboxPayload(
+    val text: String = "",
+    // synthetic
+    val description: String? = null,
+    // move
+    val location: Location? = null,
+)
 
 @Serializable
 data class PermissionRequest(

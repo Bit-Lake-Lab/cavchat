@@ -221,11 +221,18 @@ class RemoteConnectionTest {
     }
 
     @Test
-    fun idsSortByTime() {
-        val a = CavCodeApi.newId("msg_", 1_766_100_000_000)
-        val b = CavCodeApi.newId("msg_", 1_766_100_000_001)
+    fun idsFollowCavCodesScheme() {
+        // the time part as CavCode's schema/src/identifier.ts makes it (counter 1)
+        val a = CavCodeApi.newId("msg_", nowMs = 1_766_100_000_000)
+        val b = CavCodeApi.newId("msg_", nowMs = 1_766_100_000_001)
         assertEquals(30, a.length)
-        assertTrue(a < b)
+        assertTrue(a.startsWith("msg_b33c35d00001"), a)
         assertTrue(Regex("^msg_[0-9a-f]{12}[0-9A-Za-z]{14}$").matches(a), a)
+        assertTrue(a < b) // messages: oldest first
+
+        val s1 = CavCodeApi.newId("ses_", descending = true, nowMs = 1_766_100_000_005)
+        val s2 = CavCodeApi.newId("ses_", descending = true, nowMs = 1_766_100_000_006)
+        assertTrue(s1.startsWith("ses_4cc3ca2faffe"), s1)
+        assertTrue(s2 < s1) // sessions: newest first
     }
 }

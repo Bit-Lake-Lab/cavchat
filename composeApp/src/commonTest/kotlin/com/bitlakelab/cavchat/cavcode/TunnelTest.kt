@@ -1,8 +1,11 @@
 package com.bitlakelab.cavchat.cavcode
 
+import com.bitlakelab.cavchat.cavcode.api.Message
+import com.bitlakelab.cavchat.cavcode.api.ModelRef
 import com.bitlakelab.cavchat.cavcode.remote.Fragments
 import com.bitlakelab.cavchat.cavcode.remote.Tunnel
 import com.bitlakelab.cavchat.cavcode.remote.TunnelMessage
+import com.bitlakelab.cavchat.cavcode.remote.upgradeStatus
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -68,6 +71,47 @@ class TunnelTest {
         }
         assertEquals(big, whole)
         assertEquals(Tunnel.decode(big), Tunnel.decode(whole!!))
+    }
+
+    @Test
+    fun aLongRequestStartsWithItsKindAndId() {
+        // the host reads `t` and `id` from the first fragment to answer 413 for a message too large
+        val big = Tunnel.encode(TunnelMessage.Req(12, "POST", "/api/session/ses_1/prompt", body = buildJsonObject { put("text", "x".repeat(2 * Fragments.MAX_BYTES)) }))
+        val first = Tunnel.decode(Fragments.split(big).first())
+        assertIs<TunnelMessage.Frag>(first)
+        assertTrue(first.data.startsWith("""{"t":"req","id":12,"""), first.data.take(40))
+    }
+
+    @Test
+    fun aModelAlwaysCarriesItsProvider() {
+        val o = Tunnel.json.encodeToJsonElement(ModelRef.serializer(), ModelRef("qwen3-coder-30b")).jsonObject
+        assertEquals("cavs", (o["providerID"] as JsonPrimitive).content)
+        assertEquals(null, o["variant"], "nulls stay out")
+    }
+
+    @Test
+    fun aShellExitReadsWhateverComes() {
+        fun exit(raw: String) = Tunnel.json.decodeFromString(Message.serializer(), """{"id":"msg_1","type":"shell","command":"ls","status":"exited","exit":$raw}""")
+        assertEquals("0", exit("0").exitLabel)
+        assertEquals(0.0, exit("0").exitCode)
+        assertEquals("2", exit("2.0").exitLabel)
+        assertEquals("1.5", exit("1.5").exitLabel)
+        assertEquals("Infinity", exit("\"Infinity\"").exitLabel)
+        assertEquals(Double.POSITIVE_INFINITY, exit("\"Infinity\"").exitCode)
+        assertEquals(null, exit("null").exitLabel)
+        assertEquals("signal", exit("\"signal\"").exitLabel)
+        assertEquals(null, exit("\"signal\"").exitCode)
+    }
+
+    @Test
+    fun aRefusedUpgradeReadsOnlyItsStatus() {
+        assertEquals(404, upgradeStatus("Expected HTTP 101 response but was '404 Not Found'"))
+        assertEquals(401, upgradeStatus("Handshake exception, expected status code 101 but was 401"))
+        assertEquals(503, upgradeStatus("Unexpected response: HTTP/1.1 503 Service Unavailable"))
+        assertEquals(null, upgradeStatus("Failed to connect to cavchat-api.bitlakelab.com:443"))
+        assertEquals(null, upgradeStatus("wss://cavchat-api.bitlakelab.com:443/v1/remote/hosts/rh_1/connect: timeout"))
+        assertEquals(null, upgradeStatus("Expected HTTP 101 response but was '200 OK'"))
+        assertEquals(null, upgradeStatus(null))
     }
 
     @Test
