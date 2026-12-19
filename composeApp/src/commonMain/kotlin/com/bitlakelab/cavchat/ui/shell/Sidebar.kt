@@ -202,7 +202,7 @@ fun Sidebar(nav: Navigator, shell: ShellController, modifier: Modifier = Modifie
     }
 }
 
-/** The app's icon, as on the home screen. */
+/** The app's icon as on the home screen: the symbol on white (icons/cavchat-icon.png). */
 @Composable
 fun AppMark(size: Int = 28) {
     androidx.compose.foundation.Image(
