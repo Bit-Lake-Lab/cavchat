@@ -22,7 +22,7 @@
   commonTest, passed to `initKoin`).
 - **The SDK switch is one place.** `cavchat.sdk` in `gradle.properties` selects the shim, a
   composite build of `../cavs/cavs-kmp`, or the published artifacts (`composeApp/build.gradle.kts`);
-  the published cavs-kmp 0.1.7 is the default. Model references are bare names (`gemma-3-1b-it`):
+  the published cavs-kmp 0.1.9 is the default. Model references are bare names (`gemma-3-1b-it`):
   the source has no `latest` tag. Models are always ensured with the `native` engine (with
   `llama-server` on PATH, auto would pick llama.cpp, which does not run Gemma 4 with its towers).
   A catalog that changes an entry's model reference (a new version) makes the open screens load
@@ -35,8 +35,8 @@
   `/v1/events` feeds `ModelManager`, so downloads and removals made by CavCode show at once. The
   old store of the previous version (`<data>/mesh`) is moved by `models/PreviousStore`.
 - **The catalog lives on the hub.** Nothing is bundled. It is the unified catalog
-  `cavchat/catalog.json` (version 4), read through serve on the desktop (`MeshClient.hubCatalog`)
-  and from the source on phones; the copy fetched last is kept in `<data>/catalog.json`. With no
+  `cavchat/catalog.json` (version 4), read by the runtime (`MeshClient.hubCatalog`): through serve on
+  the desktop, by the embedded SDK from the source on phones; the copy fetched last is kept in `<data>/catalog.json`. With no
   model installed, the chat starts on the catalog's `recommended` tier that fits the device
   (`FirstPick`).
 - **Capabilities gate features.** A catalog entry lists `tasks` and `capabilities` (`text`,

@@ -112,8 +112,8 @@ adb -s <device> shell "am start -a android.intent.action.VIEW -d 'cavchat://open
 ### SDK modes
 
 `gradle.properties` `cavchat.sdk` says where the cavs-kmp SDK comes from (override with `-Pcavchat.sdk=…`).
-The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.7` (CAVS Mesh
-838b588: Gemma 4 with its vision and audio towers, the vision tower on the GPU, Metal weights
+The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.9` (CAVS Mesh
+cf1ce56: Gemma 4 with its vision and audio towers, the vision tower on the GPU, Metal weights
 read from the model files rather than copied, Android GPUs whose faults no longer bring the
 app down (a Pixel 10 Pro's PowerVR runs Gemma 4), Gemma 3n text,
 speech to text (Parakeet), text to speech (Kokoro, Pocket TTS, Phonon), Magic touch, media
@@ -161,7 +161,8 @@ Phones keep the embedded runtime and their own store. Models come from a CAVS DB
 `http://127.0.0.1:8787` on the iOS simulator. Set another with the `source` launch option (and
 `token` when the server asks for one); both are kept in the settings. The catalog refreshes from the source, where it is the object
 `cavchat/catalog.json` in namespace `files`
-(`<source>/v1/objects/data?ns=files&key=cavchat/catalog.json`), unless a catalog URL is set.
+(`<source>/v1/objects/data?ns=files&key=cavchat/catalog.json`), read by the embedded runtime,
+unless a catalog URL is set. Offline, the copy fetched last stays.
 
 ## Account (optional)
 
