@@ -1,5 +1,6 @@
 package com.bitlakelab.cavchat
 
+import com.bitlakelab.cavchat.catalog.CatalogRepository
 import com.bitlakelab.cavchat.engine.EmbeddedMesh
 import com.bitlakelab.cavchat.engine.ModelRefs
 import com.bitlakelab.cavchat.engine.SdkMeshClient
@@ -38,6 +39,10 @@ import kotlin.test.assertTrue
 private class KeyedSdk(val pins: MutableSet<String> = mutableSetOf()) : EmbeddedMesh {
     val ready = mutableSetOf<String>()
     val removed = mutableListOf<String>()
+
+    /** The source's `files` objects; null is offline. */
+    var files: Map<String, String>? = emptyMap()
+    val reads = mutableListOf<String>()
     override val runtimeVersion = "test"
 
     private fun check(model: String) {
@@ -50,6 +55,11 @@ private class KeyedSdk(val pins: MutableSet<String> = mutableSetOf()) : Embedded
     )
 
     override suspend fun catalog() = emptyList<RemoteModel>()
+    override suspend fun readTextFile(key: String): String {
+        reads += key
+        val f = files ?: throw CavsMeshException("MESH-E-NETWORK", "the source cannot be reached")
+        return f[key] ?: throw CavsMeshException("MESH-E-NOT-FOUND", "no file '$key'")
+    }
     override fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent> = flow {
         if (model !in pins) emit(EnsureEvent.Progress("fetch", 1, 1))
         pins += model
@@ -148,4 +158,27 @@ class SdkMeshClientTest {
         host2.readiness.first { it is ModelHost.Readiness.Ready }
         assertTrue(again.engines.client.chat(entry.model, ChatRequest(listOf(ChatMessage.user("hello")))).text.isNotEmpty())
     }
+
+    @Test
+    fun theCatalogIsReadThroughTheRuntimeAndKeptForOfflineStarts() = runTest {
+        val hub = """{"version":4,"models":[
+            {"id":"smollm2-135m-instruct","ref":"smollm2-135m-instruct@v1","kind":"chat","products":["chat"],"capabilities":{"text":true}},
+            {"id":"pocket-tts-100m","ref":"pocket-tts-en@v1","kind":"tts","products":["chat"],"capabilities":{"speech_out":true}}]}"""
+        val sdk = KeyedSdk().apply { files = mapOf("cavchat/catalog.json" to hub) }
+        val app = TestApp(backgroundScope, catalogJson = EMPTY_V4, runtime = { SdkMeshClient(sdk) { REFS } }).start()
+        assertIs<CatalogRepository.RefreshState.Done>(app.catalog.refresh())
+        assertEquals(listOf("cavchat/catalog.json"), sdk.reads)
+        assertEquals(listOf("smollm2-135m-instruct", "pocket-tts-100m"), app.catalog.catalog.value.models.map { it.id })
+
+        // offline: the refresh fails and the copy fetched last stays, also after a restart
+        sdk.files = null
+        assertIs<CatalogRepository.RefreshState.Failed>(app.catalog.refresh())
+        assertEquals(2, app.catalog.catalog.value.models.size)
+        val restarted = CatalogRepository(app.settings, app.platform, app.engines, app.http, { EMPTY_V4 }, backgroundScope)
+        restarted.load()
+        assertIs<CatalogRepository.RefreshState.Failed>(restarted.refresh())
+        assertEquals(listOf("smollm2-135m-instruct", "pocket-tts-100m"), restarted.catalog.value.models.map { it.id })
+    }
 }
+
+private const val EMPTY_V4 = """{"version":4,"models":[]}"""

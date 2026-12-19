@@ -64,6 +64,9 @@ object EnsureArgs {
 interface EmbeddedMesh : AutoCloseable {
     val runtimeVersion: String
     suspend fun catalog(): List<RemoteModel>
+
+    /** A `files` object read from the source now (nothing cached); fails offline. */
+    suspend fun readTextFile(key: String): String
     fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent>
     suspend fun installed(): List<InstalledModel>
     suspend fun remove(model: String): Long
@@ -79,6 +82,7 @@ interface EmbeddedMesh : AutoCloseable {
     class Sdk(private val mesh: CavsMesh) : EmbeddedMesh {
         override val runtimeVersion: String get() = CavsMesh.runtimeVersion
         override suspend fun catalog() = mesh.catalog()
+        override suspend fun readTextFile(key: String) = mesh.readTextFile(key)
         override fun ensure(model: String, options: EnsureOptions) = mesh.ensure(model, options)
         override suspend fun installed() = mesh.installed()
         override suspend fun remove(model: String) = mesh.remove(model)
@@ -121,6 +125,10 @@ class SdkMeshClient(
     private fun ref(id: String) = refs()[id] ?: id
 
     override suspend fun catalog() = mesh.catalog()
+
+    /** The hub's unified catalog, read from the source; offline it fails and the app keeps its copy. */
+    override suspend fun hubCatalog(): String = mesh.readTextFile(Hub.CATALOG_KEY)
+
     override fun ensure(model: String, options: EnsureOptions) =
         mesh.ensure(ref(model), options.copy(engineArgs = options.engineArgs - EnsureArgs.UPDATE)).reported(model, local)
 

@@ -32,11 +32,8 @@ class TestApp(
     val engines = com.bitlakelab.cavchat.engine.EngineManager(
         settings, platform, scope, runtime ?: { FakeMeshClient(Files.join(platform.dataDir, "fake-installed.json")) },
     )
-    val catalog = com.bitlakelab.cavchat.catalog.CatalogRepository(
-        settings, platform, engines,
-        io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine { respond("", io.ktor.http.HttpStatusCode.NotFound) }),
-        { catalogJson }, scope,
-    )
+    val http = io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine { respond("", io.ktor.http.HttpStatusCode.NotFound) })
+    val catalog = com.bitlakelab.cavchat.catalog.CatalogRepository(settings, platform, engines, http, { catalogJson }, scope)
     val models = com.bitlakelab.cavchat.models.ModelManager(engines, catalog, settings, platform, scope)
 
     suspend fun start(): TestApp { catalog.load(); models.refresh(); return this }
