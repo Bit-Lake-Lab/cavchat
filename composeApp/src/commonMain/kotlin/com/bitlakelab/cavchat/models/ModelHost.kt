@@ -3,6 +3,7 @@ package com.bitlakelab.cavchat.models
 import com.bitlakelab.cavs.mesh.EnsureEvent
 import com.bitlakelab.cavchat.catalog.CatalogEntry
 import com.bitlakelab.cavchat.catalog.CatalogRepository
+import com.bitlakelab.cavchat.catalog.FirstPick
 import com.bitlakelab.cavchat.settings.ModelConfig
 import com.bitlakelab.cavchat.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +31,8 @@ class ModelHost(
     private val scope: CoroutineScope,
     /** Which catalog entries serve the feature; by default those listed for one of [tasks]. */
     private val match: (CatalogEntry) -> Boolean = { e -> tasks.any { e.supports(it) } },
+    /** The product whose `recommended` tiers pick a model when none is installed. */
+    private val product: String = com.bitlakelab.cavchat.catalog.Product.CHAT,
 ) {
     sealed interface Readiness {
         data object NoModel : Readiness
@@ -44,7 +47,11 @@ class ModelHost(
         .map { c -> c.models.filter(match) }
         .stateIn(scope, SharingStarted.Eagerly, catalog.catalog.value.models.filter(match))
 
-    /** The user's pick; else the model the route named, once the catalog lists it; else [autoId]. */
+    /**
+     * The user's pick; else the model the route named, once the catalog lists it; else [autoId];
+     * else an installed model; else, with none installed, the catalog's recommendation for the
+     * device ([FirstPick]).
+     */
     private val selectedId = MutableStateFlow<String?>(null)
     private val requestedId = initialModelId
     /** A model picked for the user (the first installed one), kept while it is made ready. */
@@ -55,6 +62,7 @@ class ModelHost(
             ?: list.firstOrNull { it.id == requestedId }
             ?: list.firstOrNull { it.id == auto }
             ?: list.firstOrNull { status[it.id] is ModelStatus.Installed }
+            ?: FirstPick.choose(list, product, manager.deviceRamBytes)
             ?: list.firstOrNull { it.downloadable }
             ?: list.firstOrNull()
     }.stateIn(scope, SharingStarted.Eagerly, null)

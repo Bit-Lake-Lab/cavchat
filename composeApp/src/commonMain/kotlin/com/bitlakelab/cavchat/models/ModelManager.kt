@@ -224,6 +224,9 @@ class ModelManager(
 
     fun fit(entry: CatalogEntry): DeviceFit.Result = DeviceFit.check(entry, platform.totalRamBytes)
 
+    /** The device's memory, for picking a model that fits. */
+    val deviceRamBytes: Long get() = platform.totalRamBytes
+
     fun needsLicense(entry: CatalogEntry): Boolean =
         entry.license?.mustAccept == true && entry.license.id !in settings.settings.value.acceptedLicenses
 
