@@ -61,7 +61,13 @@ class DemoMeshClient(
 
     override suspend fun catalog(): List<RemoteModel> = emptyList()
 
-    override fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent> = flow {
+    private val local = LocalRuntimeEvents { installed() }
+
+    override fun events(): Flow<RuntimeEvent> = local.stream()
+
+    override fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent> = demoEnsure(model).reported(model, local)
+
+    private fun demoEnsure(model: String): Flow<EnsureEvent> = flow {
         val already = lock.withLock { model in installedNames }
         emit(EnsureEvent.Progress("resolve", 0, 1))
         var fetched = 0L
@@ -94,10 +100,11 @@ class DemoMeshClient(
         loaded -= model
         persist()
         if (removed) DEMO_BYTES else 0L
-    }
+    }.also { local.installedChanged() }
 
     override suspend fun unload(model: String) {
         lock.withLock { loaded -= model }
+        local.installedChanged()
     }
 
     override suspend fun chat(model: String, request: ChatRequest): ChatResponse =

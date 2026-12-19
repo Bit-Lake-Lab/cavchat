@@ -9,6 +9,8 @@ import com.bitlakelab.cavchat.catalog.CatalogEntry
 import com.bitlakelab.cavchat.catalog.CatalogRepository
 import com.bitlakelab.cavchat.catalog.DeviceFit
 import com.bitlakelab.cavchat.engine.EngineManager
+import com.bitlakelab.cavchat.engine.RuntimeEvent
+import com.bitlakelab.cavs.mesh.InstalledModel
 import com.bitlakelab.cavchat.platform.Platform
 import com.bitlakelab.cavchat.settings.Accelerator
 import com.bitlakelab.cavchat.settings.SettingsRepository
@@ -19,7 +21,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.onEach
@@ -39,6 +43,9 @@ sealed interface ModelStatus {
  * Downloads, removes and loads models through the runtime, and keeps the status of every
  * catalog entry. A download is `ensure` on the model's name: the runtime fetches what it lacks
  * from the CAVS DB source, verifies it and loads it.
+ *
+ * The status follows the runtime's [RuntimeEvent]s, so it shows what any app does: on desktop the
+ * runtime is shared with CavCode, and a model it downloads or removes shows here as it happens.
  */
 class ModelManager(
     private val engines: EngineManager,
@@ -60,12 +67,95 @@ class ModelManager(
      */
     val gpuFailed: StateFlow<Map<String, String>> = _gpuFailed.asStateFlow()
 
+    private val _resident = MutableStateFlow<Set<String>>(emptySet())
+    private val _loading = MutableStateFlow<String?>(null)
+    private val _connected = MutableStateFlow(false)
+
+    /** The catalog ids of the models in memory now, whichever app loaded them. */
+    val resident: StateFlow<Set<String>> = _resident.asStateFlow()
+
+    /** The catalog id of the model being loaded, if any. */
+    val loading: StateFlow<String?> = _loading.asStateFlow()
+
+    /** Whether the runtime's events reach the app (desktop: the link to the shared runtime is up). */
+    val connected: StateFlow<Boolean> = _connected.asStateFlow()
+
+    /** Downloads the runtime reports (any app's), by catalog id, until they end. */
+    private val activePulls = MutableStateFlow<Set<String>>(emptySet())
+
+    /** What the runtime said was installed last, by model name. */
+    @kotlin.concurrent.Volatile
+    private var lastInstalled: Map<String, InstalledModel>? = null
+
     init {
         scope.launch {
             engines.state.distinctUntilChangedBy { it.generation }.collect { refresh() }
         }
         scope.launch {
-            catalog.catalog.distinctUntilChangedBy { c -> c.models.map { it.id } }.collect { refresh() }
+            catalog.catalog.distinctUntilChangedBy { c -> c.models.map { it.id to it.model } }.collect { refresh() }
+        }
+        scope.launch {
+            engines.state.distinctUntilChangedBy { it.generation }.collectLatest {
+                // the events of the engine open now, again after a failure, until it is replaced
+                while (true) {
+                    try {
+                        engines.client.events().collect { onEvent(it) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                    }
+                    _connected.value = false
+                    delay(EVENTS_RETRY_MS)
+                }
+            }
+        }
+    }
+
+    private fun entryFor(model: String): CatalogEntry? {
+        val name = CatalogRepository.modelName(model)
+        return catalog.catalog.value.models.firstOrNull { it.id == model || CatalogRepository.modelName(it.model) == name }
+    }
+
+    private fun onEvent(ev: RuntimeEvent) {
+        when (ev) {
+            is RuntimeEvent.Connection -> {
+                _connected.value = ev.connected
+                // a snapshot follows; the downloads still running report again
+                if (ev.connected) activePulls.value = emptySet()
+            }
+            is RuntimeEvent.Installed -> {
+                _connected.value = true
+                apply(ev.models)
+            }
+            is RuntimeEvent.Pull -> {
+                val e = entryFor(ev.model) ?: return
+                activePulls.update { it + e.id }
+                if (!isInstalled(e.id) || ev.phase == "fetch") set(e.id, ModelStatus.Downloading(ev.phase, ev.done, ev.total))
+            }
+            is RuntimeEvent.PullDone -> {
+                val e = entryFor(ev.model) ?: return
+                activePulls.update { it - e.id }
+                scope.launch { refresh() }
+            }
+            is RuntimeEvent.PullError -> {
+                val e = entryFor(ev.model) ?: return
+                activePulls.update { it - e.id }
+                // this app's own download reports its failure itself
+                if (jobs[e.id]?.isActive == true) return
+                if (statusOf(e.id) is ModelStatus.Downloading) {
+                    set(e.id, if (ev.code == "cancelled") ModelStatus.NotInstalled else ModelStatus.Failed(ev.message))
+                }
+                scope.launch { refresh() }
+            }
+            is RuntimeEvent.Status -> {
+                val ids = ev.resident.mapNotNull { entryFor(it)?.id }.toSet()
+                _resident.value = ids
+                _loading.value = ev.loading?.let { entryFor(it)?.id ?: it }
+                _status.update { m ->
+                    m.mapValues { (id, s) -> if (s is ModelStatus.Installed && s.loaded != (id in ids)) s.copy(loaded = id in ids) else s }
+                }
+            }
+            RuntimeEvent.CatalogChanged -> scope.launch { catalog.refresh() }
         }
     }
 
@@ -75,15 +165,29 @@ class ModelManager(
 
     /** Asks the runtime what is on the device. Entries being downloaded keep their progress. */
     suspend fun refresh() {
-        val installed = runCatching { engines.client.installed() }.getOrElse { emptyList() }
+        val installed = try {
+            engines.client.installed()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            // the runtime cannot say now: keep what it said last, if it said anything
+            lastInstalled?.values?.toList() ?: emptyList()
+        }
+        apply(installed)
+    }
+
+    /** The statuses for [installed], what the runtime says is on the device now. */
+    private fun apply(installed: List<InstalledModel>) {
         val byName = installed.associateBy { CatalogRepository.modelName(it.model) }
+        lastInstalled = byName
+        val pulling = activePulls.value
         _status.update { old ->
             catalog.catalog.value.models.associate { e ->
                 val current = old[e.id]
-                val i = byName[CatalogRepository.modelName(e.model)]
+                val i = byName[CatalogRepository.modelName(e.model)] ?: byName[e.id]
                 e.id to when {
-                    current is ModelStatus.Downloading && jobs[e.id]?.isActive == true -> current
-                    i != null -> ModelStatus.Installed(i.bytesOnDisk, i.loaded, i.manifestId)
+                    current is ModelStatus.Downloading && (jobs[e.id]?.isActive == true || e.id in pulling) -> current
+                    i != null -> ModelStatus.Installed(i.bytesOnDisk, i.loaded || e.id in _resident.value, i.manifestId)
                     current is ModelStatus.Failed -> current
                     else -> ModelStatus.NotInstalled
                 }
@@ -213,6 +317,9 @@ class ModelManager(
     companion object {
         /** The context the app asks for at most: enough for every feature, kind to phone memory. */
         const val MAX_CONTEXT = 8192
+
+        /** How long to wait before listening to the runtime's events again after they stopped. */
+        const val EVENTS_RETRY_MS = 1_000L
 
         private val CPU_ONLY = listOf(Capability.EMBED, Capability.TRANSCRIBE, Capability.SPEAK, Capability.SEGMENT)
 
