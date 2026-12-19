@@ -60,6 +60,9 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
      * `--cavchat-dictate=<wav>`: a file on this machine fed to the first dictation button instead of
      * the microphone (scripts, and devices without one); once.
      */
+    /** Whether a `--cavchat-dictate` file is still waiting for the dictation button. */
+    val hasDictation: Boolean get() = !dictationTaken && !options.values["dictate"].isNullOrBlank()
+
     fun takeDictation(): String? {
         if (dictationTaken) return null
         val path = options.values["dictate"]?.takeIf { it.isNotBlank() } ?: return null

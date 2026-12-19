@@ -33,7 +33,17 @@ object ChatRequests {
                         buildList {
                             if (images) m.images.forEach { p -> readMedia(p)?.let { add(Part.Image(it, mimeOf(p))) } }
                             if (audio) m.audio.forEach { p -> readMedia(p)?.let { add(Part.Audio(it)) } }
-                            if (m.text.isNotEmpty() || isEmpty()) add(Part.Text(m.text))
+                            // a video is its stills and, for a model that hears, its sound
+                            m.videos.forEach { v ->
+                                if (!images || v.frames.isEmpty()) return@forEach
+                                val sound = if (audio) v.audio?.let(readMedia) else null
+                                add(Part.Text(videoNote(v, sound != null)))
+                                v.frames.forEach { p -> readMedia(p)?.let { add(Part.Image(it, mimeOf(p))) } }
+                                sound?.let { add(Part.Audio(it)) }
+                            }
+                            val files = m.files.mapNotNull { f -> readMedia(f.path)?.let { fileText(f.name, it.decodeToString()) } }
+                            val text = (files + m.text).filter { it.isNotEmpty() }.joinToString("\n\n")
+                            if (text.isNotEmpty() || isEmpty()) add(Part.Text(text))
                         },
                     ),
                 )
@@ -66,6 +76,16 @@ object ChatRequests {
         session = session,
         reasoning = reasoning,
     )
+
+    /** What the model is told before a video's stills. */
+    fun videoNote(v: VideoRecord, withSound: Boolean): String {
+        val secs = (v.durationMs + 500) / 1000
+        return "Video \u201C${v.name}\u201D" + (if (secs > 0) " (${secs} s)" else "") +
+            ": ${v.frames.size} stills in order" + (if (withSound) ", then its sound." else ".")
+    }
+
+    /** A text file as the model reads it, before the message's own text. */
+    fun fileText(name: String, text: String): String = "File \u201C$name\u201D:\n```\n${text.trimEnd()}\n```"
 
     fun mimeOf(path: String) = when (path.substringAfterLast('.').lowercase()) {
         "png" -> "image/png"

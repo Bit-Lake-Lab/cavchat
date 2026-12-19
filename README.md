@@ -25,7 +25,7 @@ the current interface are the `00-ui-*` files in [docs/screenshots](docs/screens
 
 | feature | state |
 |---|---|
-| Chat | streaming, stop, multi-turn sessions, history (search, pin, rename), regenerate, edit and resend, thinking, stats; images and audio when the model takes them |
+| Chat | streaming, stop, multi-turn sessions, history (search, pin, rename), regenerate, edit and resend, stats. The input bar shows what the model takes: images (or a photo), videos (sent as stills, with their sound for a model that hears), a voice message or an audio file, text files for any model, a Think toggle for a model that reasons, and dictation when something can listen; answers get read-aloud when a voice is available. Attachments a newly picked model does not take are greyed and not sent |
 | Models | one picker, opened from the chat's model name: search, filters by what a model does (text, images, video, audio, tools, reasoning, dictation, read aloud), favourites first, whether it fits this device, download with progress, cancel, update, remove (warning when CavCode shares it), dictation and read-aloud voices; per-model settings |
 | Voice | dictation into the chat and read-aloud of answers: the platform's engines (Android's recognizer and TextToSpeech, iOS's Speech framework and AVSpeechSynthesizer, macOS `say`) or the catalog's speech models |
 | CavCode | the account's computers running [CavCode](https://cavchat.bitlakelab.com) with remote on: their projects and sessions, followed live and steered from this device (prompts, permissions, questions, stop); end-to-end encrypted: [CavCode](#cavcode) |

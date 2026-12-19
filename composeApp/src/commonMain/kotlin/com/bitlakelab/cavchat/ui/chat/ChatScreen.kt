@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Memory
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
@@ -192,14 +194,50 @@ private fun ChatBody(
     val ready = readiness is ModelHost.Readiness.Ready && entry != null
     val images = can(Capability.IMAGE)
     val audio = can(Capability.AUDIO)
+    fun supported(a: PendingAttachment) = Attachments.supported(a, images, audio)
+    // a draft's attachments the model does not take (after switching models) stay, greyed, and
+    // are not sent
+    val unsupportedDraft = attachments.filterNot(::supported)
     fun send(t: String) {
-        vm.send(t, attachments.toList()); text = ""; attachments.clear()
+        vm.send(t, attachments.filter(::supported)); text = ""; attachments.clear()
     }
     fun append(t: String) { text = if (text.isBlank()) t else "$text $t" }
     val voice = org.koin.compose.koinInject<com.bitlakelab.cavchat.feature.voice.VoiceService>()
     val voiceError by voice.error.collectAsStateWithLifecycle()
-    val readAloud by org.koin.compose.koinInject<com.bitlakelab.cavchat.settings.SettingsRepository>().settings
-        .collectAsStateWithLifecycle().let { s -> remember { derivedStateOf { s.value.readAloud } } }
+    val settingsRepo = org.koin.compose.koinInject<com.bitlakelab.cavchat.settings.SettingsRepository>()
+    val settings by settingsRepo.settings.collectAsStateWithLifecycle()
+    val readAloud = settings.readAloud
+    val manager = org.koin.compose.koinInject<com.bitlakelab.cavchat.models.ModelManager>()
+    val status by manager.status.collectAsStateWithLifecycle()
+    // read aloud: the platform's voice or a voice model on this device
+    val canSpeak = remember(settings.ttsEngine, status) {
+        if (settings.ttsEngine == com.bitlakelab.cavchat.feature.voice.VoiceService.SYSTEM) voice.systemTtsAvailable
+        else manager.isInstalled(settings.ttsEngine)
+    }
+    val platform = org.koin.compose.koinInject<com.bitlakelab.cavchat.platform.Platform>()
+    val videoFrames = org.koin.compose.koinInject<com.bitlakelab.cavchat.platform.VideoFrames>()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var working by remember { mutableStateOf<String?>(null) }
+    var attachError by remember { mutableStateOf<String?>(null) }
+    fun attachVideo(f: com.bitlakelab.cavchat.platform.PickedFile) {
+        working = "Reading the video…"
+        attachError = null
+        scope.launch {
+            try {
+                val a = Attachments.video(
+                    f, videoFrames, com.bitlakelab.cavchat.platform.Files.join(platform.dataDir, "tmp"), withSound = audio,
+                    desktop = platform.os == com.bitlakelab.cavchat.platform.Os.Desktop,
+                )
+                attachments.add(a)
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                attachError = (t as? Attachments.Failed)?.message ?: "\u201C${f.name}\u201D could not be read: ${t.message}"
+            } finally {
+                working = null
+            }
+        }
+    }
     // Settings › Speech › Read answers aloud: an answer that just finished is read
     val launchDownload = org.koin.compose.koinInject<com.bitlakelab.cavchat.LaunchRequests>().autoDownload
     var wasBusy by remember { mutableStateOf(busy) }
@@ -218,7 +256,7 @@ private fun ChatBody(
                 messages.isNotEmpty() -> MessageList(
                     messages, busy, vm::readMedia,
                     actions = MessageActions(
-                        onSpeak = { t: String -> voice.read(t) },
+                        onSpeak = if (canSpeak) { t: String -> voice.read(t) } else null,
                         onRegenerate = if (ready) vm::regenerate else null,
                         onEdit = if (ready) vm::editAndResend else null,
                         onSwitchToCpu = if (ready && entry != null && entry.id !in gpuFailed && vm.config(entry).accelerator != Accelerator.Cpu) vm::switchToCpuAndRetry else null,
@@ -238,16 +276,32 @@ private fun ChatBody(
         voiceError?.let { e ->
             Banner(e, kind = BannerKind.Warning, action = "Dismiss", onAction = voice::clearError, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
         }
+        attachError?.let { e ->
+            Banner(e, kind = BannerKind.Warning, action = "Dismiss", onAction = { attachError = null }, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).testTag("attach-error"))
+        }
+        if (unsupportedDraft.isNotEmpty() && entry != null) {
+            Banner(
+                "${entry.displayName} does not take ${Attachments.describe(unsupportedDraft)}: the greyed attachments will not be sent. Remove them or pick another model.",
+                kind = BannerKind.Warning, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp).testTag("unsupported-attachments"),
+            )
+        }
+        val config = entry?.let { e -> settings.modelConfigs[e.id] ?: vm.config(e) }
         Composer(
             text = text, onText = { text = it }, attachments = attachments,
             onAttach = { a ->
-                // the models take one clip and a few images a turn
+                // the models take one clip a turn
                 if (a.kind == PendingAttachment.Kind.Audio) attachments.removeAll { it.kind == PendingAttachment.Kind.Audio }
+                attachError = null
                 attachments.add(a)
             },
             onRemove = { attachments.remove(it) },
             busy = busy, enabled = ready, onSend = { send(text) }, onStop = vm::stop,
-            images = ready && images, audio = ready && audio,
+            // what the model takes, shown as soon as it is picked; usable once it is ready
+            capabilities = ComposerCapabilities(images = images, video = images, audio = audio, files = entry != null),
+            onPickVideo = ::attachVideo,
+            onError = { attachError = it },
+            isSupported = ::supported,
+            working = working,
             placeholder = when (readiness) {
                 is ModelHost.Readiness.Ready -> feature.placeholder
                 ModelHost.Readiness.NeedsDownload -> "Download the model to start"
@@ -257,10 +311,32 @@ private fun ChatBody(
             },
             footnote = if (messages.isNotEmpty()) "Runs on this device. Answers can be wrong." else null,
             extraActions = {
-                if (ready) {
-                    com.bitlakelab.cavchat.ui.voice.DictateButton(enabled = !busy) { t -> append(t) }
+                if (entry != null && config != null && entry.has(Capability.REASONING)) {
+                    ThinkToggle(on = config.thinking, enabled = !busy) { vm.setConfig(entry, config.copy(thinking = it)) }
                 }
             },
+            trailingActions = {
+                if (ready) com.bitlakelab.cavchat.ui.voice.DictateButton(enabled = !busy) { t -> append(t) }
+            },
+        )
+    }
+}
+
+/** Thinking on or off for the model, when it can think before answering. */
+@Composable
+private fun ThinkToggle(on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val compact = com.bitlakelab.cavchat.ui.shell.LocalShell.current?.wide == false
+    if (compact) {
+        androidx.compose.material3.IconToggleButton(
+            checked = on, onCheckedChange = onChange, enabled = enabled, modifier = Modifier.size(40.dp).testTag("think"),
+            colors = androidx.compose.material3.IconButtonDefaults.iconToggleButtonColors(checkedContentColor = MaterialTheme.colorScheme.primary),
+        ) { Icon(Icons.Outlined.Lightbulb, if (on) "Thinking on" else "Thinking off", Modifier.size(22.dp)) }
+    } else {
+        androidx.compose.material3.FilterChip(
+            selected = on, onClick = { onChange(!on) }, enabled = enabled,
+            label = { Text("Think") },
+            leadingIcon = { Icon(Icons.Outlined.Lightbulb, null, Modifier.size(18.dp)) },
+            modifier = Modifier.padding(horizontal = 4.dp).testTag("think"),
         )
     }
 }
