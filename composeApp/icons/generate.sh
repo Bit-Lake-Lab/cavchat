@@ -9,10 +9,9 @@ here="$(cd "$(dirname "$0")" && pwd)"
 app="$here/.."
 res="$app/src/androidMain/res"
 ios="$app/../iosApp/iosApp/Assets.xcassets/AppIcon.appiconset"
-icon="$here/cavchat-icon.png"              # the app icon: full-bleed on white, opaque, 1024 px
-graphite="$here/cavchat-icon-graphite.png" # the same on graphite: only the in-app logo, 1024 px
-mark="$here/cavchat-mark.png"              # the symbol on transparency, 1024 px
-mono="$here/cavchat-mark-mono.png"         # white silhouette on transparency, 1024 px
+icon="$here/cavchat-icon.png"      # the app icon: full-bleed on white, opaque, 1024 px
+mark="$here/cavchat-mark.png"      # the symbol on transparency, 1024 px
+mono="$here/cavchat-mark-mono.png" # white silhouette on transparency, 1024 px
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 
@@ -53,8 +52,8 @@ magick "$icon" -resize 1024x1024 -background white -alpha remove -alpha off "PNG
 # --- Play Store listing: 512 px, full square (Play applies its mask) -------------------------
 magick "$icon" -resize 512x512 -alpha off "PNG24:$here/cavchat-play-store-512.png"
 
-# --- in-app: the logo in the sidebar and the sign-in dialog (`AppMark`), still the graphite tile -
-magick "$graphite" -resize 128x128 -alpha off "PNG24:$app/src/commonMain/composeResources/drawable/app_icon.png"
+# --- in-app: the logo in the sidebar and the sign-in dialog (`AppMark`) ------------------------
+magick "$icon" -resize 128x128 -alpha off "PNG24:$app/src/commonMain/composeResources/drawable/app_icon.png"
 
 # --- Android -----------------------------------------------------------------------------------
 # Adaptive icon (API 26+): foreground and monochrome are the 108 dp canvas with the mark master

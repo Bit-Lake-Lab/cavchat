@@ -35,10 +35,12 @@ class AppIconTest {
 
     @Test
     fun theIconIsOnWhiteOnEveryPlatform() {
-        // iOS rejects an app icon with an alpha channel; Play applies its own mask to a full square.
+        // iOS rejects an app icon with an alpha channel; Play applies its own mask to a full square;
+        // the in-app logo (AppMark) is the same square, clipped by the UI.
         for (path in listOf(
             "../iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png",
             "icons/cavchat-play-store-512.png",
+            "src/commonMain/composeResources/drawable/app_icon.png",
         )) {
             val icon = assertNotNull(ImageIO.read(File(path)), "$path missing")
             assertFalse(icon.colorModel.hasAlpha(), "$path must be opaque")
