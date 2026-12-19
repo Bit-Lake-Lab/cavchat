@@ -57,8 +57,8 @@ magick "$icon" -resize 128x128 -alpha off "PNG24:$app/src/commonMain/composeReso
 
 # --- Android -----------------------------------------------------------------------------------
 # Adaptive icon (API 26+): foreground and monochrome are the 108 dp canvas with the mark master
-# at 66 % of it, so the farthest point of the symbol (the outer corners of the blocks, 464 px
-# from the centre of the 1024 px master) stays inside the 66 dp safe circle, at 32.3 dp; the
+# at 66 % of it, so the farthest points of the symbol (the star's tips, on the axes; the top one
+# is 360 px from the centre of the 1024 px master) stay inside the 66 dp safe circle, at 25 dp; the
 # background is drawable/ic_launcher_background.xml (the icon's graphite radial gradient).
 # Legacy and round icons (launchers that ignore adaptive icons): the full icon, masked.
 for d in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
