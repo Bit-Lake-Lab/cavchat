@@ -75,7 +75,7 @@ class AccountLiveTest {
     }
 
     /** The web's side: its own Firebase sign-in and session. */
-    private class Web(val http: HttpClient, val api: String, val firebase: RestFirebaseSession) {
+    private class Web(val http: HttpClient, val api: String, val firebase: CustomTokenSession) {
         var session: String? = null
 
         suspend fun call(method: HttpMethod, path: String, body: String? = null): Pair<Int, String> {
@@ -107,7 +107,7 @@ class AccountLiveTest {
         val http = koin.get<HttpClient>()
         val platform = koin.get<AccountPlatform>()
         val rest = FirebaseAuthRest(http, platform.firebaseApiKey, endpoints.identityToolkit, endpoints.secureToken)
-        val firebase = RestFirebaseSession(rest)
+        val firebase = CustomTokenSession(rest)
         val account = AccountManager(
             cloud = CloudApi(http, endpoints.api, platform.client, "0.0.0-live"),
             firebase = firebase,
@@ -117,7 +117,7 @@ class AccountLiveTest {
             appVersion = "0.0.0-live",
         )
         koin.loadModules(listOf(module { single { account } }), allowOverride = true)
-        val web = Web(http, endpoints.api, RestFirebaseSession(rest))
+        val web = Web(http, endpoints.api, CustomTokenSession(rest))
         val owner = object : ViewModelStoreOwner, LifecycleOwner {
             override val viewModelStore = ViewModelStore()
             val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }

@@ -5,10 +5,12 @@ import kotlin.time.Clock
 
 /**
  * A [FirebaseSession] over Firebase's REST API with a custom token: what stands in for KMPAuth
- * (Google, Apple) in the tests, against [FakeCloud] or the real project. Like the SDKs, it
- * refreshes the ID token when less than five minutes are left.
+ * (Google, Apple) in the tests and in test runs of the app (the launch option
+ * `account-test-token`), against a fake cloud or the real project. A custom token is minted
+ * with the project's service account, so taking one grants nothing a user could not already do.
+ * Like the SDKs, it refreshes the ID token when less than five minutes are left.
  */
-class RestFirebaseSession(
+class CustomTokenSession(
     private val auth: FirebaseAuthRest,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : FirebaseSession {

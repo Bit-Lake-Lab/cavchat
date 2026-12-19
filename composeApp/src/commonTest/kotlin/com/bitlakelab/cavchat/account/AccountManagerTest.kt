@@ -27,7 +27,7 @@ class AccountManagerTest {
         val http = fake.httpClient(StandardTestDispatcher(test.testScheduler))
         val rest = FirebaseAuthRest(http, "KEY", "https://idt.test", "https://sts.test", mapOf("X-Ios-Bundle-Identifier" to "x"))
         /** Firebase as KMPAuth leaves it after Google or Apple. */
-        val firebase = RestFirebaseSession(rest, clock)
+        val firebase = CustomTokenSession(rest, clock)
         val cloud = CloudApi(http, "https://api.test", "macos", "1.0.0")
 
         fun manager() = AccountManager(
@@ -74,6 +74,25 @@ class AccountManagerTest {
         rig.advance(1.seconds)
         assertEquals(AccountState.SignedOut(), m.state.value)
         assertTrue(rig.fake.requests.isEmpty())
+    }
+
+    @Test
+    fun aTestTokenSignInShowsFinishingUntilTheSessionIsOpen() = runTest {
+        val rig = Rig(this)
+        val m = rig.manager()
+        m.signInWith { rig.firebase.signIn(rig.fake.customToken("u1")) }
+        assertEquals(AccountState.Finishing, m.state.value)
+        runCurrent()
+        assertIs<AccountState.SignedIn>(m.state.value)
+        assertEquals(1, rig.fake.activeSessions().size)
+
+        // a token Firebase refuses: signed out, nothing opened
+        val other = Rig(this)
+        val n = other.manager()
+        n.signInWith { other.firebase.signIn("not-a-token") }
+        runCurrent()
+        assertEquals(AccountState.SignedOut(AccountManager.NOT_FINISHED), n.state.value)
+        assertEquals(0, other.calls("/v1/sessions"))
     }
 
     @Test

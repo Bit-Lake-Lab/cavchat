@@ -77,6 +77,10 @@ fun App(navigator: Navigator = remember { Navigator(Routes.backStack(org.koin.mp
     // signed in only: the session's heartbeat at start and on return, at most every ten minutes
     val account = koinInject<com.bitlakelab.cavchat.account.AccountManager>()
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { account.onForeground() }
+    // CavCode remote sessions close their channels in the background on phones, and reconnect on return
+    val cavcode = koinInject<com.bitlakelab.cavchat.cavcode.CavCodeRemote>()
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { cavcode.onForeground() }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { cavcode.onBackground() }
     CavChatTheme(settings.theme) {
         // shortcuts from a keyboard attached to a phone or tablet (the desktop window takes them first)
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).onPreviewKeyEvent(Shortcuts::dispatch)) {
@@ -127,6 +131,22 @@ private fun Screen(route: Route, nav: Navigator) {
             vm = koinViewModel(key = "info-${route.modelId}") { parametersOf(route.modelId) },
             onBack = nav::back,
             onTry = { task, model -> nav.go(Route.Task(task, model)) },
+        )
+        Route.CavCode -> com.bitlakelab.cavchat.ui.cavcode.CavCodeHostsScreen(
+            vm = koinViewModel(),
+            onOpen = { nav.go(Route.CavCodeHost(it)) },
+            onBack = nav::back,
+        )
+        is Route.CavCodeHost -> com.bitlakelab.cavchat.ui.cavcode.CavCodeHostScreen(
+            vm = koinViewModel(key = "cavcode-host:${route.hostId}") { parametersOf(route.hostId) },
+            onOpenSession = { nav.go(Route.CavCodeSession(route.hostId, it)) },
+            onBack = nav::back,
+            onSignIn = { nav.showRoot(Route.CavCode) },
+        )
+        is Route.CavCodeSession -> com.bitlakelab.cavchat.ui.cavcode.CavCodeSessionScreen(
+            vm = koinViewModel(key = "cavcode-session:${route.hostId}:${route.sessionId}") { parametersOf(route.hostId, route.sessionId) },
+            onBack = nav::back,
+            onSignIn = { nav.showRoot(Route.CavCode) },
         )
         is Route.Benchmark -> com.bitlakelab.cavchat.ui.benchmark.BenchmarkScreen(
             koinViewModel(key = "benchmark-${route.modelId}") { parametersOf(route.modelId) },

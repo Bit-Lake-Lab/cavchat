@@ -37,6 +37,7 @@ the current interface are the `00-ui-*` files in [docs/screenshots](docs/screens
 | Scrapbook | Magic touch (the interactive segmenter) cuts an object out of a photo where it is tapped or brushed (include, exclude, lasso); the cutouts are arranged on a page |
 | Voice | Dictation into every chat and read-aloud of answers: the platform's engines (Android's recognizer and TextToSpeech, iOS's Speech framework and AVSpeechSynthesizer, macOS `say`) or the catalog's speech models: Parakeet TDT for dictation; Kokoro, Pocket TTS (seven languages) and Phonon for reading aloud |
 | XR Language Teacher | not built: Gallery's runs on Android XR headsets, a target this app does not have (its tile says so) |
+| CavCode | the account's computers running [CavCode](https://cavchat.bitlakelab.com) with remote on: their projects and sessions, followed live and steered from this device (prompts, permissions, questions, stop); end-to-end encrypted: [CavCode](#cavcode) |
 | Benchmark | Gallery's screen (accelerator, prefill and decode tokens, runs; prefill and decode speed, time to first token, load time), scriptable on every platform with JSON results: [docs/BENCHMARK.md](docs/BENCHMARK.md) |
 
 ## Layout
@@ -87,7 +88,7 @@ the same everywhere:
 
 | key | value |
 |---|---|
-| `route` | `home` (AI Chat), `explore` (all tools), `settings`, `models[:<task>]`, `info:<model>`, `task:<task>[:<model>]`, `benchmark[:<model>]` |
+| `route` | `home` (AI Chat), `explore` (all tools), `settings`, `models[:<task>]`, `info:<model>`, `task:<task>[:<model>]`, `benchmark[:<model>]`, `cavcode[:<host>[:<session>]]` |
 | `prompt` | sent once to the chat-shaped screen `route` opens, when its model is ready; for Instant Media Search, Video Moment Finder and Decision Lab it is the query or input, for Biosafety Docs the question |
 | `download` | `1`: download the model of that screen first |
 | `accept-license` | `1`: whoever runs the script accepts the licence of that model (Gemma's terms); without it a model that asks for acceptance is not downloaded |
@@ -99,6 +100,7 @@ the same everywhere:
 | `points`, `cutout` | Scrapbook: with `attach=<photo>`, taps at `x,y[;x,y]` (0..1 from the top left), and `cutout=1` puts the result on the page |
 | `dictate` | a WAV on this machine fed to the chat's dictation button instead of the microphone, once (with `download=1` the speech model is fetched if missing) |
 | `account-api`, `account-web` | the account's API and web base URLs instead of CavChat's (desktop, iOS, Android debug builds): see [Account](#account-optional) |
+| `account-test-token` | a Firebase custom token to sign in with instead of Google or Apple, for test runs (desktop, iOS, Android debug builds); minting one takes the project's service account |
 | `bench-*` | the Benchmark screen's run: `bench-run=1` starts it, `bench-exit=1` closes the app when the result is written; all keys in [docs/BENCHMARK.md](docs/BENCHMARK.md) |
 
 ```sh
@@ -198,8 +200,28 @@ Setting up, per platform:
   Apple through Firebase's page needs the provider's Services ID, key and return URL
   (`https://cavchat-2a2ed.firebaseapp.com/__/auth/handler`) in Firebase.
 
-The tests stand in for Google and Apple with a Firebase custom token (`RestFirebaseSession`)
-against `MockCloudServer`, an in-memory API and Firebase.
+The tests stand in for Google and Apple with a Firebase custom token (`CustomTokenSession`)
+against `MockCloudServer`, an in-memory API and Firebase; a test run of the app does the same
+with the launch option `account-test-token`.
+
+## CavCode
+
+[CavCode](https://cavchat.bitlakelab.com) is the coding agent that runs on your computer with
+local models (a fork of [opencode](https://opencode.ai)). With remote on, it registers the
+computer with the account, and the CavCode screen here (signed in with the same account) lists
+those computers, their projects and sessions, and follows a session live: messages, tool runs,
+permission requests and questions, with new prompts, answers and stop sent back. The app talks to
+CavCode through CavChat Cloud's relay with end-to-end encryption (ECDH P-256, HKDF-SHA256 and
+AES-256-GCM, the computer's key pinned from the account's host list; a host's fingerprint is in
+its details), so the relay sees neither code nor conversation. The contract is
+`docs/CAVCODE.md` of cavchat-cloud; the code is in
+`composeApp/src/commonMain/kotlin/com/bitlakelab/cavchat/cavcode` and `ui/cavcode`.
+
+Tests: the encryption against the shared vectors (`src/remoteVectorsTest`, also run on an
+Android device as an instrumented test), the tunnel, the connection and the session's state
+against a fake CavCode on an in-memory relay, and the screens in the app shell (`CavCodeUiTest`).
+`./gradlew :composeApp:fakeCavCodeHost` runs that fake CavCode on the real relay with a throwaway
+user, to try the screens on any platform (see `LiveFakeHost.kt`).
 
 ## Licences
 

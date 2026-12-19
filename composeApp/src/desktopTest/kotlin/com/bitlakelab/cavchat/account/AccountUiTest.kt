@@ -73,7 +73,7 @@ class AccountUiTest {
         val http = koin.get<io.ktor.client.HttpClient>()
         val platform = koin.get<AccountPlatform>()
         // Firebase as KMPAuth leaves it after Google or Apple, without a browser
-        val firebase = RestFirebaseSession(
+        val firebase = CustomTokenSession(
             FirebaseAuthRest(http, platform.firebaseApiKey, endpoints.identityToolkit, endpoints.secureToken, platform.firebaseHeaders),
         )
         val account = AccountManager(

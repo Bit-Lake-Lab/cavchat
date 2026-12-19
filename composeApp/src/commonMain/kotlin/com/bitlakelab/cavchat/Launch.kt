@@ -135,7 +135,10 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
 }
 
 object Routes {
-    /** `home`, `explore`, `settings`, `models[:task]`, `info:<model>`, `task:<task>[:<model>]`, `benchmark[:<model>]`. */
+    /**
+     * `home`, `explore`, `settings`, `models[:task]`, `info:<model>`, `task:<task>[:<model>]`,
+     * `benchmark[:<model>]`, `cavcode[:<host>[:<session>]]`.
+     */
     fun parse(name: String): Route? {
         val parts = name.trim().split(':', limit = 3)
         val arg = parts.getOrNull(1)?.takeIf { it.isNotBlank() }
@@ -147,10 +150,18 @@ object Routes {
             "info" -> arg?.let { Route.ModelInfo(it) }
             "task" -> arg?.let { Route.Task(it, parts.getOrNull(2)?.takeIf { m -> m.isNotBlank() }) }
             "benchmark" -> Route.Benchmark(name.substringAfter(':', "").ifBlank { null })
+            "cavcode" -> when {
+                arg == null -> Route.CavCode
+                else -> parts.getOrNull(2)?.takeIf { it.isNotBlank() }?.let { Route.CavCodeSession(arg, it) } ?: Route.CavCodeHost(arg)
+            }
             else -> null
         }
     }
 
-    fun backStack(route: Route?): List<Route> =
-        if (route == null || route == Route.Home) listOf(Route.Home) else listOf(Route.Home, route)
+    fun backStack(route: Route?): List<Route> = when (route) {
+        null, Route.Home -> listOf(Route.Home)
+        is Route.CavCodeHost -> listOf(Route.Home, Route.CavCode, route)
+        is Route.CavCodeSession -> listOf(Route.Home, Route.CavCode, Route.CavCodeHost(route.hostId), route)
+        else -> listOf(Route.Home, route)
+    }
 }

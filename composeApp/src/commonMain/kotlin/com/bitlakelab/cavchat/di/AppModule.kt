@@ -70,25 +70,54 @@ val appModule = module {
     single {
         val p = get<com.bitlakelab.cavchat.account.AccountPlatform>()
         val endpoints = get<com.bitlakelab.cavchat.account.AccountEndpoints>()
+        com.bitlakelab.cavchat.account.CloudApi(get<HttpClient>(), endpoints.api, p.client, com.bitlakelab.cavchat.AppInfo.VERSION)
+    }
+    single {
+        val p = get<com.bitlakelab.cavchat.account.AccountPlatform>()
+        val endpoints = get<com.bitlakelab.cavchat.account.AccountEndpoints>()
         val http = get<HttpClient>()
         val settings = get<SettingsRepository>()
         val store = p.secureStore
         // An account without this installation's id is a previous install's (iOS keeps the
         // Keychain when the app is removed, not its settings): forget it.
         if (settings.settings.value.installationId.isBlank()) runCatching { if (store.read() != null) store.clear() }
-        com.bitlakelab.cavchat.account.ensureSignInConfigured()
+        val rest = com.bitlakelab.cavchat.account.FirebaseAuthRest(
+            http, p.firebaseApiKey, endpoints.identityToolkit, endpoints.secureToken, p.firebaseHeaders,
+        )
+        // test runs: `account-test-token` signs in with a Firebase custom token instead of Google or Apple
+        val testToken = get<LaunchRequests>().options.values["account-test-token"]
+            ?.takeIf { p.allowsEndpointOverride && it.isNotBlank() }
+        val testSession = testToken?.let { com.bitlakelab.cavchat.account.CustomTokenSession(rest) }
+        if (testSession == null) com.bitlakelab.cavchat.account.ensureSignInConfigured()
         com.bitlakelab.cavchat.account.AccountManager(
-            cloud = com.bitlakelab.cavchat.account.CloudApi(http, endpoints.api, p.client, com.bitlakelab.cavchat.AppInfo.VERSION),
-            firebase = com.bitlakelab.cavchat.account.KmpAuthSession,
+            cloud = get(),
+            firebase = testSession ?: com.bitlakelab.cavchat.account.KmpAuthSession,
             store = store,
             device = { p.device(settings.installationId(), com.bitlakelab.cavchat.AppInfo.VERSION) },
             scope = get(APP_SCOPE),
             appVersion = com.bitlakelab.cavchat.AppInfo.VERSION,
-            legacyAuth = com.bitlakelab.cavchat.account.FirebaseAuthRest(
-                http, p.firebaseApiKey, endpoints.identityToolkit, endpoints.secureToken, p.firebaseHeaders,
-            ),
+            legacyAuth = rest,
+        ).also { account ->
+            if (testSession != null && testToken != null) account.signInWith { testSession.signIn(testToken) }
+        }
+    }
+    // CavCode remote sessions: nothing connects until a signed-in user opens a computer
+    single {
+        val cloud = get<com.bitlakelab.cavchat.account.CloudApi>()
+        val account = get<com.bitlakelab.cavchat.account.AccountManager>()
+        com.bitlakelab.cavchat.cavcode.CavCodeRemote(
+            account = account,
+            hosts = { account.authorizedOrThrow { auth -> cloud.remoteHosts(auth) } },
+            transport = com.bitlakelab.cavchat.cavcode.remote.KtorRelayTransport(
+                com.bitlakelab.cavchat.cavcode.remote.relayHttpClient(), cloud,
+            ) { account.authorized { it } },
+            scope = get(APP_SCOPE),
+            pauseInBackground = get<com.bitlakelab.cavchat.account.AccountPlatform>().client in setOf("android", "ios"),
         )
     }
+    viewModel { com.bitlakelab.cavchat.ui.cavcode.CavCodeHostsViewModel(get(), get()) }
+    viewModel { p -> com.bitlakelab.cavchat.ui.cavcode.CavCodeHostViewModel(p.get(), get()) }
+    viewModel { p -> com.bitlakelab.cavchat.ui.cavcode.CavCodeSessionViewModel(p[0], p[1], get()) }
     single { com.bitlakelab.cavchat.feature.voice.VoiceService(get(), get(), get(), get(), get(), get(), get(APP_SCOPE)) }
     // the catalog (and with it the engine) made after the launch options are in the settings
     single { AppStartup({ get<CatalogRepository>() }, get(), get(), get(APP_SCOPE)) }

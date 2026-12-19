@@ -317,7 +317,7 @@ private fun Muted(text: String) {
 }
 
 @Composable
-private fun ThinkingSection(id: String, thoughts: String) {
+internal fun ThinkingSection(id: String, thoughts: String) {
     var open by rememberSaveable(id) { mutableStateOf(false) }
     Column {
         Row(
@@ -496,7 +496,7 @@ fun InfoMessage(text: String) {
 
 /** Three dots that pulse while the first token is on its way. */
 @Composable
-private fun TypingDots() {
+internal fun TypingDots() {
     val t = rememberInfiniteTransition()
     Row(Modifier.height(28.dp).testTag("typing"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         repeat(3) { i ->
@@ -527,10 +527,14 @@ class FollowBottom {
  * up it stays where they put it; a new message from the user follows again.
  */
 @Composable
-fun rememberFollowBottom(state: LazyListState, messages: List<ChatMessageRecord>): FollowBottom {
+fun rememberFollowBottom(state: LazyListState, messages: List<ChatMessageRecord>): FollowBottom =
+    rememberFollowBottom(state, lastUserId = messages.lastOrNull { it.role == MessageRole.User }?.id)
+
+/** [rememberFollowBottom] for any list: [lastUserId] is the newest message the user sent. */
+@Composable
+fun rememberFollowBottom(state: LazyListState, lastUserId: Any?): FollowBottom {
     val follow = remember { FollowBottom() }
     // a message the user just sent brings the list back to the end
-    val lastUserId = messages.lastOrNull { it.role == MessageRole.User }?.id
     LaunchedEffect(lastUserId) {
         if (lastUserId != null) { follow.following = true; state.scrollToEnd() }
     }
