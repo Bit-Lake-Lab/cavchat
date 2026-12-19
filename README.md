@@ -12,8 +12,10 @@ Status: in development. The plan, the feature map and the comparison method are 
 ## Interface
 
 Chat is the home screen, as in the big chat apps: there are no separate tools. A sidebar (a
-drawer on phones) holds new chat, search, the chat history grouped by date with pin, rename and
-delete, CavCode and Settings; the top bar picks the model. Answers render Markdown (code with a copy button, tables, lists) with copy, regenerate,
+drawer on phones) holds new chat, search, CavCode, the chat history grouped by date with pin,
+rename and delete, and the account at its foot: signed out, "Sign in" opens a menu with sign in
+(Google or Apple) and Settings; signed in, the user's picture (or initial) and name open a menu
+with Settings, the account's devices and sign out. The top bar picks the model. Answers render Markdown (code with a copy button, tables, lists) with copy, regenerate,
 read aloud and stats under each one. On a physical keyboard Enter sends and Shift+Enter adds a
 line; Cmd/Ctrl+N starts a chat, Cmd/Ctrl+K searches chats, Esc stops an answer. Screenshots of
 the current interface are the `00-ui-*` files in [docs/screenshots](docs/screenshots).
