@@ -16,7 +16,8 @@ interface LiveConversation {
 
 /** What the history asks a chat screen to show next. */
 sealed interface ChatRequest {
-    data class Open(val id: String) : ChatRequest
+    /** [taskId]: the folder the conversation is kept in (the chat's, or a former tool's). */
+    data class Open(val id: String, val taskId: String = com.bitlakelab.cavchat.tasks.TaskId.LLM_CHAT) : ChatRequest
     data object New : ChatRequest
 }
 

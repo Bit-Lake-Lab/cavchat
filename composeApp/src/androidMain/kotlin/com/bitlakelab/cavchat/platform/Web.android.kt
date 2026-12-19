@@ -94,53 +94,6 @@ class AndroidActions(private val context: Context) : PlatformActions {
         false
     }
 
-    private fun start(intent: Intent): Boolean = try {
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    }
-
-    override fun flashlight(on: Boolean): ActionOutcome {
-        val cameras = context.getSystemService(Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
-        return try {
-            val id = cameras.cameraIdList.firstOrNull { id ->
-                cameras.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            } ?: return ActionOutcome(false, "This device has no flashlight.")
-            cameras.setTorchMode(id, on)
-            ActionOutcome(true, if (on) "I've turned on the flashlight." else "I've turned off the flashlight.")
-        } catch (e: Exception) {
-            ActionOutcome(false, "The flashlight could not be switched: ${e.message}")
-        }
-    }
-
-    override fun createContact(firstName: String, lastName: String, phone: String, email: String): ActionOutcome {
-        val intent = Intent(android.provider.ContactsContract.Intents.Insert.ACTION)
-            .setType(android.provider.ContactsContract.RawContacts.CONTENT_TYPE)
-            .putExtra(android.provider.ContactsContract.Intents.Insert.NAME, listOf(firstName, lastName).filter { it.isNotBlank() }.joinToString(" "))
-        if (phone.isNotBlank()) intent.putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, phone)
-        if (email.isNotBlank()) intent.putExtra(android.provider.ContactsContract.Intents.Insert.EMAIL, email)
-        return if (start(intent)) ActionOutcome(true, "Opened the new contact $firstName $lastName.") else ActionOutcome(false, "No contacts app.")
-    }
-
-    override fun showMap(query: String): ActionOutcome =
-        if (start(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query))))) ActionOutcome(true, "Showing $query on the map.")
-        else super.showMap(query)
-
-    override fun openWifiSettings(): ActionOutcome =
-        if (start(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))) ActionOutcome(true, "Opened the Wi-Fi settings.")
-        else ActionOutcome(false, "The Wi-Fi settings could not be opened.")
-
-    override fun createCalendarEvent(title: String, start: kotlinx.datetime.LocalDateTime): ActionOutcome {
-        val begin = start.toInstant(kotlinx.datetime.TimeZone.currentSystemDefault()).toEpochMilliseconds()
-        val intent = Intent(Intent.ACTION_INSERT)
-            .setData(android.provider.CalendarContract.Events.CONTENT_URI)
-            .putExtra(android.provider.CalendarContract.Events.TITLE, title)
-            .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
-            .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, begin + 3_600_000)
-        return if (start(intent)) ActionOutcome(true, "Opened the new event \"$title\" at $start.") else ActionOutcome(false, "No calendar app.")
-    }
-
     override fun sendEmail(to: String, subject: String, body: String): Boolean = try {
         val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
             .putExtra(Intent.EXTRA_EMAIL, arrayOf(to))

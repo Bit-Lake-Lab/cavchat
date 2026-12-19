@@ -2,7 +2,7 @@
 
 A shell loop on the device reads /proc/<pid>/status every 100 ms (as root; the emulator's
 `su`), so the peak between two adb round trips is not missed. Used by both app drivers
-(google/android/gallery_bench.py and ours/app/iag_bench.py), so the two apps are measured
+(google/android/gallery_bench.py, and the former ours/app/iag_bench.py), so the two apps were measured
 the same way.
 """
 

@@ -4,14 +4,16 @@ import com.bitlakelab.cavchat.settings.EngineMode
 
 /**
  * What the app is started with, besides a plain launch: a screen to open, a prompt to send, the
- * engine and source to use. Scripts (screenshots, the benchmark) and deep links use it.
+ * engine and source to use. Scripts (screenshots, end-to-end runs) and deep links use it.
  *
  * Arguments are `--cavchat-<key>=<value>` (desktop and iOS launch arguments); Android passes the same
  * keys as intent extras (`cavchat-route`, `cavchat-prompt`, ...).
  */
 data class LaunchOptions(
     val route: Route? = null,
-    /** Sent once to the chat-shaped screen [route] opens, when its model is ready. */
+    /** The chat model to use (`model`, or the model of a `task:llm_chat:<model>` route). */
+    val model: String? = null,
+    /** Sent once to the chat, when its model is ready. */
     val prompt: String? = null,
     val engine: EngineMode? = null,
     val source: String? = null,
@@ -19,7 +21,7 @@ data class LaunchOptions(
     val token: String? = null,
     /** A catalog URL or a file path on this machine; loaded at start. */
     val catalog: String? = null,
-    /** Every `--cavchat-*` pair as given, for features that read their own keys (the benchmark). */
+    /** Every `--cavchat-*` pair as given, for features that read their own keys. */
     val values: Map<String, String> = emptyMap(),
 ) {
     companion object {
@@ -33,6 +35,7 @@ data class LaunchOptions(
 
         fun fromValues(values: Map<String, String>) = LaunchOptions(
             route = values["route"]?.let(Routes::parse),
+            model = values["model"]?.takeIf { it.isNotBlank() } ?: values["route"]?.let(Routes::taskModel),
             prompt = values["prompt"]?.takeIf { it.isNotBlank() },
             engine = when (values["engine"]?.lowercase()) {
                 "demo" -> EngineMode.Demo
@@ -53,13 +56,11 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
     var options: LaunchOptions = options
         private set
     private var promptTaken = false
-    private var benchmarkTaken = false
     private var dictationTaken = false
 
     fun set(o: LaunchOptions) {
         options = o
         promptTaken = false
-        benchmarkTaken = false
         dictationTaken = false
     }
 
@@ -72,17 +73,6 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
         val path = options.values["dictate"]?.takeIf { it.isNotBlank() } ?: return null
         dictationTaken = true
         return path
-    }
-
-    /**
-     * `--cavchat-bench-run=1` with a `benchmark[:<model>]` route: the benchmark to start without a tap
-     * (the `bench-*` keys, docs/BENCHMARK.md); once.
-     */
-    fun takeBenchmark(): com.bitlakelab.cavchat.feature.benchmark.BenchmarkSettings? {
-        val r = options.route as? Route.Benchmark ?: return null
-        if (benchmarkTaken || !flag("bench-run")) return null
-        benchmarkTaken = true
-        return com.bitlakelab.cavchat.feature.benchmark.BenchmarkSettings.fromLaunch(options.values, r.modelId)
     }
 
     private val _catalogReady = kotlinx.coroutines.flow.MutableStateFlow(true)
@@ -125,10 +115,9 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
 
     private fun flag(key: String) = options.values[key]?.lowercase() in setOf("1", "true", "yes")
 
-    /** The prompt, for the screen of [taskId] when the launch opened it; once. */
-    fun takePrompt(taskId: String): String? {
-        val r = options.route as? Route.Task ?: return null
-        if (promptTaken || r.taskId != taskId) return null
+    /** The prompt, for the chat; once. */
+    fun takePrompt(): String? {
+        if (promptTaken || options.prompt == null) return null
         promptTaken = true
         return options.prompt
     }
@@ -136,26 +125,27 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
 
 object Routes {
     /**
-     * `home`, `explore`, `settings`, `models[:task]`, `info:<model>`, `task:<task>[:<model>]`,
-     * `benchmark[:<model>]`, `cavcode[:<host>[:<session>]]`.
+     * `home`, `settings`, `cavcode[:<host>[:<session>]]`. `task:llm_chat[:<model>]` (the former
+     * feature routes, still used by scripts) opens the chat.
      */
     fun parse(name: String): Route? {
         val parts = name.trim().split(':', limit = 3)
         val arg = parts.getOrNull(1)?.takeIf { it.isNotBlank() }
         return when (parts[0]) {
-            "home" -> Route.Home
-            "explore" -> Route.Explore
+            "home", "task" -> Route.Home
             "settings" -> Route.Settings
-            "models" -> Route.Models(arg)
-            "info" -> arg?.let { Route.ModelInfo(it) }
-            "task" -> arg?.let { Route.Task(it, parts.getOrNull(2)?.takeIf { m -> m.isNotBlank() }) }
-            "benchmark" -> Route.Benchmark(name.substringAfter(':', "").ifBlank { null })
             "cavcode" -> when {
                 arg == null -> Route.CavCode
                 else -> parts.getOrNull(2)?.takeIf { it.isNotBlank() }?.let { Route.CavCodeSession(arg, it) } ?: Route.CavCodeHost(arg)
             }
             else -> null
         }
+    }
+
+    /** The model a `task:<task>:<model>` route names. */
+    fun taskModel(name: String): String? {
+        val parts = name.trim().split(':', limit = 3)
+        return if (parts[0] == "task") parts.getOrNull(2)?.takeIf { it.isNotBlank() } else null
     }
 
     fun backStack(route: Route?): List<Route> = when (route) {

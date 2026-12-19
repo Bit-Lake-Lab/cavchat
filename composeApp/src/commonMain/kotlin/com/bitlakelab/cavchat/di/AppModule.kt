@@ -14,14 +14,6 @@ import com.bitlakelab.cavchat.ui.chat.ChatViewModel
 import com.bitlakelab.cavchat.feature.agent.AgentToolbox
 import com.bitlakelab.cavchat.feature.agent.SkillRepository
 import com.bitlakelab.cavchat.platform.Platform
-import com.bitlakelab.cavchat.ui.agent.AgentViewModel
-import com.bitlakelab.cavchat.feature.actions.MobileActions
-import com.bitlakelab.cavchat.ui.actions.MobileActionsViewModel
-import com.bitlakelab.cavchat.ui.garden.TinyGardenViewModel
-import com.bitlakelab.cavchat.ui.promptlab.PromptLabViewModel
-import com.bitlakelab.cavchat.ui.home.HomeViewModel
-import com.bitlakelab.cavchat.ui.models.ModelInfoViewModel
-import com.bitlakelab.cavchat.ui.models.ModelsViewModel
 import com.bitlakelab.cavchat.ui.settings.SettingsViewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -121,26 +113,7 @@ val appModule = module {
     single { com.bitlakelab.cavchat.feature.voice.VoiceService(get(), get(), get(), get(), get(), get(), get(APP_SCOPE)) }
     // the catalog (and with it the engine) made after the launch options are in the settings
     single { AppStartup({ get<CatalogRepository>() }, get(), get(), get(APP_SCOPE)) }
-    viewModel { HomeViewModel(get(), get()) }
     viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get()) }
-    viewModel { p -> ModelsViewModel(p.getOrNull(), get(), get(), get(), get(), get()) }
-    viewModel { p -> ModelInfoViewModel(p.get(), get(), get()) }
-    single { MobileActions(get()) }
-    viewModel { p -> MobileActionsViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get(), get(), get()) }
-    viewModel { p -> TinyGardenViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get(), get()) }
-    viewModel { p -> AgentViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
-    viewModel { p -> PromptLabViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get()) }
-    single { com.bitlakelab.cavchat.feature.benchmark.BenchmarkStore(get()) }
-    single { com.bitlakelab.cavchat.feature.scrapbook.ScrapbookStore(get<Platform>().dataDir) }
-    single { com.bitlakelab.cavchat.feature.embed.Embedder(get()) }
-    viewModel { p -> com.bitlakelab.cavchat.ui.embed.DocsRagViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get(), { Res.readBytes(it) }, get()) }
-    viewModel { p -> com.bitlakelab.cavchat.ui.embed.VideoMomentsViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get(), get()) }
-    viewModel { p -> com.bitlakelab.cavchat.ui.embed.MediaSearchViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get()) }
-    viewModel { p -> com.bitlakelab.cavchat.ui.embed.DecisionLabViewModel(p.getOrNull(), get(), get(), get(), get(), get()) }
-    viewModel { p -> com.bitlakelab.cavchat.ui.scrapbook.ScrapbookViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get()) }
-    viewModel { p ->
-        com.bitlakelab.cavchat.ui.benchmark.BenchmarkViewModel(p.getOrNull(), get(), get(), get(), get(), get(), get()) { Res.readBytes(it) }
-    }
     viewModel { p -> ChatViewModel(p.get(), p.getOrNull(), get(), get(), get(), get(), get(), get(), get()) }
 }
 

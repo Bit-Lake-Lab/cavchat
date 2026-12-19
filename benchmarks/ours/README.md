@@ -131,40 +131,10 @@ peaks (`kernel_peak`). Each comes after the load, at the end, and at the peak.
 
 ## The app's Benchmark screen
 
-CavChat has a scriptable Benchmark screen (`docs/BENCHMARK.md`). `ours/app/` drives it
-the way `google/android/gallery_bench.py` drives Gallery's, so the two apps can be
-compared, and the app's numbers can be checked against the SDK-level ones above.
-
-- `ours/app/build-app.sh [android] [iossim] [macos]` builds the app from this repository.
-  It installs the debug APK on emulator-5554 (`adb install -r`, the app's data stays) and
-  the debug simulator app on iag-iPhone. It also builds the unsigned release APK, only to
-  measure its size, and the desktop classes.
-- `ours/app/iag_bench.py --platform android|iossim|macos --model E4B|E2B --backend cpu|gpu`
-  runs one launch of the screen with launch keys, no UI automation. It waits for the
-  `cavchat-benchmark/1` file and stores it:
-  - Android: `am start -S` with `--es cavchat-…` extras, the file read from the app's
-    external files. The app's memory comes from `/proc/<pid>/status` every 100 ms on the
-    device (`common/procmem.py`, shared with Gallery's driver).
-  - iOS simulator: `simctl launch` with `--cavchat-bench-out` to a host path. RSS (`ps`) and
-    `footprint` every second.
-  - macOS: `./gradlew :composeApp:run` with its own `CAVCHAT_DATA_DIR`. `createDistributable`
-    does not package on macOS while the app's version starts at 0: jpackage refuses
-    `0.1.0`. RSS and footprint of the app's JVM every second.
-- `bench_ours.py --app` (or `--app-only`) runs it for every model and device after the SDK
-  runs. The settings are Gallery's: the model loaded again before every run, no warm-up,
-  3 runs, the same prefill lengths, 128 decoded tokens. The entries are `kind: iag_app`.
-  It also writes an `app_size` entry: APK size, the native libraries per ABI, and the
-  installed size on the device.
-- Models: a model the app did not hold is downloaded by the app from the CAVS DB server
-  (`download` and `accept-license`), and it is taken out again afterwards. With the app
-  stopped, the runtime's own remove runs (`mesh_bench --remove` on the app's data
-  directory, through `run-as` on Android and `simctl spawn` on the simulator). Models the
-  app already had are left alone. The desktop app's data folder is a scratch folder,
-  deleted afterwards.
-
-One difference from Gallery's screen: Gallery feeds N synthetic tokens with no chat
-template. CavChat sends the real prompt of N tokens through the template, which comes
-to N + 9 tokens.
+CavChat had a scriptable Benchmark screen, driven from `ours/app/` the way
+`google/android/gallery_bench.py` drives Gallery's. The app no longer has it (it is a chat
+app now, without test screens), so the driver is gone too; the `iag_app` and `app_size`
+entries already in `results/` are from the versions that had it.
 
 The preliminary (busy-machine) results of the first version of this runner are in
 [../results/preliminary/](../results/preliminary/).

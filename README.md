@@ -1,7 +1,6 @@
 # CavChat
 
-On-device AI for Android, iOS and desktop, with the features of Google AI Edge Gallery, built
-on BitLake Lab's stack: models stored and delivered by CAVS DB, run by the CAVS Mesh runtime,
+On-device AI chat for Android, iOS and desktop, built on BitLake Lab's stack: models stored and delivered by CAVS DB, run by the CAVS Mesh runtime,
 reached through the cavs-kmp SDK. Everything runs on the device: conversations, models and
 inference never leave it. (The app was called IA Gallery until December 2026.)
 
@@ -12,9 +11,9 @@ Status: in development. The plan, the feature map and the comparison method are 
 
 ## Interface
 
-Chat is the home screen. A sidebar (a drawer on phones) holds new chat, search, the chat history
-grouped by date with pin, rename and delete, the tools, Models and Settings; the top bar picks the
-model. Answers render Markdown (code with a copy button, tables, lists) with copy, regenerate,
+Chat is the home screen, as in the big chat apps: there are no separate tools. A sidebar (a
+drawer on phones) holds new chat, search, the chat history grouped by date with pin, rename and
+delete, CavCode and Settings; the top bar picks the model. Answers render Markdown (code with a copy button, tables, lists) with copy, regenerate,
 read aloud and stats under each one. On a physical keyboard Enter sends and Shift+Enter adds a
 line; Cmd/Ctrl+N starts a chat, Cmd/Ctrl+K searches chats, Esc stops an answer. Screenshots of
 the current interface are the `00-ui-*` files in [docs/screenshots](docs/screenshots).
@@ -23,28 +22,22 @@ the current interface are the `00-ui-*` files in [docs/screenshots](docs/screens
 
 | feature | state |
 |---|---|
-| Model manager | catalog from the CAVS DB server, download with progress, licences, per-model settings |
-| AI Chat | streaming, stop, multi-turn sessions, history (search, pin, rename), regenerate, edit and resend, thinking, stats |
-| Prompt Lab | Gallery's templates, one-turn runs, history |
-| Ask Image, Audio Scribe | photos, camera, files, microphone; gated on what the runtime runs |
-| Mobile Actions | FunctionGemma's calls done by the platform: flashlight, contact, email, calendar event, map, Wi-Fi settings |
-| Tiny Garden | Gallery's garden game in Compose, played by FunctionGemma's calls or by hand |
-| Agent Skills | Gallery's eight skills, tool loop (`load_skill`, `run_js`, `run_intent`), skills from a URL; scripts in a web view on Android and iOS |
-| Instant Media Search | photos embedded once with EmbeddingGemma 2 and kept on the device; ranked by a text query |
-| Video Moment Finder | a still a second from a video, embedded; a text query finds the moments |
-| Decision Lab | choice, yes/no and score schemas decided by embeddings alone, no token generated |
-| Biosafety Docs | retrieval over bundled biosafety documents (and added text files) with EmbeddingGemma, answered by a chat model citing the passages |
-| Scrapbook | Magic touch (the interactive segmenter) cuts an object out of a photo where it is tapped or brushed (include, exclude, lasso); the cutouts are arranged on a page |
-| Voice | Dictation into every chat and read-aloud of answers: the platform's engines (Android's recognizer and TextToSpeech, iOS's Speech framework and AVSpeechSynthesizer, macOS `say`) or the catalog's speech models: Parakeet TDT for dictation; Kokoro, Pocket TTS (seven languages) and Phonon for reading aloud |
-| XR Language Teacher | not built: Gallery's runs on Android XR headsets, a target this app does not have (its tile says so) |
+| Chat | streaming, stop, multi-turn sessions, history (search, pin, rename), regenerate, edit and resend, thinking, stats; images and audio when the model takes them |
+| Models | catalog from the model hub, download with progress, licences, per-model settings |
+| Voice | dictation into the chat and read-aloud of answers: the platform's engines (Android's recognizer and TextToSpeech, iOS's Speech framework and AVSpeechSynthesizer, macOS `say`) or the catalog's speech models |
 | CavCode | the account's computers running [CavCode](https://cavchat.bitlakelab.com) with remote on: their projects and sessions, followed live and steered from this device (prompts, permissions, questions, stop); end-to-end encrypted: [CavCode](#cavcode) |
-| Benchmark | Gallery's screen (accelerator, prefill and decode tokens, runs; prefill and decode speed, time to first token, load time), scriptable on every platform with JSON results: [docs/BENCHMARK.md](docs/BENCHMARK.md) |
+
+The tools ported from Google AI Edge Gallery (Prompt Lab, Ask Image, Audio Scribe, Agent Skills,
+Mobile Actions, Tiny Garden, Instant Media Search, Video Moment Finder, Decision Lab, Biosafety
+Docs, Scrapbook, the Benchmark screen) were removed in December 2026: what they did that a chat
+can do goes through the chat. Conversations kept from Ask Image, Audio Scribe, Agent Skills,
+Mobile Actions and Tiny Garden still show in the history and open in the chat.
 
 ## Layout
 
 | path | what |
 |---|---|
-| `composeApp/` | the Compose Multiplatform app: `commonMain` (all features), `androidMain`, `iosMain`, `desktopMain` (thin platform code) |
+| `composeApp/` | the Compose Multiplatform app: `commonMain` (the app), `androidMain`, `iosMain`, `desktopMain` (thin platform code) |
 | `composeApp/src/sdkShim/` | the SDK's types without a runtime, compiled in when `cavchat.sdk=shim` |
 | `composeApp/catalog/dev-catalog.json` | the catalog bundled when `models/catalog.json` is absent |
 | `iosApp/` | the Xcode project that hosts the Compose framework |
@@ -74,10 +67,10 @@ fails, the old folder stays in use.
 Desktop screens can be rendered without a window:
 `CAVCHAT_DATA_DIR=/tmp/cavchat ./gradlew :composeApp:snapshot --args="/tmp/shots 1100x820 home settings"`
 (`--open=<conversation id>` opens a saved chat; below 1260 px wide, 840 dp at the tool's density of 1.5, it renders the phone layout).
-With launch options and `--wait=<seconds>` it runs a feature first, with the real runtime:
+With launch options and `--wait=<seconds>` it runs the chat first, with the real runtime:
 
 ```sh
-CAVCHAT_DATA_DIR=/tmp/cavchat ./gradlew :composeApp:snapshot --args="/tmp/shots 1100x820 task:llm_chat:gemma-3-1b-it \
+CAVCHAT_DATA_DIR=/tmp/cavchat ./gradlew :composeApp:snapshot --args="/tmp/shots 1100x820 home --cavchat-model=gemma-3-1b-it \
   --cavchat-download=1 --cavchat-accept-license=1 '--cavchat-prompt=Explain how a rainbow forms.' --wait=120"
 ```
 
@@ -88,28 +81,27 @@ the same everywhere:
 
 | key | value |
 |---|---|
-| `route` | `home` (AI Chat), `explore` (all tools), `settings`, `models[:<task>]`, `info:<model>`, `task:<task>[:<model>]`, `benchmark[:<model>]`, `cavcode[:<host>[:<session>]]` |
-| `prompt` | sent once to the chat-shaped screen `route` opens, when its model is ready; for Instant Media Search, Video Moment Finder and Decision Lab it is the query or input, for Biosafety Docs the question |
-| `download` | `1`: download the model of that screen first |
+| `route` | `home` (the chat), `settings`, `cavcode[:<host>[:<session>]]`; `task:llm_chat[:<model>]`, the former feature route, opens the chat with that model |
+| `model` | the chat's model (a catalog id) |
+| `prompt` | sent once to the chat, when its model is ready |
+| `download` | `1`: download the chat's model first |
 | `accept-license` | `1`: whoever runs the script accepts the licence of that model (Gemma's terms); without it a model that asks for acceptance is not downloaded |
 | `engine` | `mesh` or `demo` (kept in the settings) |
 | `source` | the CAVS DB server URL (kept in the settings) |
 | `token`, `token-file` | the server's bearer token, or a file on this machine holding it (kept in the settings) |
 | `catalog` | a catalog URL, or a file path on this machine (desktop, iOS simulator), loaded at start; `download` waits for it |
-| `attach` | files on this machine (desktop, iOS simulator) attached to the launch prompt, comma-separated: images, or audio; Instant Media Search adds the photos and Video Moment Finder the video |
-| `points`, `cutout` | Scrapbook: with `attach=<photo>`, taps at `x,y[;x,y]` (0..1 from the top left), and `cutout=1` puts the result on the page |
+| `attach` | files on this machine (desktop, iOS simulator) attached to the launch prompt, comma-separated: images, or audio |
 | `dictate` | a WAV on this machine fed to the chat's dictation button instead of the microphone, once (with `download=1` the speech model is fetched if missing) |
 | `account-api`, `account-web` | the account's API and web base URLs instead of CavChat's (desktop; debug builds on Android and iOS): see [Account](#account-optional) |
 | `account-test-token` | a Firebase custom token to sign in with instead of Google or Apple, for test runs (desktop; debug builds on Android and iOS); minting one takes the project's service account |
-| `bench-*` | the Benchmark screen's run: `bench-run=1` starts it, `bench-exit=1` closes the app when the result is written; all keys in [docs/BENCHMARK.md](docs/BENCHMARK.md) |
 
 ```sh
 # desktop
-./gradlew :composeApp:run --args="--cavchat-route=task:llm_chat --cavchat-prompt='Hello'"
+./gradlew :composeApp:run --args="--cavchat-prompt='Hello'"
 # iOS simulator
-xcrun simctl launch <udid> com.bitlakelab.cavchat --cavchat-route=task:llm_chat:smollm2-135m-instruct --cavchat-download=1 --cavchat-prompt="Hello"
+xcrun simctl launch <udid> com.bitlakelab.cavchat --cavchat-model=gemma-3-1b-it --cavchat-download=1 --cavchat-prompt="Hello"
 # Android: intent extras, or a deep link
-adb -s <device> shell "am start -n com.bitlakelab.cavchat/.MainActivity --es cavchat-route task:llm_chat --es cavchat-prompt 'Hello'"
+adb -s <device> shell "am start -n com.bitlakelab.cavchat/.MainActivity --es cavchat-prompt 'Hello'"
 adb -s <device> shell "am start -a android.intent.action.VIEW -d 'cavchat://open?route=settings'"
 ```
 

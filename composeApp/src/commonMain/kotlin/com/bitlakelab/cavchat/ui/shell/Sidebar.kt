@@ -27,10 +27,6 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.PushPin
@@ -91,7 +87,6 @@ import com.bitlakelab.cavchat.feature.chat.nowMs
 import com.bitlakelab.cavchat.platform.Os
 import com.bitlakelab.cavchat.platform.Platform
 import com.bitlakelab.cavchat.tasks.TaskId
-import com.bitlakelab.cavchat.tasks.Tasks
 import com.bitlakelab.cavchat.ui.common.shortcutUsesMeta
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -104,8 +99,6 @@ fun rememberChatHistory(store: ConversationStore): State<List<ConversationSummar
         store.changes.collect { value = withContext(Dispatchers.Default) { runCatching { store.listAll() }.getOrDefault(emptyList()) } }
     }
 
-/** The screen a conversation opens in: AI Chat on the home screen, the others in their feature. */
-fun routeForChat(taskId: String): Route = if (taskId == TaskId.LLM_CHAT) Route.Home else Route.Task(taskId)
 
 @Composable
 fun Sidebar(nav: Navigator, shell: ShellController, modifier: Modifier = Modifier) {
@@ -114,12 +107,12 @@ fun Sidebar(nav: Navigator, shell: ShellController, modifier: Modifier = Modifie
     val history by rememberChatHistory(store)
     val current by store.sessions.current.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
-    var moreTools by rememberSaveable { mutableStateOf(false) }
     val top = nav.backStack.lastOrNull()
     fun go(route: Route) { nav.showRoot(route); shell.closeDrawer() }
     fun openChat(s: ConversationSummary) {
-        nav.showRoot(routeForChat(s.taskId))
-        store.sessions.request(s.taskId, ChatRequest.Open(s.id))
+        // every conversation opens in the chat, those of the former tools too
+        nav.showRoot(Route.Home)
+        store.sessions.request(TaskId.LLM_CHAT, ChatRequest.Open(s.id, s.taskId))
         shell.closeDrawer()
     }
     var renaming by remember { mutableStateOf<ConversationSummary?>(null) }
@@ -145,24 +138,6 @@ fun Sidebar(nav: Navigator, shell: ShellController, modifier: Modifier = Modifie
         Spacer(Modifier.height(4.dp))
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 8.dp)) {
             if (query.isBlank()) {
-                item(key = "explore-h") {
-                    SectionLabel("Explore", onClick = { go(Route.Explore) })
-                }
-                val tools = ExploreItems.sidebar
-                val shown = if (moreTools) tools else tools.take(4)
-                items(shown, key = { "tool-" + it.id }) { t ->
-                    SidebarRow(t.label, t.icon, selected = t.route == top && t.id != "voice", onClick = { go(t.route) }, compact = true)
-                }
-                item(key = "tools-more") {
-                    SidebarRow(
-                        if (moreTools) "Fewer tools" else "More tools",
-                        if (moreTools) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                        selected = false, onClick = { moreTools = !moreTools }, compact = true, muted = true,
-                    )
-                }
-                item(key = "tools-all") {
-                    SidebarRow("All tools", Icons.Outlined.GridView, selected = top == Route.Explore, onClick = { go(Route.Explore) }, compact = true, muted = true)
-                }
                 val groups = HistoryGroups.group(history, nowMs())
                 if (groups.isEmpty()) {
                     item(key = "empty") {
@@ -193,7 +168,6 @@ fun Sidebar(nav: Navigator, shell: ShellController, modifier: Modifier = Modifie
                 selected = top == Route.CavCode || top is Route.CavCodeHost || top is Route.CavCodeSession,
                 onClick = { go(Route.CavCode) }, modifier = Modifier.testTag("nav-cavcode"),
             )
-            SidebarRow("Models", Icons.Outlined.Inventory2, selected = top is Route.Models, onClick = { go(Route.Models()) }, modifier = Modifier.testTag("nav-models"))
             SidebarRow("Settings", Icons.Outlined.Settings, selected = top == Route.Settings, onClick = { go(Route.Settings) }, modifier = Modifier.testTag("nav-settings"))
         }
     }
@@ -303,7 +277,6 @@ private fun ChatRow(
         hovered || menu -> MaterialTheme.colorScheme.surfaceContainerHigh
         else -> Color.Transparent
     }
-    val task = Tasks.byId(s.taskId)?.takeIf { it.id != TaskId.LLM_CHAT }
     Row(
         Modifier.fillMaxWidth().height(38.dp).background(bg, RoundedCornerShape(10.dp)).hoverable(interaction)
             .combinedClickable(
@@ -316,10 +289,6 @@ private fun ChatRow(
     ) {
         if (s.pinned) {
             Icon(Icons.Outlined.PushPin, "Pinned", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(6.dp))
-        }
-        if (task != null) {
-            Icon(task.icon, task.label, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(6.dp))
         }
         Text(s.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

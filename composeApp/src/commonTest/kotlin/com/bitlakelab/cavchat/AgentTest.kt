@@ -20,7 +20,6 @@ import com.bitlakelab.cavchat.models.ModelHost
 import com.bitlakelab.cavchat.platform.Files
 import com.bitlakelab.cavchat.platform.NoJsEngine
 import com.bitlakelab.cavchat.platform.PlatformActions
-import com.bitlakelab.cavchat.ui.agent.AgentViewModel
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -57,22 +56,6 @@ private fun resources(path: String): ByteArray = when (path) {
 private class RecordingActions : PlatformActions {
     val opened = mutableListOf<String>()
     override fun openUrl(url: String): Boolean { opened += url; return true }
-}
-
-private fun response(text: String, calls: List<ToolCall> = emptyList()) = ChatResponse(
-    text = text, reasoning = null, toolCalls = calls, finishReason = if (calls.isEmpty()) "stop" else "tool_calls",
-    promptTokens = 10, completionTokens = 5, timings = Timings(0, 1, 1, 1, 10.0, 10.0, 0), engine = "native", device = "cpu", rawJson = "{}",
-)
-
-/** A runtime that answers with the given responses in turn, and keeps the requests. */
-private class Scripted(private val answers: List<ChatResponse>, private val demo: DemoMeshClient = DemoMeshClient(null, 1, 1)) : MeshClient by demo {
-    override val kind = "mesh"
-    val requests = mutableListOf<ChatRequest>()
-    override fun chatStream(model: String, request: ChatRequest): Flow<ChatEvent> {
-        requests += request
-        val a = answers[(requests.size - 1).coerceAtMost(answers.lastIndex)]
-        return if (a.text.isEmpty()) flowOf(ChatEvent.Done(a)) else flowOf(ChatEvent.Delta(a.text), ChatEvent.Done(a))
-    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -138,40 +121,5 @@ class AgentTest {
         assertTrue(log.handle(buildJsonObject { put("action", "log_mood"); put("score", 8); put("comment", "walk"); put("date", "2026-12-01") }).text.contains("8/10"))
         assertTrue(log.handle(buildJsonObject { put("action", "get_mood"); put("date", "2026-12-01") }).text.contains("8/10 (walk)"))
         assertTrue(log.handle(buildJsonObject { put("action", "get_history") }).text.contains("2026-12-01: 8/10"))
-    }
-
-    @Test
-    fun theLoopRunsToolCallsUntilTheModelAnswers() = runTest {
-        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
-        val runtime = Scripted(
-            listOf(
-                response("", listOf(ToolCall("c1", "load_skill", """{"skill_name":"calculate-hash"}"""))),
-                response("", listOf(ToolCall("c2", "run_js", """{"skill_name":"calculate-hash","data":"{\"text\":\"hello world\"}"}"""))),
-                response("The SHA-1 of hello world is 2aae6c35c94fcfb415dbe95f408b9ce91ee846ed."),
-            ),
-        )
-        val catalog = """{"schema":1,"models":[{"id":"agent","displayName":"Agent","model":"agent","tasks":["llm_agent_chat"],"capabilities":["text","tools"]}]}"""
-        val app = TestApp(backgroundScope, catalogJson = catalog, runtime = { runtime }).start()
-        app.models.download(app.catalog.entry("agent")!!)
-        val skills = SkillRepository(app.platform, http) { resources(it) }
-        val vm = AgentViewModel(
-            "agent", app.engines, app.models, app.catalog, app.settings, ConversationStore(app.platform), null, RuntimeSupport(),
-            skills, AgentToolbox(skills, NoJsEngine, RecordingActions(), http, app.platform.dataDir),
-        )
-        vm.host.readiness.first { it is ModelHost.Readiness.Ready }
-        vm.send("What is the hash of hello world?")
-        vm.busy.first { !it }
-        val roles = vm.conversation.value.messages.map { it.role }
-        assertEquals(
-            listOf(MessageRole.User, MessageRole.Assistant, MessageRole.Tool, MessageRole.Assistant, MessageRole.Tool, MessageRole.Assistant),
-            roles,
-        )
-        assertTrue(vm.conversation.value.messages.last().text.contains("2aae6c35"))
-        // the tools and the skill list go with every request; the tool results go back with their call ids
-        assertEquals(3, runtime.requests.size)
-        assertTrue(runtime.requests.all { r -> r.tools.map { it.name } == listOf("load_skill", "run_js", "run_intent") })
-        assertTrue(runtime.requests[0].messages.first().role == Role.System)
-        val last = runtime.requests[2].messages
-        assertEquals(listOf("c1", "c2"), last.filter { it.role == Role.Tool }.map { it.toolCallId })
     }
 }
