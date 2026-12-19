@@ -56,13 +56,15 @@ import org.koin.compose.koinInject
 
 /**
  * The account, at the foot of the sidebar. Signed out: "Sign in", and a menu with sign in (Google
- * or Apple) and Settings. Signed in: the user's picture and name, and a menu with Settings, the
- * account's devices and sign out.
+ * or Apple), Settings and "Report a problem". Signed in: the user's picture and name, and a menu
+ * with Settings, "Report a problem", the account's devices and sign out.
  */
 @Composable
 fun AccountRow(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The screen shown beside the menu, for a report opened from it. */
+    screen: String = "chat",
     account: AccountManager = koinInject(),
     endpoints: AccountEndpoints = koinInject(),
     actions: PlatformActions = koinInject(),
@@ -140,6 +142,9 @@ fun AccountRow(
             DropdownMenuItem(
                 text = { Text("Settings") }, leadingIcon = { Icon(Icons.Outlined.Settings, null) },
                 onClick = { menu = false; onOpenSettings() }, modifier = Modifier.testTag("account-menu-settings"),
+            )
+            com.bitlakelab.cavchat.ui.support.ReportProblemMenuItem(
+                screen = "account_menu/$screen", onOpened = { menu = false }, tag = "account-menu-report-problem",
             )
             if (s is AccountState.SignedIn) {
                 DropdownMenuItem(

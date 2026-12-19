@@ -54,4 +54,7 @@ data class AppSettings(
     val defaultModel: String = "",
     /** The chat model picked last in the model picker. */
     val lastModel: String = "",
+    /** The name and email typed in "Report a problem" last time, offered again (signed out only). */
+    val reportName: String = "",
+    val reportEmail: String = "",
 )

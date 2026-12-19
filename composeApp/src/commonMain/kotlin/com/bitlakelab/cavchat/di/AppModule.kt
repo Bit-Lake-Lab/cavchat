@@ -117,6 +117,22 @@ val appModule = module {
             pauseInBackground = get<com.bitlakelab.cavchat.account.AccountPlatform>().client in setOf("android", "ios"),
         )
     }
+    // "Report a problem": tickets for Bit Lake Lab Support; nothing is sent until the user sends one
+    single {
+        com.bitlakelab.cavchat.support.SupportConfig.resolve(
+            get<com.bitlakelab.cavchat.account.AccountPlatform>().allowsEndpointOverride, get<LaunchRequests>().options.values,
+        )
+    }
+    single<com.bitlakelab.cavchat.support.SupportClient> { com.bitlakelab.cavchat.support.KtorSupportClient.create(get()) }
+    single { com.bitlakelab.cavchat.ui.support.ReportProblemLauncher(get()) }
+    single<com.bitlakelab.cavchat.support.ReporterIdentity> {
+        com.bitlakelab.cavchat.support.AccountReporterIdentity(get(), get(), get(APP_SCOPE))
+    }
+    single<com.bitlakelab.cavchat.support.ReportDetailsSource> {
+        com.bitlakelab.cavchat.support.AppReportDetails(get(), get(), get(), get(), get(), get(), get(), ::currentLocale)
+    }
+    factory { com.bitlakelab.cavchat.support.ReportImages() }
+    viewModel { com.bitlakelab.cavchat.ui.support.ReportProblemViewModel(get(), get(), get(), get(), ::currentLocale) }
     viewModel { com.bitlakelab.cavchat.ui.cavcode.CavCodeHostsViewModel(get(), get()) }
     viewModel { p -> com.bitlakelab.cavchat.ui.cavcode.CavCodeHostViewModel(p.get(), get()) }
     viewModel { p -> com.bitlakelab.cavchat.ui.cavcode.CavCodeSessionViewModel(p[0], p[1], get()) }
@@ -131,6 +147,9 @@ val appModule = module {
     viewModel { com.bitlakelab.cavchat.ui.settings.SkillsViewModel(get(), get()) }
     viewModel { p -> ChatViewModel(p.get(), p.getOrNull(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 }
+
+/** The device's language as a BCP 47 tag ("es-ES"), as the system reports it now. */
+private fun currentLocale(): String = androidx.compose.ui.text.intl.Locale.current.toLanguageTag()
 
 /** Starts Koin with the platform's module (which provides [com.bitlakelab.cavchat.platform.Platform]). */
 fun initKoin(platformModule: Module, options: LaunchOptions = LaunchOptions(), vararg overrides: Module): KoinApplication {

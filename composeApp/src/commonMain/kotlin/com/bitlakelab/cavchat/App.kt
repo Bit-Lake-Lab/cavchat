@@ -88,6 +88,8 @@ fun App(navigator: Navigator = remember { Navigator(Routes.backStack(org.koin.mp
                     },
                 )
             }
+            // "Report a problem", over whatever screen asked for it
+            com.bitlakelab.cavchat.ui.support.ReportProblemHost()
         }
     }
 }
