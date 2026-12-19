@@ -13,4 +13,10 @@ sealed interface Route {
     /** A feature screen: AI Chat, Prompt Lab, ... */
     data class Task(val taskId: String, val modelId: String? = null) : Route
     data class Benchmark(val modelId: String? = null) : Route
+    /** CavCode remote sessions: the account's computers. */
+    data object CavCode : Route
+    /** One computer: its projects and their sessions. */
+    data class CavCodeHost(val hostId: String) : Route
+    /** One CavCode session on a computer. */
+    data class CavCodeSession(val hostId: String, val sessionId: String) : Route
 }

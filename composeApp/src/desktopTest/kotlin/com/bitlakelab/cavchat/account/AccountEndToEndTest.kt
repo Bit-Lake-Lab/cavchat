@@ -43,7 +43,7 @@ class AccountEndToEndTest {
     private val platform = DesktopAccountPlatform(dir.path)
     private val rest = FirebaseAuthRest(http, platform.firebaseApiKey, endpoints.identityToolkit, endpoints.secureToken, platform.firebaseHeaders)
     /** Firebase as KMPAuth keeps it: it outlives a restart of the app. */
-    private val firebase = RestFirebaseSession(rest)
+    private val firebase = CustomTokenSession(rest)
 
     @AfterTest
     fun cleanUp() {

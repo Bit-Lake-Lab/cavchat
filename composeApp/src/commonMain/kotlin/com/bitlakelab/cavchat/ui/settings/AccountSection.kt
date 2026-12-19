@@ -79,7 +79,7 @@ private fun SignedOut(s: AccountState.SignedOut, account: AccountManager) {
 }
 
 @Composable
-private fun Finishing(onCancel: () -> Unit) {
+internal fun Finishing(onCancel: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
         Text("Signing in…", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("account-finishing"))
@@ -142,7 +142,7 @@ private fun rememberPhoto(url: String?): ImageBitmap? {
 }
 
 @Composable
-private fun Notice(text: String, onDismiss: () -> Unit) {
+internal fun Notice(text: String, onDismiss: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)

@@ -22,6 +22,10 @@ kotlin {
     androidTarget {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_21) }
     }
+    // iOS tests run on the simulator named by -Pcavchat.ios.testDevice (a UDID), else Gradle's default.
+    providers.gradleProperty("cavchat.ios.testDevice").orNull?.let { device ->
+        iosSimulatorArm64().testRuns.getByName("test").deviceId = device
+    }
     jvm("desktop") {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_21) }
     }
@@ -67,6 +71,7 @@ kotlin {
                 implementation(libs.kmpauth.apple)
                 implementation(libs.kmpauth.firebase)
                 implementation(libs.kmpauth.uihelper)
+                implementation(libs.cryptography.core)
                 if (sdkMode != "shim") {
                     implementation("com.bitlakelab.cavs:mesh:$sdkVersion")
                     implementation("com.bitlakelab.cavs:models:$sdkVersion")
@@ -80,19 +85,35 @@ kotlin {
             implementation(libs.kotlinx.coroutines.android)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.koin.android)
+            implementation(libs.cryptography.provider.jdk)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
+            implementation(libs.cryptography.provider.cryptokit)
         }
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.cryptography.provider.jdk)
         }
-        commonTest.dependencies {
-            implementation(libs.kotlin.test)
-            implementation(libs.kotlinx.coroutines.test)
-            implementation(libs.ktor.client.mock)
+        commonTest {
+            // the CavCode remote-session crypto vectors, also run on an Android device (below)
+            kotlin.srcDir("src/remoteVectorsTest/kotlin")
+            dependencies {
+                implementation(libs.kotlin.test)
+                implementation(libs.kotlinx.coroutines.test)
+                implementation(libs.ktor.client.mock)
+            }
+        }
+        val androidInstrumentedTest by getting {
+            kotlin.srcDir("src/remoteVectorsTest/kotlin")
+            dependencies {
+                implementation(libs.kotlin.test)
+                implementation(libs.kotlinx.coroutines.test)
+                implementation(libs.androidx.test.runner)
+                implementation(libs.androidx.test.junit)
+            }
         }
         desktopTest.dependencies {
             implementation(compose.desktop.uiTestJUnit4)
@@ -141,6 +162,7 @@ android {
         versionCode = 1
         versionName = appVersion
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
@@ -190,4 +212,13 @@ tasks.register<JavaExec>("snapshot") {
     dependsOn(desktop.compileTaskProvider)
     classpath = files(desktop.output.allOutputs, desktop.runtimeDependencyFiles)
     mainClass.set("com.bitlakelab.cavchat.tools.SnapshotKt")
+}
+
+// A fake CavCode host on the real relay, with a throwaway user, to try the CavCode screens end to
+// end (see LiveFakeHost.kt): CAVCHAT_SA_B64=… CAVCHAT_API_KEY=… ./gradlew :composeApp:fakeCavCodeHost
+tasks.register<JavaExec>("fakeCavCodeHost") {
+    val tests = kotlin.targets.getByName("desktop").compilations.getByName("test")
+    dependsOn(tests.compileTaskProvider)
+    classpath = files(tests.output.allOutputs, tests.runtimeDependencyFiles)
+    mainClass.set("com.bitlakelab.cavchat.cavcode.LiveFakeHostKt")
 }

@@ -79,10 +79,10 @@ data class CloudAuth(val idToken: String, val sessionId: String)
 class CloudApi(
     private val http: HttpClient,
     baseUrl: String,
-    private val client: String,
-    private val version: String,
+    internal val client: String,
+    internal val version: String,
 ) {
-    private val base = baseUrl.trimEnd('/')
+    internal val base = baseUrl.trimEnd('/')
 
     /** Opens this device's CavChat session with a Firebase ID token, as the web does after sign-in. */
     suspend fun openSession(idToken: String, device: DeviceInfo): OpenedSession =
@@ -103,6 +103,13 @@ class CloudApi(
     suspend fun endCurrentSession(auth: CloudAuth) {
         call(HttpMethod.Delete, "/v1/sessions/current", auth.idToken, auth.sessionId, null)
     }
+
+    /** The account's computers running CavCode with remote on (cavchat-cloud docs/API.md). */
+    suspend fun remoteHosts(auth: CloudAuth): List<com.bitlakelab.cavchat.cavcode.RemoteHost> =
+        AccountJson.decodeFromString(
+            com.bitlakelab.cavchat.cavcode.RemoteHostList.serializer(),
+            call(HttpMethod.Get, "/v1/remote/hosts", auth.idToken, auth.sessionId, null),
+        ).hosts
 
     private suspend fun call(method: HttpMethod, path: String, idToken: String?, sessionId: String?, body: String?): String {
         val response = http.request(base + path) {

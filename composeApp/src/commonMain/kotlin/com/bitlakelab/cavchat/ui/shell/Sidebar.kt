@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
@@ -187,6 +188,11 @@ fun Sidebar(nav: Navigator, shell: ShellController, modifier: Modifier = Modifie
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Column(Modifier.padding(vertical = 6.dp)) {
+            SidebarRow(
+                "CavCode", Icons.Outlined.Terminal,
+                selected = top == Route.CavCode || top is Route.CavCodeHost || top is Route.CavCodeSession,
+                onClick = { go(Route.CavCode) }, modifier = Modifier.testTag("nav-cavcode"),
+            )
             SidebarRow("Models", Icons.Outlined.Inventory2, selected = top is Route.Models, onClick = { go(Route.Models()) }, modifier = Modifier.testTag("nav-models"))
             SidebarRow("Settings", Icons.Outlined.Settings, selected = top == Route.Settings, onClick = { go(Route.Settings) }, modifier = Modifier.testTag("nav-settings"))
         }

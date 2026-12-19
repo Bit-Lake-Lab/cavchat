@@ -137,6 +137,34 @@ class AccountManager(
         signInJob = scope.launch { openSession(user, gen) }
     }
 
+    /**
+     * Test runs (the launch option `account-test-token`): [signIn] signs in to Firebase without
+     * Google or Apple, while the account shows [AccountState.Finishing]; then as [providerSignedIn].
+     */
+    internal fun signInWith(signIn: suspend () -> Unit) {
+        when (_state.value) {
+            AccountState.Finishing, is AccountState.SignedIn -> return
+            else -> Unit
+        }
+        val gen = ++generation
+        _state.value = AccountState.Finishing
+        signInJob = scope.launch {
+            val user = try {
+                signIn()
+                firebase.currentUser()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (user == null) {
+                if (gen == generation) _state.value = AccountState.SignedOut(NOT_FINISHED)
+                return@launch
+            }
+            openSession(user, gen)
+        }
+    }
+
     /** The provider's sign-in failed: [notice] says why, null when the user cancelled it. */
     fun providerFailed(notice: String?) {
         if (_state.value is AccountState.SignedOut) _state.value = AccountState.SignedOut(notice)
@@ -223,14 +251,26 @@ class AccountManager(
      * everywhere", the Firebase user gone) signs out locally with a notice; anything else
      * (offline, a server error) gives null and changes nothing.
      */
-    internal suspend fun <T : Any> authorized(call: suspend (CloudAuth) -> T): T? {
+    internal suspend fun <T : Any> authorized(call: suspend (CloudAuth) -> T): T? =
+        try {
+            authorizedOrThrow(call)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+
+    /**
+     * [authorized] for callers that show what went wrong: null when signed out (or signed out
+     * now, by revocation), any other failure thrown.
+     */
+    internal suspend fun <T : Any> authorizedOrThrow(call: suspend (CloudAuth) -> T): T? {
         val acc = account ?: return null
         var token = token(acc, force = false) ?: return null
-        repeat(2) { attempt ->
+        var attempt = 0
+        while (true) {
             try {
                 return call(CloudAuth(token, acc.sessionId))
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: CloudApiException) {
                 when {
                     e.status == 401 && e.code in REVOKED_CODES -> {
@@ -239,24 +279,19 @@ class AccountManager(
                     }
                     // a token the server no longer takes (clock skew): one retry with a new one
                     e.status == 401 && attempt == 0 -> token = token(acc, force = true) ?: return null
-                    else -> return null
+                    else -> throw e
                 }
-            } catch (e: Exception) {
-                return null
             }
+            attempt++
         }
-        return null
     }
 
-    /** An ID token from Firebase; null offline, and null with a sign-out when the user is gone. */
+    /** An ID token from Firebase; null with a sign-out when the user is gone, other failures thrown. */
     private suspend fun token(acc: StoredAccount, force: Boolean): String? = try {
         firebase.idToken(force)
-    } catch (e: CancellationException) {
-        throw e
     } catch (e: FirebaseSessionException) {
-        if (e.revoked) revoked(acc)
-        null
-    } catch (e: Exception) {
+        if (!e.revoked) throw e
+        revoked(acc)
         null
     }
 

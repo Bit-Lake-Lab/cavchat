@@ -24,3 +24,5 @@ iosApp/Pods/
 /benchmarks/raw/**/*.bin
 __pycache__/
 *.pyc
+# Kotlin SwiftPM import working files (Gradle writes them on iOS builds)
+.swiftpm-locks/
