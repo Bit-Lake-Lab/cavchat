@@ -1,0 +1,475 @@
+package com.bitlakelab.cavchat.ui.models
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bitlakelab.cavchat.catalog.CatalogEntry
+import com.bitlakelab.cavchat.catalog.CatalogRepository
+import com.bitlakelab.cavchat.catalog.DeviceFit
+import com.bitlakelab.cavchat.catalog.Product
+import com.bitlakelab.cavchat.catalog.formatBytes
+import com.bitlakelab.cavchat.engine.EngineManager
+import com.bitlakelab.cavchat.models.ModelHost
+import com.bitlakelab.cavchat.ui.common.Banner
+import com.bitlakelab.cavchat.ui.common.BannerKind
+import com.bitlakelab.cavchat.models.ModelManager
+import com.bitlakelab.cavchat.models.ModelStatus
+import com.bitlakelab.cavchat.platform.Os
+import com.bitlakelab.cavchat.platform.Platform
+import com.bitlakelab.cavchat.settings.SettingsRepository
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+
+/** The chat's model, in its top bar: opens the [ModelPickerDialog]. */
+@Composable
+fun ModelPickerButton(host: ModelHost, onClick: () -> Unit) {
+    val selected by host.selected.collectAsStateWithLifecycle()
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.widthIn(max = 320.dp).testTag("model-selector"),
+        contentPadding = PaddingValues(start = 12.dp, end = 6.dp),
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+    ) {
+        Text(selected?.displayName ?: "Choose a model", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+        Icon(Icons.Outlined.KeyboardArrowDown, "Choose the model", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * Every model in one place, as the chat apps pick theirs: search, filters by what a model does,
+ * favourites first, and the downloads. A chat model is picked for the chat ([onPick]); a speech
+ * model is picked as the dictation or the read-aloud voice. What it lists follows the runtime as
+ * it changes, whichever app (this one, CavCode) downloads or removes a model.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val manager = koinInject<ModelManager>()
+    val catalogRepo = koinInject<CatalogRepository>()
+    val settingsRepo = koinInject<SettingsRepository>()
+    val desktop = koinInject<Platform>().os == Os.Desktop
+    val catalog by catalogRepo.catalog.collectAsStateWithLifecycle()
+    val status by manager.status.collectAsStateWithLifecycle()
+    val settings by settingsRepo.settings.collectAsStateWithLifecycle()
+    val selected by host.selected.collectAsStateWithLifecycle()
+    val updates by manager.updates.collectAsStateWithLifecycle()
+    val engines = koinInject<EngineManager>()
+    val engine by engines.state.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    var filters by remember { mutableStateOf(emptySet<ModelTrait>()) }
+    var removing by remember { mutableStateOf<CatalogEntry?>(null) }
+    val scope = rememberCoroutineScope()
+    val startDownload = rememberDownloadFlow(downloadStarter(manager))
+    val favourites = settings.favoriteModels.toSet()
+
+    fun statusOf(e: CatalogEntry) = status[e.id] ?: ModelStatus.NotInstalled
+    fun onDevice(e: CatalogEntry) = statusOf(e).let { it is ModelStatus.Installed || it is ModelStatus.Downloading }
+    fun toggleFavourite(e: CatalogEntry) = settingsRepo.update { s ->
+        s.copy(favoriteModels = if (e.id in s.favoriteModels) s.favoriteModels - e.id else s.favoriteModels + e.id)
+    }
+    fun use(e: CatalogEntry) {
+        when {
+            ModelTrait.Dictation.of(e) -> settingsRepo.update { it.copy(asrEngine = e.id) }
+            ModelTrait.ReadAloud.of(e) -> settingsRepo.update { it.copy(ttsEngine = e.id) }
+            else -> { onPick(e.id); onDismiss() }
+        }
+    }
+    fun inUse(e: CatalogEntry) = when {
+        ModelTrait.Dictation.of(e) -> settings.asrEngine == e.id
+        ModelTrait.ReadAloud.of(e) -> settings.ttsEngine == e.id
+        else -> selected?.id == e.id
+    }
+
+    val chatModels by host.models.collectAsStateWithLifecycle()
+    // the chat models this chat can use, and the speech models
+    val shown = (chatModels + catalog.models.filter { !ModelTrait.isChat(it) && (ModelTrait.Dictation.of(it) || ModelTrait.ReadAloud.of(it)) })
+        .filter { !it.isSystem && !it.isFileObject && ModelTrait.matches(it, filters) && ModelTrait.search(it, query) }
+    // Where a model sits is decided when it first shows and kept while the picker is open: starring
+    // or downloading a model does not move it away from under the pointer. Favourites come first,
+    // then what is on this device, then the rest, in the catalog's order within each.
+    val placed = remember { HashMap<String, String>() }
+    fun sectionOf(e: CatalogEntry): String = placed.getOrPut(e.id) {
+        when {
+            ModelTrait.Dictation.of(e) -> DICTATION
+            ModelTrait.ReadAloud.of(e) -> READ_ALOUD
+            e.id in favourites -> FAVOURITES
+            onDevice(e) -> ON_DEVICE
+            else -> AVAILABLE
+        }
+    }
+    val sections = buildList {
+        val bySection = shown.groupBy(::sectionOf)
+        for (title in listOf(FAVOURITES, ON_DEVICE, AVAILABLE, DICTATION, READ_ALOUD)) add(title to bySection[title].orEmpty())
+    }.filter { it.second.isNotEmpty() }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val compact = maxWidth < 600.dp
+            Surface(
+                shape = if (compact) RectangleShape else RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 2.dp,
+                modifier = (if (compact) Modifier.fillMaxSize() else Modifier.widthIn(max = 760.dp).fillMaxWidth(0.92f).fillMaxHeight(0.88f))
+                    .testTag("model-picker"),
+            ) {
+                Column {
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Models", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "Everything runs on this device." + if (desktop) " Models are shared with CavCode." else "",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = onDismiss, modifier = Modifier.testTag("model-picker-close")) { Icon(Icons.Outlined.Close, "Close") }
+                    }
+                    engine.failure?.let { why ->
+                        Banner(
+                            "Models are unavailable: $why.", kind = BannerKind.Warning, action = "Try again", onAction = engines::reopen,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).testTag("picker-runtime-unavailable"),
+                        )
+                    }
+                    SearchBox(query, { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+                    // the filters wrap on a wide window and scroll sideways on a phone
+                    val chips: @Composable () -> Unit = {
+                        ModelTrait.entries.forEach { t ->
+                            val on = t in filters
+                            FilterChip(
+                                selected = on,
+                                onClick = { filters = if (on) filters - t else filters + t },
+                                label = { Text(t.label) },
+                                leadingIcon = { Icon(if (on) Icons.Outlined.Check else t.icon, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                                modifier = Modifier.testTag("model-filter-${t.name}"),
+                            )
+                        }
+                    }
+                    if (compact) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) { chips() }
+                    } else {
+                        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+                    }
+                    HorizontalDivider(Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("model-list"), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp)) {
+                        if (sections.isEmpty()) {
+                            item(key = "none") {
+                                Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        if (catalog.models.isEmpty()) "No models in the catalog yet." else "No models match.",
+                                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (query.isNotBlank() || filters.isNotEmpty()) {
+                                        TextButton(onClick = { query = ""; filters = emptySet() }) { Text("Clear search and filters") }
+                                    }
+                                }
+                            }
+                        }
+                        sections.forEach { (title, list) ->
+                            item(key = "h-$title") {
+                                Text(
+                                    title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 12.dp, top = 16.dp, bottom = 6.dp),
+                                )
+                            }
+                            items(list, key = { "$title-${it.id}" }) { e ->
+                                ModelRow(
+                                    e, statusOf(e), inUse = inUse(e), favourite = e.id in favourites, update = e.id in updates,
+                                    fit = manager.fit(e),
+                                    onClick = {
+                                        when (statusOf(e)) {
+                                            is ModelStatus.Installed -> use(e)
+                                            is ModelStatus.Downloading -> Unit
+                                            else -> if (e.downloadable) startDownload(e)
+                                        }
+                                    },
+                                    onFavourite = { toggleFavourite(e) },
+                                    onDownload = { startDownload(e) },
+                                    onCancel = { manager.cancel(e) },
+                                    onUse = { use(e) },
+                                    onUpdate = { manager.update(e) },
+                                    onRemove = { removing = e },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    removing?.let { e ->
+        val bytes = (statusOf(e) as? ModelStatus.Installed)?.bytesOnDisk?.takeIf { it > 0 } ?: e.sizeBytes
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            icon = { Icon(Icons.Outlined.DeleteOutline, null) },
+            title = { Text("Remove ${e.displayName}?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("This frees ${formatBytes(bytes)} on this device. You can download it again at any time.")
+                    if (desktop && e.sharedWithCode) {
+                        Text(
+                            "CavCode uses this model too: removing it here also removes it from CavCode.",
+                            fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("remove-shared-warning"),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { removing = null; scope.launch { manager.delete(e) } }, modifier = Modifier.testTag("remove-confirm")) {
+                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+private const val FAVOURITES = "Favourites"
+private const val ON_DEVICE = "On this device"
+private const val AVAILABLE = "Available to download"
+private const val DICTATION = "Dictation"
+private const val READ_ALOUD = "Read aloud"
+
+@Composable
+private fun SearchBox(query: String, onQuery: (String) -> Unit, modifier: Modifier = Modifier) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(12.dp), modifier = modifier.fillMaxWidth().height(44.dp)) {
+        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (query.isEmpty()) Text("Search models", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                BasicTextField(
+                    query, onQuery, singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth().testTag("model-search"),
+                )
+            }
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQuery("") }, modifier = Modifier.size(32.dp)) { Icon(Icons.Outlined.Close, "Clear the search", Modifier.size(18.dp)) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+private fun ModelRow(
+    e: CatalogEntry,
+    status: ModelStatus,
+    inUse: Boolean,
+    favourite: Boolean,
+    update: Boolean,
+    fit: DeviceFit.Result,
+    onClick: () -> Unit,
+    onFavourite: () -> Unit,
+    onDownload: () -> Unit,
+    onCancel: () -> Unit,
+    onUse: () -> Unit,
+    onUpdate: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    val chat = ModelTrait.isChat(e)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 72.dp)
+            .background(if (inUse) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+            .testTag("model-${e.id}"),
+        verticalAlignment = Alignment.Top,
+    ) {
+        IconButton(onClick = onFavourite, modifier = Modifier.size(40.dp).testTag("favourite-${e.id}")) {
+            Icon(
+                if (favourite) Icons.Outlined.Star else Icons.Outlined.StarOutline,
+                if (favourite) "Remove ${e.displayName} from favourites" else "Add ${e.displayName} to favourites",
+                tint = if (favourite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Column(Modifier.weight(1f).padding(top = 8.dp, start = 2.dp, end = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(e.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (e.recommendedFor(Product.CHAT) != null && chat) Tag("Recommended", strong = true)
+                if (e.sharedWithCode) Tag("Also in CavCode")
+                if (update && status is ModelStatus.Installed) Tag("Update available", strong = true)
+            }
+            if (e.description.isNotBlank()) {
+                Text(e.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val facts = buildList {
+                    val size = (status as? ModelStatus.Installed)?.bytesOnDisk?.takeIf { it > 0 } ?: e.sizeBytes
+                    if (size > 0) add(formatBytes(size))
+                    if (e.voices.isNotEmpty()) add("${e.voices.size} voices" + e.voices.mapNotNull { it.language }.distinct().take(3).joinToString(", ").let { if (it.isEmpty()) "" else " · $it" })
+                }
+                if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                when (fit) {
+                    DeviceFit.Result.Fits -> if (status !is ModelStatus.Installed) Text("Fits this device", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+                    is DeviceFit.Result.TooLittleRam -> Text(
+                        "Needs ${fit.needGb.formatGb()} GB of RAM", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { contentDescription = DeviceFit.describe(fit).orEmpty() },
+                    )
+                    DeviceFit.Result.Unknown -> Unit
+                }
+                Spacer(Modifier.weight(1f, fill = false))
+            }
+            val badges = ModelTrait.badges(e)
+            if (badges.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { badges.forEach { TraitIcon(it) } }
+            }
+            when (status) {
+                is ModelStatus.Downloading -> DownloadProgress(status, Modifier.padding(top = 2.dp).testTag("download-${e.id}"))
+                is ModelStatus.Failed -> Text(status.message, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                else -> Unit
+            }
+        }
+        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            when (status) {
+                is ModelStatus.Downloading -> IconButton(onClick = onCancel, modifier = Modifier.testTag("cancel-${e.id}")) { Icon(Icons.Outlined.Close, "Cancel the download of ${e.displayName}") }
+                is ModelStatus.Installed -> {
+                    if (update) {
+                        TextButton(onClick = onUpdate, modifier = Modifier.testTag("update-${e.id}")) { Text("Update") }
+                    }
+                    if (inUse) {
+                        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(4.dp))
+                            Text("In use", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        }
+                    } else {
+                        FilledTonalButton(onClick = onUse, modifier = Modifier.testTag("use-${e.id}")) {
+                            Text(when { ModelTrait.Dictation.of(e) -> "Use for dictation"; ModelTrait.ReadAloud.of(e) -> "Use to read aloud"; else -> "Use" })
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { menu = true }, modifier = Modifier.testTag("more-${e.id}")) { Icon(Icons.Outlined.MoreVert, "More for ${e.displayName}") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Remove from this device", color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) },
+                                onClick = { menu = false; onRemove() }, modifier = Modifier.testTag("remove-${e.id}"),
+                            )
+                        }
+                    }
+                }
+                else -> if (e.downloadable) {
+                    OutlinedButton(onClick = onDownload, contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.testTag("get-${e.id}")) {
+                        Icon(Icons.Outlined.CloudDownload, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (status is ModelStatus.Failed) "Retry" else "Download")
+                    }
+                } else {
+                    Text("Coming soon", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 8.dp))
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TraitIcon(t: ModelTrait) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(t.description) } },
+        state = rememberTooltipState(),
+    ) {
+        Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+            Row(Modifier.padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(t.icon, t.label, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(4.dp))
+                Text(t.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Tag(text: String, strong: Boolean = false) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = if (strong) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = if (strong) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+    ) { Text(text, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) }
+}
+
+private fun Double.formatGb(): String = if (this % 1.0 == 0.0) toInt().toString() else ((this * 10).toInt() / 10.0).toString()

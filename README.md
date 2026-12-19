@@ -15,7 +15,8 @@ Chat is the home screen, as in the big chat apps: there are no separate tools. A
 drawer on phones) holds new chat, search, CavCode, the chat history grouped by date with pin,
 rename and delete, and the account at its foot: signed out, "Sign in" opens a menu with sign in
 (Google or Apple) and Settings; signed in, the user's picture (or initial) and name open a menu
-with Settings, the account's devices and sign out. The top bar picks the model. Answers render Markdown (code with a copy button, tables, lists) with copy, regenerate,
+with Settings, the account's devices and sign out. The model's name in the top bar opens the
+model picker. Answers render Markdown (code with a copy button, tables, lists) with copy, regenerate,
 read aloud and stats under each one. On a physical keyboard Enter sends and Shift+Enter adds a
 line; Cmd/Ctrl+N starts a chat, Cmd/Ctrl+K searches chats, Esc stops an answer. Screenshots of
 the current interface are the `00-ui-*` files in [docs/screenshots](docs/screenshots).
@@ -25,7 +26,7 @@ the current interface are the `00-ui-*` files in [docs/screenshots](docs/screens
 | feature | state |
 |---|---|
 | Chat | streaming, stop, multi-turn sessions, history (search, pin, rename), regenerate, edit and resend, thinking, stats; images and audio when the model takes them |
-| Models | catalog from the model hub, download with progress, licences, per-model settings |
+| Models | one picker, opened from the chat's model name: search, filters by what a model does (text, images, video, audio, tools, reasoning, dictation, read aloud), favourites first, whether it fits this device, download with progress, cancel, update, remove (warning when CavCode shares it), dictation and read-aloud voices; per-model settings |
 | Voice | dictation into the chat and read-aloud of answers: the platform's engines (Android's recognizer and TextToSpeech, iOS's Speech framework and AVSpeechSynthesizer, macOS `say`) or the catalog's speech models |
 | CavCode | the account's computers running [CavCode](https://cavchat.bitlakelab.com) with remote on: their projects and sessions, followed live and steered from this device (prompts, permissions, questions, stop); end-to-end encrypted: [CavCode](#cavcode) |
 
