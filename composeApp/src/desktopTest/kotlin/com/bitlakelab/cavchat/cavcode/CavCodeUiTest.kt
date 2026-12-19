@@ -1,5 +1,6 @@
 package com.bitlakelab.cavchat.cavcode
 
+import com.bitlakelab.cavchat.fakeEngine
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
@@ -37,7 +38,6 @@ import com.bitlakelab.cavchat.cavcode.remote.RemoteCrypto
 import com.bitlakelab.cavchat.di.initKoin
 import com.bitlakelab.cavchat.platform.PlatformActions
 import com.bitlakelab.cavchat.platform.desktopModule
-import com.bitlakelab.cavchat.settings.EngineMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -86,9 +86,8 @@ class CavCodeUiTest {
     fun signInPickAComputerAndWorkInASession() = runComposeUiTest {
         val dir = Files.createTempDirectory("cavchat-cavcode-ui").toString()
         System.setProperty("cavchat.dataDir", dir)
-        File(dir, "settings.json").writeText("""{"engineMode":"Demo"}""")
         val values = mapOf("account-api" to server.url, "account-web" to server.url, "account-firebase" to server.url)
-        initKoin(desktopModule, LaunchOptions(route = Route.CavCode, engine = EngineMode.Demo, values = values))
+        initKoin(desktopModule, LaunchOptions(route = Route.CavCode, values = values), fakeEngine())
 
         val keys = runBlocking { RemoteCrypto.generateKeyPair() }
         val host = FakeCavCodeHost(scope)

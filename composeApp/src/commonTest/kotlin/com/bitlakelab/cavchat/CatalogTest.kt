@@ -8,7 +8,6 @@ import com.bitlakelab.cavchat.catalog.parseCatalog
 import com.bitlakelab.cavchat.engine.EngineManager
 import com.bitlakelab.cavchat.settings.Accelerator
 import com.bitlakelab.cavchat.settings.AppSettings
-import com.bitlakelab.cavchat.settings.EngineMode
 import com.bitlakelab.cavchat.settings.SettingsRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -90,8 +89,8 @@ class CatalogTest {
 
     @Test
     fun catalogUrlDefaultsToTheSource() {
-        assertEquals("http://h:1/v1/objects/data?ns=files&key=catalog.json", SettingsRepository.effectiveCatalogUrl(AppSettings(sourceUrl = "http://h:1/"), "http://d"))
-        assertEquals("http://d/v1/objects/data?ns=files&key=catalog.json", SettingsRepository.effectiveCatalogUrl(AppSettings(), "http://d"))
+        assertEquals("http://h:1/v1/objects/data?ns=files&key=cavchat/catalog.json", SettingsRepository.effectiveCatalogUrl(AppSettings(sourceUrl = "http://h:1/"), "http://d"))
+        assertEquals("http://d/v1/objects/data?ns=files&key=cavchat/catalog.json", SettingsRepository.effectiveCatalogUrl(AppSettings(), "http://d"))
         assertEquals("http://c", SettingsRepository.effectiveCatalogUrl(AppSettings(catalogUrl = "http://c"), "http://d"))
     }
 
@@ -99,8 +98,8 @@ class CatalogTest {
     fun loadsBundledThenRefreshesFromTheSource() = runTest {
         val platform = TestPlatform()
         val settings = SettingsRepository(platform)
-        settings.update { it.copy(engineMode = EngineMode.Demo, sourceUrl = "http://src") }
-        val engines = EngineManager(settings, platform, backgroundScope)
+        settings.update { it.copy(sourceUrl = "http://src") }
+        val engines = EngineManager(settings, platform, backgroundScope, { FakeMeshClient(null) })
         var asked: String? = null
         val http = HttpClient(MockEngine { req ->
             asked = req.url.toString()
@@ -113,7 +112,7 @@ class CatalogTest {
 
         val r = repo.refresh()
         assertIs<CatalogRepository.RefreshState.Done>(r)
-        assertEquals("http://src/v1/objects/data?ns=files&key=catalog.json", asked)
+        assertEquals("http://src/v1/objects/data?ns=files&key=cavchat/catalog.json", asked)
         assertEquals(listOf("gemma-4-e4b-it", "pending-one"), repo.catalog.value.models.map { it.id })
         assertEquals(1, repo.forTask("llm_chat").size)
 
@@ -129,8 +128,7 @@ class CatalogTest {
     fun aFailedRefreshKeepsTheCatalog() = runTest {
         val platform = TestPlatform()
         val settings = SettingsRepository(platform)
-        settings.update { it.copy(engineMode = EngineMode.Demo) }
-        val engines = EngineManager(settings, platform, backgroundScope)
+        val engines = EngineManager(settings, platform, backgroundScope, { FakeMeshClient(null) })
         val http = HttpClient(MockEngine { respond("nope", HttpStatusCode.NotFound) })
         val bundled = """{"schema":1,"models":[{"id":"a","displayName":"A","model":"a@1"}]}"""
         val repo = CatalogRepository(settings, platform, engines, http, { bundled }, backgroundScope)
@@ -143,7 +141,7 @@ class CatalogTest {
     fun importedModelsJoinTheCatalog() = runTest {
         val platform = TestPlatform()
         val settings = SettingsRepository(platform)
-        val engines = EngineManager(settings, platform, backgroundScope)
+        val engines = EngineManager(settings, platform, backgroundScope, { FakeMeshClient(null) })
         val repo = CatalogRepository(settings, platform, engines, HttpClient(MockEngine { respond("") }),
             { """{"models":[]}""" }, backgroundScope)
         repo.load()

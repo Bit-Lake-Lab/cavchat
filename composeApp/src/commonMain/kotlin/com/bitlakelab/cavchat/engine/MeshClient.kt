@@ -8,9 +8,6 @@ import com.bitlakelab.cavs.mesh.DeviceInfo
 import com.bitlakelab.cavs.mesh.EnsureEvent
 import com.bitlakelab.cavs.mesh.EnsureOptions
 import com.bitlakelab.cavs.mesh.InstalledModel
-import com.bitlakelab.cavs.mesh.Mask
-import com.bitlakelab.cavs.mesh.Part
-import com.bitlakelab.cavs.mesh.Point
 import com.bitlakelab.cavs.mesh.RemoteModel
 import com.bitlakelab.cavs.mesh.Speech
 import com.bitlakelab.cavs.mesh.Transcript
@@ -18,30 +15,35 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
 /**
- * Every model call the app makes goes through this interface. It is the cavs-kmp SDK's
- * `CavsMesh` (docs/API.md §2), so the app can run on the real runtime ([SdkMeshClient]) or on
- * canned answers ([DemoMeshClient]) for UI work and tests.
+ * Every model call the app makes goes through this interface, shaped like the cavs-kmp SDK's
+ * `CavsMesh` (docs/API.md §2): on phones the runtime embedded in the app ([SdkMeshClient]), on
+ * desktop the runtime the computer's apps share (`cavs-mesh serve`). Tests give the app a fake.
  */
 interface MeshClient : AutoCloseable {
-    /** "cavs-mesh" or "demo". */
+    /** "cavs-mesh" for a runtime, something else for a stand-in. */
     val kind: String
     val runtimeVersion: String
 
     suspend fun catalog(): List<RemoteModel>
+
+    /**
+     * The unified catalog (cavchat-cloud docs/MODELS.md §2) as this runtime reads it from its hub,
+     * as JSON; null where this runtime cannot read it (the app then keeps the copy it has).
+     */
+    suspend fun hubCatalog(): String? = null
+
+    /**
+     * Downloads what [model] lacks and makes it ready. With [EnsureArgs.UPDATE] in the options'
+     * `engineArgs`, an installed model whose catalog entry moved to a new version is updated.
+     */
     fun ensure(model: String, options: EnsureOptions = EnsureOptions()): Flow<EnsureEvent>
     suspend fun installed(): List<InstalledModel>
     suspend fun remove(model: String): Long
     suspend fun unload(model: String)
     suspend fun chat(model: String, request: ChatRequest): ChatResponse
     fun chatStream(model: String, request: ChatRequest): Flow<ChatEvent>
-    suspend fun embed(model: String, inputs: List<String>): List<FloatArray>
-    suspend fun embedParts(model: String, inputs: List<Part>): List<FloatArray>
     suspend fun transcribe(model: String, wav: ByteArray, language: String? = null, timestamps: Boolean = false): Transcript
     suspend fun speak(model: String, text: String, voice: String? = null, speed: Float = 1f): Speech
-    suspend fun segment(model: String, image: Part.Image, points: List<Point>): Mask
-
-    /** Magic touch's brushes: positive and negative strokes, or a lasso. */
-    suspend fun segmentStrokes(model: String, image: Part.Image, strokes: List<com.bitlakelab.cavs.mesh.Stroke>): Mask
     suspend fun resetSession(session: String)
     suspend fun deviceInfo(): DeviceInfo
 
@@ -50,6 +52,12 @@ interface MeshClient : AutoCloseable {
      * every change. Collect it for as long as the screen shows models; it does not end on its own.
      */
     fun events(): Flow<RuntimeEvent>
+}
+
+/** Keys of [EnsureOptions.engineArgs] the app's clients read themselves (never passed on). */
+object EnsureArgs {
+    /** Download the catalog's newer version of an installed model. */
+    const val UPDATE = "cavchat.update"
 }
 
 /**
@@ -63,22 +71,17 @@ class SdkMeshClient(private val mesh: CavsMesh) : MeshClient {
     private val local = LocalRuntimeEvents { mesh.installed() }
 
     override suspend fun catalog() = mesh.catalog()
-    override fun ensure(model: String, options: EnsureOptions) = mesh.ensure(model, options).reported(model, local)
+    override fun ensure(model: String, options: EnsureOptions) =
+        mesh.ensure(model, options.copy(engineArgs = options.engineArgs - EnsureArgs.UPDATE)).reported(model, local)
     override suspend fun installed() = mesh.installed()
     override suspend fun remove(model: String) = mesh.remove(model).also { local.installedChanged() }
     override suspend fun unload(model: String) = mesh.unload(model).also { local.installedChanged() }
     override suspend fun chat(model: String, request: ChatRequest) = mesh.chat(model, request)
     override fun chatStream(model: String, request: ChatRequest) = mesh.chatStream(model, request)
-    override suspend fun embed(model: String, inputs: List<String>) = mesh.embed(model, inputs)
-    override suspend fun embedParts(model: String, inputs: List<Part>) = mesh.embedParts(model, inputs)
     override suspend fun transcribe(model: String, wav: ByteArray, language: String?, timestamps: Boolean) =
         mesh.transcribe(model, wav, language, timestamps)
     override suspend fun speak(model: String, text: String, voice: String?, speed: Float) =
         mesh.speak(model, text, voice, speed)
-    override suspend fun segment(model: String, image: Part.Image, points: List<Point>) =
-        mesh.segment(model, image, points)
-    override suspend fun segmentStrokes(model: String, image: Part.Image, strokes: List<com.bitlakelab.cavs.mesh.Stroke>) =
-        mesh.segment(model, image, strokes)
     override suspend fun resetSession(session: String) = mesh.resetSession(session)
     override suspend fun deviceInfo() = mesh.deviceInfo()
     override fun events() = local.stream()

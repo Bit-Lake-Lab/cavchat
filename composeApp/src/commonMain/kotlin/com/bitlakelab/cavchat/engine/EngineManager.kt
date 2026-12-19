@@ -4,7 +4,6 @@ import com.bitlakelab.cavs.mesh.CavsMesh
 import com.bitlakelab.cavs.mesh.MeshConfig
 import com.bitlakelab.cavchat.platform.Files
 import com.bitlakelab.cavchat.platform.Platform
-import com.bitlakelab.cavchat.settings.EngineMode
 import com.bitlakelab.cavchat.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -25,22 +24,31 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+/** Opens the platform's runtime: the SDK's on phones, the shared `cavs-mesh serve` on desktop. */
+fun interface RuntimeOpener {
+    fun open(config: MeshConfig): MeshClient
+
+    companion object {
+        /** The runtime embedded in the app, on [MeshConfig.dataDir]. */
+        val Embedded = RuntimeOpener { SdkMeshClient(CavsMesh.open(it)) }
+    }
+}
+
 /**
- * Owns the [MeshClient] the app talks to: the CAVS Mesh runtime opened on the configured
- * source, or the demo engine when the user picks it or the runtime cannot be opened.
- * Reopens when the source or the engine mode changes.
+ * Owns the [MeshClient] the app talks to: the runtime [openRuntime] opens on the configured
+ * source. When it cannot be opened, every model call fails saying why ([State.failure]).
+ * Reopens when the source changes.
  *
- * The runtime holds its data directory (a lock on its CAVS DB repository) until it is closed,
- * so one is open at a time: opens run one after another, each closing the runtime open before
- * it (which waits for the calls in flight), and an open that finds the directory still held —
- * by a runtime of a process that is going away — waits for it rather than falling back to the
- * demo engine.
+ * The embedded runtime holds its data directory (a lock on its CAVS DB repository) until it is
+ * closed, so one is open at a time: opens run one after another, each closing the runtime open
+ * before it (which waits for the calls in flight), and an open that finds the directory still
+ * held — by a runtime of a process that is going away — waits for it rather than failing.
  */
 class EngineManager(
     private val settings: SettingsRepository,
     private val platform: Platform,
     private val scope: CoroutineScope,
-    private val openRuntime: (MeshConfig) -> MeshClient = { SdkMeshClient(CavsMesh.open(it)) },
+    private val openRuntime: (MeshConfig) -> MeshClient,
     /** How long an open waits, in all, for a data directory another runtime holds. */
     private val lockWait: Duration = 10.seconds,
     private val lockRetry: Duration = 250.milliseconds,
@@ -49,24 +57,24 @@ class EngineManager(
         val kind: String,
         val runtimeVersion: String,
         val source: String,
-        /** Why the demo engine is in use when the user asked for the runtime. */
-        val fallbackReason: String? = null,
+        /** Why the runtime could not be opened; null while it is open. */
+        val failure: String? = null,
         /** Bumped on every reopen, so screens can drop what they cached. */
         val generation: Int = 0,
     ) {
-        val isDemo: Boolean get() = kind == "demo"
+        val available: Boolean get() = failure == null
     }
 
     @Volatile
-    private var current: MeshClient = DemoMeshClient(null)
-    private val _state = MutableStateFlow(State("demo", "demo", settings.sourceUrl))
+    private var current: MeshClient = UnavailableMeshClient("the model runtime is starting")
+    private val _state = MutableStateFlow(State("unavailable", "unavailable", settings.sourceUrl, "the model runtime is starting"))
     val state: StateFlow<State> = _state.asStateFlow()
 
     val client: MeshClient get() = current
 
     val meshDir: String = Files.join(platform.dataDir, "mesh")
 
-    private var openedKey: Triple<EngineMode, String, String>? = null
+    private var openedKey: Pair<String, String>? = null
     private val opening = Mutex()
     private val requests = Channel<Unit>(Channel.CONFLATED)
 
@@ -77,7 +85,7 @@ class EngineManager(
         scope.launch {
             if (held) reopenNow()
             val changed = settings.settings
-                .map { Triple(it.engineMode, settings.sourceUrl, it.sourceToken) }
+                .map { settings.sourceUrl to it.sourceToken }
                 .distinctUntilChanged()
                 .filter { it != openedKey }
                 .map { }
@@ -85,7 +93,7 @@ class EngineManager(
         }
     }
 
-    /** Opens the engine again (after the runtime failed, or to pick up a new source). */
+    /** Opens the runtime again (after it failed, or to pick up a new source). */
     fun reopen() {
         requests.trySend(Unit)
     }
@@ -97,37 +105,30 @@ class EngineManager(
     }
 
     /**
-     * Closes the engine that is open, then opens the one the settings name. False when the
+     * Closes the runtime that is open, then opens it on what the settings name. False when the
      * runtime's data directory is held by another runtime and [final] is false: then nothing
      * else changed, and the caller tries again.
      */
     private fun open(final: Boolean): Boolean {
-        val mode = settings.settings.value.engineMode
         val source = settings.sourceUrl
         val token = settings.settings.value.sourceToken
         // Before the next one opens: the runtime lets go of its data directory when closed,
         // after the calls in flight have returned.
         runCatching { current.close() }
         var reason: String? = null
-        val next: MeshClient = if (mode == EngineMode.Demo) {
-            demo()
-        } else {
-            try {
-                Files.mkdirs(meshDir)
-                openRuntime(MeshConfig(dataDir = meshDir, source = source, token = token.ifBlank { null }))
-            } catch (t: Throwable) {
-                if (!final && isHeld(t)) return false
-                reason = t.message ?: t::class.simpleName ?: "the runtime could not be opened"
-                demo()
-            }
+        val next: MeshClient = try {
+            Files.mkdirs(meshDir)
+            openRuntime(MeshConfig(dataDir = meshDir, source = source, token = token.ifBlank { null }))
+        } catch (t: Throwable) {
+            if (!final && isHeld(t)) return false
+            reason = t.message ?: t::class.simpleName ?: "the model runtime could not be opened"
+            UnavailableMeshClient(reason)
         }
         current = next
-        openedKey = Triple(mode, source, token)
+        openedKey = source to token
         _state.value = State(next.kind, next.runtimeVersion, source, reason, _state.value.generation + 1)
         return true
     }
-
-    private fun demo() = DemoMeshClient(Files.join(platform.dataDir, "demo-installed.json"))
 
     companion object {
         /** The runtime's data directory is open in another runtime (CAVS DB's repository lock). */

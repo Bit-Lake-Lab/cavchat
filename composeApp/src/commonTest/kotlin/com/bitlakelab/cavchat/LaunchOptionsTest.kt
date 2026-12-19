@@ -1,6 +1,5 @@
 package com.bitlakelab.cavchat
 
-import com.bitlakelab.cavchat.settings.EngineMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -15,7 +14,6 @@ class LaunchOptionsTest {
         assertEquals(Route.Home, o.route)
         assertEquals("gemma-3-1b-it", o.model)
         assertEquals("Hi: there", o.prompt)
-        assertEquals(EngineMode.Demo, o.engine)
         assertNull(o.source)
         assertEquals("other", LaunchOptions.parse(listOf("--cavchat-route=home", "--cavchat-model=other")).model)
     }

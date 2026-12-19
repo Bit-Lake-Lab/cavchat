@@ -6,7 +6,6 @@ import com.bitlakelab.cavs.mesh.ChatResponse
 import com.bitlakelab.cavs.mesh.Role
 import com.bitlakelab.cavs.mesh.Timings
 import com.bitlakelab.cavs.mesh.ToolCall
-import com.bitlakelab.cavchat.engine.DemoMeshClient
 import com.bitlakelab.cavchat.engine.MeshClient
 import com.bitlakelab.cavchat.engine.RuntimeSupport
 import com.bitlakelab.cavchat.feature.agent.AgentToolbox

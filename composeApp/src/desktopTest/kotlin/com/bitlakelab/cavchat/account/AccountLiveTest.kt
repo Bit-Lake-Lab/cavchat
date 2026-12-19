@@ -1,5 +1,6 @@
 package com.bitlakelab.cavchat.account
 
+import com.bitlakelab.cavchat.fakeEngine
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
@@ -22,7 +23,6 @@ import com.bitlakelab.cavchat.LaunchOptions
 import com.bitlakelab.cavchat.Route
 import com.bitlakelab.cavchat.di.initKoin
 import com.bitlakelab.cavchat.platform.desktopModule
-import com.bitlakelab.cavchat.settings.EngineMode
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.request
@@ -100,8 +100,7 @@ class AccountLiveTest {
         assumeTrue("set CAVCHAT_LIVE_TOKEN to run against the real cloud", token != null)
         val dir = Files.createTempDirectory("cavchat-account-live").toString()
         System.setProperty("cavchat.dataDir", dir)
-        File(dir, "settings.json").writeText("""{"engineMode":"Demo"}""")
-        initKoin(desktopModule, LaunchOptions(route = Route.Settings, engine = EngineMode.Demo))
+        initKoin(desktopModule, LaunchOptions(route = Route.Settings), fakeEngine())
         val koin = KoinPlatform.getKoin()
         val endpoints = koin.get<AccountEndpoints>()
         val http = koin.get<HttpClient>()

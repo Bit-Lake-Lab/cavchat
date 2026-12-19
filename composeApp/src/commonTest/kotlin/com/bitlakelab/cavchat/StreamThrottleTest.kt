@@ -4,7 +4,6 @@ import com.bitlakelab.cavs.mesh.ChatMessage
 import com.bitlakelab.cavs.mesh.ChatRequest
 import com.bitlakelab.cavs.mesh.Part
 import com.bitlakelab.cavs.mesh.Role
-import com.bitlakelab.cavchat.engine.DemoMeshClient
 import com.bitlakelab.cavchat.feature.chat.RunUpdate
 import com.bitlakelab.cavchat.feature.chat.run
 import com.bitlakelab.cavchat.platform.Files
@@ -19,7 +18,7 @@ class StreamThrottleTest {
 
     @Test
     fun aFastStreamIsHandedOnInBatchesAndNothingIsLost() = runTest {
-        val demo = DemoMeshClient(Files.join(TestPlatform().dataDir, "demo.json"), tokenDelayMs = 0, stepDelayMs = 0)
+        val demo = FakeMeshClient(Files.join(TestPlatform().dataDir, "demo.json"), tokenDelayMs = 0, stepDelayMs = 0)
         val all = demo.run("m@1", request, textUpdateMs = 0).toList()
         val batched = demo.run("m@1", request, textUpdateMs = 60_000).toList()
         val perToken = all.filterIsInstance<RunUpdate.Text>()

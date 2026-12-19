@@ -9,7 +9,7 @@ import kotlinx.coroutines.launch
  * What runs once when the app starts: launch options, the catalog, then what the source serves.
  *
  * The catalog is reached when first needed: it opens the engine, which must find the launch
- * options' engine and source already in the settings (opened with the old ones and then the new,
+ * options' source already in the settings (opened with the old ones and then the new,
  * the runtime was open twice on its data directory).
  */
 class AppStartup(
@@ -44,10 +44,9 @@ class AppStartup(
     /** Applies launch options; also called when a running app gets a new intent. */
     fun apply(options: LaunchOptions, refresh: Boolean = true) {
         launch.set(options)
-        if (options.engine != null || options.source != null || options.catalog != null || options.token != null) {
+        if (options.source != null || options.catalog != null || options.token != null) {
             settings.update { s ->
                 s.copy(
-                    engineMode = options.engine ?: s.engineMode,
                     sourceUrl = options.source ?: s.sourceUrl,
                     catalogUrl = options.catalog ?: s.catalogUrl,
                     sourceToken = options.token ?: s.sourceToken,

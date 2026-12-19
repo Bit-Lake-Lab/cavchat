@@ -24,14 +24,14 @@ class TestApp(
     scope: kotlinx.coroutines.CoroutineScope,
     catalogJson: String = DEFAULT_CATALOG,
     ramGb: Long = 8,
-    /** A runtime stand-in; without it the app runs on the demo engine. */
+    /** A runtime stand-in; without it the app runs on [FakeMeshClient]. */
     runtime: ((com.bitlakelab.cavs.mesh.MeshConfig) -> com.bitlakelab.cavchat.engine.MeshClient)? = null,
 ) {
     val platform = TestPlatform(totalRamBytes = ramGb * 1024 * 1024 * 1024)
-    val settings = com.bitlakelab.cavchat.settings.SettingsRepository(platform).also {
-        if (runtime == null) it.update { s -> s.copy(engineMode = com.bitlakelab.cavchat.settings.EngineMode.Demo) }
-    }
-    val engines = com.bitlakelab.cavchat.engine.EngineManager(settings, platform, scope, runtime ?: { error("no runtime") })
+    val settings = com.bitlakelab.cavchat.settings.SettingsRepository(platform)
+    val engines = com.bitlakelab.cavchat.engine.EngineManager(
+        settings, platform, scope, runtime ?: { FakeMeshClient(Files.join(platform.dataDir, "fake-installed.json")) },
+    )
     val catalog = com.bitlakelab.cavchat.catalog.CatalogRepository(
         settings, platform, engines,
         io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine { respond("", io.ktor.http.HttpStatusCode.NotFound) }),

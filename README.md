@@ -120,7 +120,7 @@ library in the klib).
 
 | mode | SDK | engine at run time |
 |---|---|---|
-| `shim` | the API types compiled into the app (`composeApp/src/sdkShim`) | demo engine only |
+| `shim` | the API types compiled into the app (`composeApp/src/sdkShim`) | none: model calls fail saying so |
 | `composite` | built from source: `includeBuild(cavchat.sdk.path)`, default `../cavs/cavs-kmp` | CAVS Mesh |
 | `maven` | `com.bitlakelab.cavs:*:<cavchat.sdk.version>` from mavenLocal or GitHub Packages | CAVS Mesh |
 

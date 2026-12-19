@@ -57,6 +57,11 @@ class CavCodeRemote(
     private val open = HashMap<String, Entry>()
     private var background = false
 
+    // a tiny lock around [open]: screens call in from the main thread, closing runs on the app scope
+    // (set before init, whose sign-out handler may close sessions at once on another thread)
+    @OptIn(ExperimentalAtomicApi::class)
+    private val busy = AtomicInt(0)
+
     init {
         scope.launch {
             account.state.collect { s ->
@@ -159,10 +164,6 @@ class CavCodeRemote(
     } catch (e: Exception) {
         HostLookup.Failed(e.message ?: "error")
     }
-
-    // a tiny lock around [open]: screens call in from the main thread, closing runs on the app scope
-    @OptIn(ExperimentalAtomicApi::class)
-    private val busy = AtomicInt(0)
 
     @OptIn(ExperimentalAtomicApi::class)
     private inline fun <T> synchronizedOpen(block: () -> T): T {

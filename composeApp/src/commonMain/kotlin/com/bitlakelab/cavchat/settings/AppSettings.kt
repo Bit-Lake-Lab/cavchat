@@ -7,14 +7,6 @@ import kotlinx.serialization.Serializable
 enum class ThemeMode { System, Light, Dark }
 
 @Serializable
-enum class EngineMode {
-    /** The CAVS Mesh runtime when this build has it, the demo engine otherwise. */
-    Auto,
-    /** Canned answers, no model: for trying the UI and for tests. */
-    Demo,
-}
-
-@Serializable
 enum class Accelerator { Auto, Cpu, Gpu }
 
 /** Per-model generation settings, editable from every model screen (Gallery's "model config"). */
@@ -37,7 +29,6 @@ data class AppSettings(
     val sourceToken: String = "",
     /** Where the catalog is refreshed from. Empty: `<source>/catalog.json`. */
     val catalogUrl: String = "",
-    val engineMode: EngineMode = EngineMode.Auto,
     val theme: ThemeMode = ThemeMode.System,
     val threads: Int = 0,
     val acceptedLicenses: Set<String> = emptySet(),

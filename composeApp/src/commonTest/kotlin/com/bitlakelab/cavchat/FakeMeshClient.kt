@@ -1,4 +1,4 @@
-package com.bitlakelab.cavchat.engine
+package com.bitlakelab.cavchat
 
 import com.bitlakelab.cavs.mesh.ChatEvent
 import com.bitlakelab.cavs.mesh.ChatMessage
@@ -10,9 +10,7 @@ import com.bitlakelab.cavs.mesh.MemoryInfo
 import com.bitlakelab.cavs.mesh.EnsureEvent
 import com.bitlakelab.cavs.mesh.EnsureOptions
 import com.bitlakelab.cavs.mesh.InstalledModel
-import com.bitlakelab.cavs.mesh.Mask
 import com.bitlakelab.cavs.mesh.Part
-import com.bitlakelab.cavs.mesh.Point
 import com.bitlakelab.cavs.mesh.RemoteModel
 import com.bitlakelab.cavs.mesh.Role
 import com.bitlakelab.cavs.mesh.Segment
@@ -21,6 +19,10 @@ import com.bitlakelab.cavs.mesh.Timings
 import com.bitlakelab.cavs.mesh.ToolCall
 import com.bitlakelab.cavs.mesh.ToolSpec
 import com.bitlakelab.cavs.mesh.Transcript
+import com.bitlakelab.cavchat.engine.LocalRuntimeEvents
+import com.bitlakelab.cavchat.engine.MeshClient
+import com.bitlakelab.cavchat.engine.RuntimeEvent
+import com.bitlakelab.cavchat.engine.reported
 import com.bitlakelab.cavchat.media.Wav
 import com.bitlakelab.cavchat.platform.Files
 import kotlinx.coroutines.delay
@@ -32,21 +34,19 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
-import kotlin.math.sqrt
 import kotlin.time.TimeSource
 
 /**
- * An engine with no model: it "downloads" instantly, answers with canned text streamed word by
- * word, embeds by hashing words, and so on. It keeps the whole app usable where the runtime is
- * missing, and gives tests something deterministic. Nothing it says comes from a model.
+ * A runtime with no model, for the tests: it "downloads" at once, answers with canned text
+ * streamed word by word, transcribes and speaks placeholders. Nothing it says comes from a model.
  */
-class DemoMeshClient(
+class FakeMeshClient(
     private val stateFile: String?,
     private val tokenDelayMs: Long = 18,
     private val stepDelayMs: Long = 40,
 ) : MeshClient {
     override val kind = "demo"
-    override val runtimeVersion = "demo"
+    override val runtimeVersion = "fake"
 
     private val lock = Mutex()
     private val installedNames = (stateFile?.let { Files.readText(it) }
@@ -158,8 +158,7 @@ class DemoMeshClient(
             if (images > 0) append(" I was given $images image(s).")
             if (audio > 0) append(" I was given $audio audio clip(s).")
         }
-        return "This is the **demo engine**: no model ran.$extra You wrote: \"${said.take(300)}\". " +
-            "Pick the CAVS Mesh engine in Settings, with a build that has the runtime, to get real answers."
+        return "This is the **fake engine** of the tests: no model ran.$extra You wrote: \"${said.take(300)}\"."
     }
 
     /** Calls the tool whose name or description shares the most words with the user's text. */
@@ -178,16 +177,6 @@ class DemoMeshClient(
         return listOf(ToolCall("call_demo_1", best.name, args))
     }
 
-    override suspend fun embed(model: String, inputs: List<String>): List<FloatArray> = inputs.map { hashEmbed(it) }
-
-    override suspend fun embedParts(model: String, inputs: List<Part>): List<FloatArray> = inputs.map {
-        when (it) {
-            is Part.Text -> hashEmbed(it.text)
-            is Part.Image -> bytesEmbed(it.bytes)
-            is Part.Audio -> bytesEmbed(it.wav)
-        }
-    }
-
     override suspend fun transcribe(model: String, wav: ByteArray, language: String?, timestamps: Boolean): Transcript {
         val ms = Wav.info(wav)?.durationMs ?: 0
         delay(stepDelayMs)
@@ -197,22 +186,6 @@ class DemoMeshClient(
 
     override suspend fun speak(model: String, text: String, voice: String?, speed: Float): Speech =
         Speech(Wav.silence(300, 24000), 24000, listOf("demo"))
-
-    override suspend fun segment(model: String, image: Part.Image, points: List<Point>): Mask {
-        val w = 64; val h = 64
-        val c = points.firstOrNull() ?: Point(0.5f, 0.5f)
-        val alpha = ByteArray(w * h) { i ->
-            val x = (i % w) / w.toFloat(); val y = (i / w) / h.toFloat()
-            val d = (x - c.x) * (x - c.x) + (y - c.y) * (y - c.y)
-            if (d < 0.04f) 0xff.toByte() else 0
-        }
-        return Mask(w, h, alpha)
-    }
-
-    override suspend fun segmentStrokes(model: String, image: Part.Image, strokes: List<com.bitlakelab.cavs.mesh.Stroke>): Mask =
-        segment(model, image, strokes.filter { it.brush != com.bitlakelab.cavs.mesh.Brush.Negative }.flatMap { it.points }.ifEmpty { listOf(Point(0.5f, 0.5f)) }.let { pts ->
-            listOf(Point(pts.map { it.x }.average().toFloat(), pts.map { it.y }.average().toFloat()))
-        })
 
     override suspend fun resetSession(session: String) {}
 
@@ -226,7 +199,6 @@ class DemoMeshClient(
     companion object {
         const val DEMO_BYTES = 64L * 1024 * 1024
         private const val STEPS = 16
-        const val DIMS = 256
 
         /** Splits text into words, each keeping its trailing space, so joining them gives the text back. */
         fun words(text: String): List<String> {
@@ -235,31 +207,6 @@ class DemoMeshClient(
             for (i in text.indices) if (text[i] == ' ') { out += text.substring(start, i + 1); start = i + 1 }
             if (start < text.length) out += text.substring(start)
             return out
-        }
-
-        /** Bag of words hashed into [DIMS] signed buckets, L2-normalised. */
-        fun hashEmbed(text: String): FloatArray {
-            val v = FloatArray(DIMS)
-            text.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }.forEach { w ->
-                val stem = if (w.length > 4 && w.endsWith("s")) w.dropLast(1) else w
-                val h = stem.hashCode()
-                v[(h and 0x7fffffff) % DIMS] += if ((h shr 16) and 1 == 0) 1f else -1f
-            }
-            return normalize(v)
-        }
-
-        fun bytesEmbed(bytes: ByteArray): FloatArray {
-            val v = FloatArray(DIMS)
-            val step = maxOf(1, bytes.size / 4096)
-            var i = 0
-            while (i < bytes.size) { v[(i / step) % DIMS] += bytes[i].toFloat(); i += step }
-            return normalize(v)
-        }
-
-        fun normalize(v: FloatArray): FloatArray {
-            val n = sqrt(v.sumOf { (it * it).toDouble() }).toFloat()
-            if (n > 0f) for (i in v.indices) v[i] /= n
-            return v
         }
     }
 }
