@@ -19,7 +19,11 @@ class IosPlatform : Platform {
     // Documents: readable from the host with `xcrun simctl get_app_container <udid> <bundle id> data`.
     override val dataDir: String =
         (NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true).first() as String)
-    override val defaultSourceUrl = "http://127.0.0.1:8787"
+    // Debug builds: the local hub, on the host's loopback, which the simulator shares.
+    @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+    override val defaultSourceUrl: String =
+        if (kotlin.native.Platform.isDebugBinary) "http://127.0.0.1:${com.bitlakelab.cavchat.engine.Hub.LOCAL_PORT}"
+        else com.bitlakelab.cavchat.engine.Hub.SOURCE
 
     /** getrusage's ru_maxrss, in bytes on Darwin. */
     @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
