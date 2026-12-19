@@ -238,7 +238,7 @@ def app_table(docs) -> None:
         return
     print("## The apps' own Benchmark screens: AI Edge Gallery 1.0.25 | CavChat\n")
     print("Each app's Benchmark screen, driven by a script: Gallery's through its UI")
-    print("(`google/android/gallery_bench.py`), ours through launch keys (`ours/app/iag_bench.py`). Both")
+    print("(`google/android/gallery_bench.py`), ours through launch keys (the former `ours/app/iag_bench.py`). Both")
     print("load the model again before every run, with no warm-up, and take the median of the runs. Gallery")
     print("feeds N synthetic tokens with no chat template. CavChat sends the real prompt of N tokens")
     print("through the template, which comes to N + 9 tokens. Gallery has no Benchmark screen on the iOS")

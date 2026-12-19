@@ -61,7 +61,7 @@ class RuntimeSupportTest {
         app.models.download(vision)
         val support = RuntimeSupport()
         val vm = ChatViewModel(
-            ChatFeatures.askImage, "vision", app.engines, app.models, app.catalog, app.settings,
+            ChatFeatures.aiChat, "vision", app.engines, app.models, app.catalog, app.settings,
             ConversationStore(app.platform), support = support,
         )
         vm.host.readiness.first { it is ModelHost.Readiness.Ready }

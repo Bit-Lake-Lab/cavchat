@@ -33,7 +33,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitlakelab.cavchat.AppInfo
 import com.bitlakelab.cavchat.catalog.CatalogRepository
 import com.bitlakelab.cavchat.catalog.formatBytes
-import com.bitlakelab.cavchat.settings.EngineMode
 import com.bitlakelab.cavchat.settings.ThemeMode
 import com.bitlakelab.cavchat.ui.common.GalleryTopBar
 import com.bitlakelab.cavchat.ui.common.SectionHeader
@@ -41,7 +40,6 @@ import com.bitlakelab.cavchat.ui.common.SectionHeader
 @Composable
 fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val s by vm.settings.collectAsStateWithLifecycle()
-    val engine by vm.engine.collectAsStateWithLifecycle()
     val refresh by vm.refresh.collectAsStateWithLifecycle()
     Scaffold(topBar = { GalleryTopBar("Settings", onBack = onBack) }) { padding ->
         Column(
@@ -90,17 +88,6 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SectionHeader("Engine")
-            Choice(
-                options = listOf(EngineMode.Auto to "CAVS Mesh", EngineMode.Demo to "Demo"),
-                selected = s.engineMode, onSelect = { m -> vm.update { it.copy(engineMode = m) } },
-            )
-            Text(
-                if (engine.isDemo) "In use: demo engine" + (engine.fallbackReason?.let { " — $it" } ?: "")
-                else "In use: CAVS Mesh ${engine.runtimeVersion}, source ${engine.source}",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             var threads by remember(s.threads) { mutableStateOf(if (s.threads == 0) "" else s.threads.toString()) }
             OutlinedTextField(
                 value = threads,

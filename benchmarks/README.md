@@ -17,9 +17,9 @@ FunctionGemma 270M Mobile Actions (Google's is gated; see `prompts/tools/README.
 Both sides drive their runtime through its C API from a small C harness
 (`google/harness/litert_bench.c`, `ours/harness/mesh_bench.c`), the same way on every
 platform: a host process on macOS, `simctl spawn` on the iOS simulator, `adb shell` on
-the Android emulator. Each side also drives its app's own Benchmark screen: Gallery's
-on Android (Gallery has no Benchmark screen on the iOS simulator or macOS), CavChat's
-on all three platforms.
+the Android emulator. Google's side also drives Gallery's Benchmark screen on Android
+(Gallery has none on the iOS simulator or macOS). CavChat's Benchmark screen was removed
+from the app; its app-level entries in `results/` are from the versions that had it.
 
 ## Layout
 
@@ -41,7 +41,6 @@ benchmarks/
     make_prompts.py    how the perf prompts were cut from source/passage.txt
   google/              Google's side: scripts, harness, Gallery driver, README
   ours/                our side: scripts, harness, README
-    app/               CavChat: build-app.sh (build, install), iag_bench.py (its Benchmark screen)
   results/
     REPORT.md                            the side-by-side report (report.py)
     google/<platform>/<timestamp>.json   raw results, one file per platform run
@@ -126,8 +125,8 @@ models/serve.sh &                                 # the CAVS DB server our side 
 benchmarks/run-all.sh --quiet-machine             # both sides, then results/REPORT.md
 ```
 
-`run-all.sh` fetches Google's files, builds both harnesses and CAVS Mesh's library, and
-builds and installs CavChat (`ours/app/build-app.sh`; `NO_APP=1` skips both apps).
+`run-all.sh` fetches Google's files and builds both harnesses and CAVS Mesh's library
+(`NO_APP=1` skips the Gallery app).
 Then it runs Google's side and ours on macOS, then on the iOS simulator, then on the
 Android emulator (with the Gallery app). Each side also runs alone
 (`benchmarks/google/run-all.sh`, `benchmarks/ours/run-all.sh`), and
@@ -171,7 +170,7 @@ carry `model`, `backend` and `kind`:
 | `prompt` | both | warm load, 1 warm-up + 3 runs of one prompt, median |
 | `synthetic` | Google | LiteRT-LM's benchmark mode (what Gallery's Benchmark screen runs) |
 | `gallery_app` | Google | Gallery's Benchmark screen, driven over adb |
-| `iag_app` | ours | CavChat's Benchmark screen, driven by launch keys (`ours/app/iag_bench.py`) |
+| `iag_app` | ours | CavChat's former Benchmark screen, driven by launch keys (older results only) |
 | `app_size` | both | the app's package size, native libraries per ABI, installed size |
 | `quality`, `tools`, `media` | both | `answers[]` with each output (and the tool-call message) |
 | `cache_dir` | Google | LiteRT-LM's cache directory after the runs |

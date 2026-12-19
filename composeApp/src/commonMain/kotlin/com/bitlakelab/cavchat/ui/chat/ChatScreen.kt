@@ -74,21 +74,10 @@ import com.bitlakelab.cavchat.ui.common.Shortcut
 import com.bitlakelab.cavchat.ui.common.ShortcutHandler
 import com.bitlakelab.cavchat.ui.models.ModelSelectorChip
 
-/** Hooks a feature can add to the chat screen: composer buttons, per-message extras, read aloud. */
-class ChatExtras(
-    val composerActions: @Composable RowScope.(send: (String) -> Unit, append: (String) -> Unit) -> Unit = { _, _ -> },
-    val messageExtra: @Composable (ChatMessageRecord) -> Unit = {},
-    val onSpeak: ((String) -> Unit)? = null,
-    val header: @Composable ColumnScope.(CatalogEntry) -> Unit = {},
-    val agentName: String = "Model",
-)
-
 @Composable
 fun ChatScreen(
     vm: ChatViewModel,
     onBack: () -> Unit,
-    onOpenModels: () -> Unit,
-    extras: ChatExtras = ChatExtras(),
 ) {
     val feature = vm.feature
     val conversation by vm.conversation.collectAsStateWithLifecycle()
@@ -109,14 +98,12 @@ fun ChatScreen(
         sessions.shown(conversation.id)
         onDispose { sessions.shown(null) }
     }
-    val home = feature.taskId == com.bitlakelab.cavchat.tasks.TaskId.LLM_CHAT
     var confirmDelete by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
             GalleryTopBar(
                 feature.title, onBack = onBack,
-                below = if (home) null else ({ ModelSelectorChip(vm.host, compact = true, onOpenModels = onOpenModels) }),
-                titleContent = if (home) ({ ModelSelectorChip(vm.host, onOpenModels = onOpenModels) }) else null,
+                titleContent = { ModelSelectorChip(vm.host) },
                 actions = {
                     IconButton(onClick = vm::newChat, modifier = Modifier.testTag("chat-new")) { Icon(Icons.Outlined.AddComment, "New chat") }
                     ChatMenu(
@@ -128,7 +115,7 @@ fun ChatScreen(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            ChatBody(vm, selected, conversation.messages, busy, readiness, extras, onOpenModels)
+            ChatBody(vm, selected, conversation.messages, busy, readiness)
         }
     }
     val e = selected
@@ -191,8 +178,6 @@ private fun ChatBody(
     messages: List<ChatMessageRecord>,
     busy: Boolean,
     readiness: ModelHost.Readiness,
-    extras: ChatExtras,
-    onOpenModels: () -> Unit,
 ) {
     val feature = vm.feature
     var text by rememberSaveable { mutableStateOf("") }
@@ -201,9 +186,8 @@ private fun ChatBody(
     val gpuFailed by vm.gpuFailed.collectAsStateWithLifecycle()
     fun can(capability: String) = entry != null && entry.has(capability) && capability !in unsupported[entry.id].orEmpty()
     val ready = readiness is ModelHost.Readiness.Ready && entry != null
-    val supported = feature.requires == null || can(feature.requires)
-    val images = feature.images && can(Capability.IMAGE)
-    val audio = feature.audio && can(Capability.AUDIO)
+    val images = can(Capability.IMAGE)
+    val audio = can(Capability.AUDIO)
     fun send(t: String) {
         vm.send(t, attachments.toList()); text = ""; attachments.clear()
     }
@@ -222,45 +206,29 @@ private fun ChatBody(
         wasBusy = busy
     }
     Column(Modifier.fillMaxSize()) {
-        if (ready && entry != null) {
-            if (!supported) {
-                val what = if (feature.requires == Capability.IMAGE) "images" else "audio"
-                Banner(
-                    if (entry.has(feature.requires!!)) {
-                        "${entry.displayName} takes $what, but this runtime does not run it yet: not supported by this model yet."
-                    } else {
-                        "${entry.displayName} does not take $what: not supported by this model yet. Pick another model."
-                    },
-                    kind = BannerKind.Warning, modifier = Modifier.padding(12.dp),
-                )
-            } else if (!entry.runnable) {
-                Banner("The catalog marks ${entry.displayName} as ${entry.status}: the runtime may not run it yet.", kind = BannerKind.Warning, modifier = Modifier.padding(12.dp))
-            }
-            extras.header(this, entry)
+        if (ready && entry != null && !entry.runnable) {
+            Banner("The catalog marks ${entry.displayName} as ${entry.status}: the runtime may not run it yet.", kind = BannerKind.Warning, modifier = Modifier.padding(12.dp))
         }
         Box(Modifier.weight(1f)) {
             when {
                 messages.isNotEmpty() -> MessageList(
-                    messages, busy, vm::readMedia, agentName = extras.agentName, extra = extras.messageExtra,
+                    messages, busy, vm::readMedia,
                     actions = MessageActions(
-                        onSpeak = extras.onSpeak ?: { t: String -> voice.read(t) },
+                        onSpeak = { t: String -> voice.read(t) },
                         onRegenerate = if (ready) vm::regenerate else null,
                         onEdit = if (ready) vm::editAndResend else null,
                         onSwitchToCpu = if (ready && entry != null && entry.id !in gpuFailed && vm.config(entry).accelerator != Accelerator.Cpu) vm::switchToCpuAndRetry else null,
                         modelName = entry?.displayName,
                     ),
                 )
-                !ready -> ModelGateStatus(vm.host, onOpenModels)
+                !ready -> ModelGateStatus(vm.host, null)
                 else -> EmptyChat(
-                    if (feature.taskId == com.bitlakelab.cavchat.tasks.TaskId.LLM_CHAT) "What would you like to ask?" else feature.emptyTitle,
-                    feature.emptyBody, feature.starters.takeIf { supported } ?: emptyList(),
+                    feature.emptyTitle, feature.emptyBody, feature.starters,
                     model = entry?.let { e -> modelLine(e, readiness as? ModelHost.Readiness.Ready) },
-                ) { s ->
-                    if (attachments.isEmpty() && (feature.requires == Capability.IMAGE || feature.requires == Capability.AUDIO)) text = s else send(s)
-                }
+                ) { s -> send(s) }
             }
         }
-        if (!ready && messages.isNotEmpty()) ModelStatusStrip(vm.host, onOpenModels)
+        if (!ready && messages.isNotEmpty()) ModelStatusStrip(vm.host, null)
         // the GPU failed under the model: it answers on the CPU until the app restarts
         if (ready && entry != null) gpuFailed[entry.id]?.let { why -> CpuNotice(entry.displayName, why) }
         voiceError?.let { e ->
@@ -274,7 +242,7 @@ private fun ChatBody(
                 attachments.add(a)
             },
             onRemove = { attachments.remove(it) },
-            busy = busy, enabled = ready && supported, onSend = { send(text) }, onStop = vm::stop,
+            busy = busy, enabled = ready, onSend = { send(text) }, onStop = vm::stop,
             images = ready && images, audio = ready && audio,
             placeholder = when (readiness) {
                 is ModelHost.Readiness.Ready -> feature.placeholder
@@ -286,8 +254,7 @@ private fun ChatBody(
             footnote = if (messages.isNotEmpty()) "Runs on this device. Answers can be wrong." else null,
             extraActions = {
                 if (ready) {
-                    com.bitlakelab.cavchat.ui.voice.DictateButton(enabled = supported && !busy) { t -> append(t) }
-                    extras.composerActions(this, { send(it) }, { t -> append(t) })
+                    com.bitlakelab.cavchat.ui.voice.DictateButton(enabled = !busy) { t -> append(t) }
                 }
             },
         )

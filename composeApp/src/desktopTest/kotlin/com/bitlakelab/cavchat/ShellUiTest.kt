@@ -86,9 +86,9 @@ class ShellUiTest {
         onNodeWithText("Weekend trip").assertExists()
         onNodeWithContentDescription("Clear the search").performClick()
 
-        // explore and back to a new chat
-        onNodeWithText("All tools").performClick()
-        onNodeWithTag("explore").assertExists()
+        // no tools in the sidebar: the chats, CavCode and a new chat
+        assertTrue(onAllNodesWithText("All tools").fetchSemanticsNodes().isEmpty())
+        onNodeWithTag("nav-cavcode").assertExists()
         onNodeWithTag("new-chat").performClick()
         waitForIdle()
         assertEquals(3, store.listAll().size)

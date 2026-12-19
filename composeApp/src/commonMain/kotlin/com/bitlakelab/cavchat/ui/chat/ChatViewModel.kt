@@ -44,7 +44,7 @@ class PendingAttachment(val kind: Kind, val name: String, val mime: String, val 
 
 /**
  * A multi-turn chat with one model: streaming, stop, conversations kept on disk, per-model
- * settings. AI Chat, Ask Image and Audio Scribe use it as it is; Agent Skills extends [respond].
+ * settings. What a message can carry (images, audio) follows the model.
  */
 open class ChatViewModel(
     val feature: ChatFeature,
@@ -83,14 +83,14 @@ open class ChatViewModel(
             store.sessions.requests.collect { pending ->
                 if (feature.taskId in pending) {
                     when (val r = store.sessions.take(feature.taskId)) {
-                        is ChatRequest.Open -> if (r.id != _conversation.value.id) open(r.id)
+                        is ChatRequest.Open -> if (r.id != _conversation.value.id) open(r.id, r.taskId)
                         ChatRequest.New -> if (_conversation.value.messages.isNotEmpty()) newChat()
                         null -> Unit
                     }
                 }
             }
         }
-        launch?.takePrompt(feature.taskId)?.let { prompt ->
+        launch?.takePrompt()?.let { prompt ->
             viewModelScope.launch {
                 launch.catalogReady.first { it }
                 if (launch.autoDownload) {
@@ -203,7 +203,7 @@ open class ChatViewModel(
         for (m in c.messages) {
             when (m.role) {
                 MessageRole.User -> append("**You:** ").append(m.text).append("\n\n")
-                MessageRole.Assistant -> if (m.text.isNotBlank()) append("**").append(feature.title.takeIf { feature.taskId != com.bitlakelab.cavchat.tasks.TaskId.LLM_CHAT } ?: "Assistant").append(":** ").append(m.text).append("\n\n")
+                MessageRole.Assistant -> if (m.text.isNotBlank()) append("**Assistant:** ").append(m.text).append("\n\n")
                 MessageRole.Tool -> append("> Tool ").append(m.toolName ?: "result").append(": ").append(m.text.take(400).replace("\n", " ")).append("\n\n")
                 MessageRole.Info -> append("_").append(m.text).append("_\n\n")
             }
@@ -233,7 +233,7 @@ open class ChatViewModel(
         }
     }
 
-    /** Produces the answer(s) to the conversation as it stands. Agent Skills runs its tool loop here. */
+    /** Produces the answer(s) to the conversation as it stands. */
     protected open suspend fun respond(entry: CatalogEntry) {
         stream(entry)
     }
@@ -246,7 +246,7 @@ open class ChatViewModel(
         entry: CatalogEntry,
         tools: List<com.bitlakelab.cavs.mesh.ToolSpec> = emptyList(),
         extraSystem: String? = null,
-        /** Send only the last user message (FunctionGemma's tasks take one command at a time, as in Gallery). */
+        /** Send only the last user message. */
         lastTurnOnly: Boolean = false,
         /** When the GPU fails under the model, load it on the CPU and answer again, once. */
         onCpuIfGpuFails: Boolean = true,
@@ -335,10 +335,11 @@ open class ChatViewModel(
         refreshHistory()
     }
 
-    fun open(id: String) {
+    /** Opens a saved conversation; [taskId] is its folder (a former tool's conversations open here too). */
+    fun open(id: String, taskId: String = feature.taskId) {
         stop()
         persist()
-        store.load(feature.taskId, id)?.let { c ->
+        store.load(taskId, id)?.let { c ->
             _conversation.value = c
             c.modelId?.let { m -> if (host.models.value.any { it.id == m }) host.select(m) }
         }

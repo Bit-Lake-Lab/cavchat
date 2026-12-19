@@ -186,72 +186,6 @@ def summarize(e: dict) -> dict:
     }
 
 
-REPO = os.path.dirname(BENCH)
-APP_PKG = "com.bitlakelab.cavchat"
-APP_BUILDS = {
-    "apk_debug": os.path.join(REPO, "composeApp", "build", "outputs", "apk", "debug", "composeApp-debug.apk"),
-    "apk_release_unsigned": os.path.join(REPO, "composeApp", "build", "outputs", "apk", "release", "composeApp-release-unsigned.apk"),
-    "ios_simulator_app_debug": os.path.join(REPO, "build", "ios", "Build", "Products", "Debug-iphonesimulator", "CavChat.app"),
-}
-
-
-def du_bytes(path: str) -> int | None:
-    if not os.path.exists(path):
-        return None
-    out = g.run(["du", "-sk", path], check=False).stdout.split("\t")[0].strip()
-    return int(out) * 1024 if out.isdigit() else None
-
-
-def app_size(platform: str) -> dict:
-    if platform == "android":
-        sizes = g.android_app_size(APP_PKG, APP_BUILDS["apk_debug"])
-        rel = APP_BUILDS["apk_release_unsigned"]
-        sizes["apk_release_unsigned_bytes"] = os.path.getsize(rel) if os.path.exists(rel) else None
-        sizes["note"] = "debug APK installed; the release APK (unsigned, not minified) only measured"
-        return sizes
-    if platform == "iossim":
-        installed = g.run(["xcrun", "simctl", "get_app_container", g.SIM, APP_PKG, "app"], check=False).stdout.strip()
-        return {"package": APP_PKG, "app_bundle_bytes": du_bytes(APP_BUILDS["ios_simulator_app_debug"]),
-                "installed_bytes": du_bytes(installed) if installed else None,
-                "note": "Debug build for the simulator (arm64 simulator slice); a device Release build was not made"}
-    return {"package": APP_PKG, "app_bundle_bytes": None,
-            "note": "not measured: createDistributable does not package on macOS (jpackage refuses app-version 0.1.0)"}
-
-
-def app_block(args, doc: dict, workdir: str) -> None:
-    """CavChat's Benchmark screen for every model and device, Gallery's way by default
-    (a load before every run, no warm-up), plus the app's size."""
-    sys.path.insert(0, os.path.join(HERE, "app"))
-    import iag_bench  # noqa: E402
-
-    doc["entries"].append({"model": "-", "backend": "-", "kind": "app_size", "app": "CavChat", "sizes": app_size(args.platform)})
-    for short in args.models:
-        had = iag_bench.app_has_model(args.platform, short) if args.platform != "macos" else False
-        log(f"CavChat app {short}: model already in the app: {had}")
-        for backend in args.backends:
-            out = os.path.join(workdir, f"app-{short}-{backend}.json")
-            cmd = [sys.executable, os.path.join(HERE, "app", "iag_bench.py"), "--platform", args.platform,
-                   "--model", short, "--backend", backend, "--prefill", *map(str, args.lengths),
-                   "--decode", str(args.max_tokens), "--runs", str(args.runs), "--warmup", "0", "--reload", "1",
-                   "--download", "--workdir", workdir, "--timeout", str(args.timeout), "--out", out]
-            if args.threads > 0:
-                cmd += ["--threads", str(args.threads)]
-            log(f"CavChat app {short} {backend}")
-            before = g.load_probe()
-            p = g.run(cmd, timeout=args.timeout * 2, check=False)
-            res = json.load(open(out)) if os.path.exists(out) else {"error": p.stderr[-2000:]}
-            res["host_load"] = {"before": before, "after": g.load_probe()}
-            doc["entries"].append({"model": short, "backend": backend, "kind": "iag_app", "raw": res})
-            r = res.get("result") or {}
-            log(f"  -> {r.get('status')} {res.get('error') or ''}")
-        if args.platform != "macos" and had is False:
-            rm = iag_bench.app_remove_model(args.platform, short)
-            log(f"CavChat app {short}: downloaded for the benchmark, removed again: {rm}")
-            doc.setdefault("app_cleanup", []).append({"model": short, "result": rm})
-    if args.platform == "macos":
-        shutil.rmtree(os.path.join(workdir, "app-data"), ignore_errors=True)
-
-
 def summarize_pull(e: dict, data_bytes: int) -> dict:
     phases = {p["phase"]: p for p in e.get("phases") or []}
     load = phases.get("load")
@@ -299,9 +233,6 @@ def main() -> None:
                     help="android: the SVE hwcap shim; auto uses it only after a SIGILL without it")
     ap.add_argument("--quiet-machine", action="store_true", help="declare that no other jobs are running")
     ap.add_argument("--keep-device-files", action="store_true")
-    ap.add_argument("--app", action="store_true",
-                    help="also drive CavChat's own Benchmark screen (ours/app/iag_bench.py), as Gallery's")
-    ap.add_argument("--app-only", action="store_true", help="only the app's Benchmark screen (and the app's size)")
     ap.add_argument("--timeout", type=float, default=3600)
     ap.add_argument("--out-dir", default=os.path.join(BENCH, "results", "ours"))
     args = ap.parse_args()
@@ -377,7 +308,7 @@ def main() -> None:
         pulls = [(m, MODELS[m]) for m in args.models]
         if not args.no_tools:
             pulls.append(("MA", TOOLS_MODEL))
-        for short, model in pulls if not args.app_only else []:
+        for short, model in pulls:
             data = target.data_dir(short)
             target.fresh_dir(data)
             page = target.drop_page_cache()
@@ -438,8 +369,6 @@ def main() -> None:
                                    "note": "the model's data directory (CAVS DB objects and the engine's view) after the runs"})
             if not args.keep_device_files:
                 target.remove_dir(data)
-        if args.app or args.app_only:
-            app_block(args, doc, workdir)
         doc["hwcap_shim"] = bool(target.preload)
     finally:
         target.cleanup(keep=args.keep_device_files)

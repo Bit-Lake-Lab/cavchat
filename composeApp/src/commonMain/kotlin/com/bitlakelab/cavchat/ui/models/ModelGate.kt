@@ -175,7 +175,7 @@ private fun Badge(text: String, plain: Boolean = false) {
 @Composable
 fun ModelGate(
     host: ModelHost,
-    onOpenModels: () -> Unit,
+    onOpenModels: (() -> Unit)?,
     modifier: Modifier = Modifier,
     content: @Composable (CatalogEntry) -> Unit,
 ) {
@@ -194,7 +194,7 @@ fun ModelGate(
  * and memory checks), the load, or an error. Empty once the model is ready.
  */
 @Composable
-fun ModelGateStatus(host: ModelHost, onOpenModels: () -> Unit, modifier: Modifier = Modifier) {
+fun ModelGateStatus(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Modifier = Modifier) {
     val manager = koinInject<ModelManager>()
     val readiness by host.readiness.collectAsStateWithLifecycle()
     val selected by host.selected.collectAsStateWithLifecycle()
@@ -205,8 +205,8 @@ fun ModelGateStatus(host: ModelHost, onOpenModels: () -> Unit, modifier: Modifie
         is ModelHost.Readiness.Ready -> {}
         ModelHost.Readiness.NoModel -> Centered(modifier) {
             Icon(Icons.Outlined.Inventory2, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
-            Text("No model for this feature in the catalog yet.", textAlign = TextAlign.Center)
-            OutlinedButton(onClick = onOpenModels) { Text("Open the model manager") }
+            Text("No chat model in the catalog yet.", textAlign = TextAlign.Center)
+            if (onOpenModels != null) OutlinedButton(onClick = onOpenModels) { Text("Choose a model") }
         }
         ModelHost.Readiness.NeedsDownload -> Centered(modifier) {
             if (entry == null) return@Centered
@@ -234,7 +234,7 @@ fun ModelGateStatus(host: ModelHost, onOpenModels: () -> Unit, modifier: Modifie
                         Button(onClick = { download(entry) }, enabled = entry.downloadable, modifier = Modifier.testTag("gate-download")) {
                             Text("Download and start")
                         }
-                        TextButton(onClick = onOpenModels) { Text("Other models") }
+                        if (onOpenModels != null) TextButton(onClick = onOpenModels) { Text("Other models") }
                     }
                 }
             }
@@ -257,7 +257,7 @@ fun ModelGateStatus(host: ModelHost, onOpenModels: () -> Unit, modifier: Modifie
             Text("Could not start ${entry?.displayName ?: "the model"}", style = MaterialTheme.typography.titleMedium)
             Text(r.message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
             Button(onClick = host::prepare) { Text("Retry") }
-            TextButton(onClick = onOpenModels) { Text("Open the model manager") }
+            if (onOpenModels != null) TextButton(onClick = onOpenModels) { Text("Choose another model") }
         }
     }
 }
@@ -274,7 +274,7 @@ private fun Centered(modifier: Modifier, content: @Composable () -> Unit) {
  * the history): what is missing and the one action that fixes it.
  */
 @Composable
-fun ModelStatusStrip(host: ModelHost, onOpenModels: () -> Unit, modifier: Modifier = Modifier) {
+fun ModelStatusStrip(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Modifier = Modifier) {
     val manager = koinInject<ModelManager>()
     val readiness by host.readiness.collectAsStateWithLifecycle()
     val selected by host.selected.collectAsStateWithLifecycle()
@@ -295,7 +295,7 @@ fun ModelStatusStrip(host: ModelHost, onOpenModels: () -> Unit, modifier: Modifi
                     val dl = status[entry?.id ?: ""] as? ModelStatus.Downloading
                     Text(
                         when (r) {
-                            ModelHost.Readiness.NoModel -> "No model for this feature in the catalog yet."
+                            ModelHost.Readiness.NoModel -> "No chat model in the catalog yet."
                             ModelHost.Readiness.NeedsDownload -> "Download $name to continue this chat."
                             is ModelHost.Readiness.Preparing -> if (dl != null) "${phaseLabel(dl.phase)} $name…" else "Loading $name…"
                             is ModelHost.Readiness.Failed -> "Could not start $name: ${r.message}"
@@ -305,7 +305,7 @@ fun ModelStatusStrip(host: ModelHost, onOpenModels: () -> Unit, modifier: Modifi
                         modifier = Modifier.weight(1f),
                     )
                     when (r) {
-                        ModelHost.Readiness.NoModel -> TextButton(onClick = onOpenModels) { Text("Models") }
+                        ModelHost.Readiness.NoModel -> if (onOpenModels != null) TextButton(onClick = onOpenModels) { Text("Models") }
                         ModelHost.Readiness.NeedsDownload -> if (entry != null) {
                             TextButton(onClick = { download(entry) }, enabled = entry.downloadable, modifier = Modifier.testTag("gate-download")) {
                                 Text("Download · ${formatBytes(entry.bytes)}")
