@@ -247,6 +247,5 @@ class ReportProblemUiTest {
         start(Route.Settings, FakeSupportClient(), key = "")
         await("storage-models")
         assertTrue(!exists("settings-report-problem"))
-
     }
 }
