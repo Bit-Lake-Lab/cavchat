@@ -170,6 +170,7 @@ fun Sidebar(nav: Navigator, shell: ShellController, modifier: Modifier = Modifie
         com.bitlakelab.cavchat.ui.account.AccountRow(
             onOpenSettings = { go(Route.Settings) },
             modifier = Modifier.padding(vertical = 6.dp),
+            screen = com.bitlakelab.cavchat.ui.support.reportScreen(top),
         )
     }
     }

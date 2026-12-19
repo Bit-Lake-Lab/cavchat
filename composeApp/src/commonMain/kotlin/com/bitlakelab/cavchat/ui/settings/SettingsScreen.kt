@@ -49,11 +49,16 @@ import com.bitlakelab.cavchat.catalog.CatalogEntry
 import com.bitlakelab.cavchat.catalog.CatalogRepository
 import com.bitlakelab.cavchat.catalog.formatBytes
 import com.bitlakelab.cavchat.platform.PlatformActions
+import com.bitlakelab.cavchat.resources.Res
+import com.bitlakelab.cavchat.resources.report_help_section
 import com.bitlakelab.cavchat.settings.AppSettings
 import com.bitlakelab.cavchat.settings.ThemeMode
 import com.bitlakelab.cavchat.ui.common.GalleryTopBar
 import com.bitlakelab.cavchat.ui.common.SectionHeader
 import com.bitlakelab.cavchat.ui.common.centeredContent
+import com.bitlakelab.cavchat.ui.support.ReportProblemLauncher
+import com.bitlakelab.cavchat.ui.support.ReportProblemRow
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 /**
@@ -102,6 +107,12 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, onOpenSkills: () -
             Divider()
             SectionHeader("Storage")
             Storage(vm)
+
+            if (koinInject<ReportProblemLauncher>().available) {
+                Divider()
+                SectionHeader(stringResource(Res.string.report_help_section))
+                ReportProblemRow(screen = "settings")
+            }
 
             Divider()
             SectionHeader("About")

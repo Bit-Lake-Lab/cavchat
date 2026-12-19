@@ -143,7 +143,7 @@ fun ChatScreen(
     }
 }
 
-/** The chat's ⋮ menu: the model's settings, export, delete. */
+/** The chat's ⋮ menu: the model's settings, export, report a problem, delete. */
 @Composable
 private fun ChatMenu(hasModel: Boolean, hasMessages: Boolean, onSettings: () -> Unit, onExport: () -> String, onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -167,6 +167,7 @@ private fun ChatMenu(hasModel: Boolean, hasMessages: Boolean, onSettings: () -> 
                     onClick = { open = false; share(onExport()) },
                 )
             }
+            com.bitlakelab.cavchat.ui.support.ReportProblemMenuItem(screen = "chat", onOpened = { open = false }, tag = "chat-report-problem")
             HorizontalDivider()
             DropdownMenuItem(
                 text = { Text("Delete chat", color = if (hasMessages) MaterialTheme.colorScheme.error else Color.Unspecified) },

@@ -1,6 +1,7 @@
 package com.bitlakelab.cavchat
 
 object AppInfo {
-    const val VERSION = "0.1.0"
+    /** The app's version, from the build (`appVersion` in composeApp/build.gradle.kts). */
+    const val VERSION = BuildConfig.APP_VERSION
     const val NAME = "CavChat"
 }

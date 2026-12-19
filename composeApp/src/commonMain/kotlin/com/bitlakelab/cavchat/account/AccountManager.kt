@@ -286,6 +286,21 @@ class AccountManager(
         }
     }
 
+    /**
+     * The signed-in user's Firebase ID token for a service that checks it itself (Support), a new
+     * one with [forceRefresh]; null signed out, or when none can be had now.
+     */
+    internal suspend fun idToken(forceRefresh: Boolean = false): String? {
+        val acc = account ?: return null
+        return try {
+            token(acc, forceRefresh)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** An ID token from Firebase; null with a sign-out when the user is gone, other failures thrown. */
     private suspend fun token(acc: StoredAccount, force: Boolean): String? = try {
         firebase.idToken(force)

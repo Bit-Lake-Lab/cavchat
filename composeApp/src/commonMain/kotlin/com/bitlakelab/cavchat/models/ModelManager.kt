@@ -65,6 +65,9 @@ class ModelManager(
     private val jobs = mutableMapOf<String, Job>()
     /** What each loaded model computes on, as the runtime said (`cpu`, `vulkan`, `metal`…). */
     private val loadedOn = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    /** What each loaded model computes on, by catalog id, as the runtime said; empty where it does not say. */
+    val loadedDevices: StateFlow<Map<String, String>> = loadedOn.asStateFlow()
     private val _gpuFailed = MutableStateFlow<Map<String, String>>(emptyMap())
 
     /**

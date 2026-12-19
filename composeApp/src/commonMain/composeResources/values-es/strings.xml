@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Reportar un problema» (ui/support). -->
+<resources>
+    <string name="report_title">Reportar un problema</string>
+    <string name="report_help_section">Ayuda</string>
+    <string name="report_entry_subtitle">¿Algo no funciona, o tienes una idea? Cuéntaselo a Bit Lake Lab.</string>
+    <string name="report_intro">¿Algo no funciona, o tienes una idea? Cuéntanoslo y te responderemos por email.</string>
+    <string name="report_close">Cerrar</string>
+
+    <string name="report_type_label">¿Qué es?</string>
+    <string name="report_type_bug">Error</string>
+    <string name="report_type_problem">Problema</string>
+    <string name="report_type_idea">Idea</string>
+    <string name="report_type_question">Duda</string>
+    <string name="report_type_feedback">Opinión</string>
+
+    <string name="report_field_title">Título</string>
+    <string name="report_field_title_hint">En pocas palabras</string>
+    <string name="report_field_description">Qué pasó</string>
+    <string name="report_field_description_hint">Qué hacías, qué esperabas y qué pasó en su lugar</string>
+    <string name="report_field_name">Tu nombre</string>
+    <string name="report_field_email">Tu email</string>
+    <string name="report_field_count">%1$d/%2$d</string>
+
+    <string name="report_images_label">Capturas (opcional)</string>
+    <string name="report_images_add">Añadir imagen</string>
+    <string name="report_images_count">%1$d de %2$d</string>
+    <string name="report_images_preparing">Preparando la imagen…</string>
+    <string name="report_image_remove">Quitar la imagen %1$d</string>
+    <string name="report_image_description">Imagen adjunta %1$d</string>
+
+    <string name="report_identity_signed_in">Se envía desde tu cuenta de CavChat. Te responderemos a este email.</string>
+    <string name="report_identity_anonymous">Te responderemos a este email. Se guarda en este dispositivo para tu próximo reporte.</string>
+
+    <string name="report_details_title">Detalles que incluimos</string>
+    <string name="report_details_subtitle">Exactamente lo que se envía con tu reporte: nunca tus chats, prompts ni archivos.</string>
+    <string name="report_details_loading">Reuniendo los detalles…</string>
+    <string name="report_details_show">Ver los detalles que incluimos</string>
+    <string name="report_details_hide">Ocultar los detalles que incluimos</string>
+    <string name="report_details_user_agent">User agent</string>
+    <string name="report_details_app_version">Versión de la app</string>
+    <string name="report_details_platform">Plataforma</string>
+    <string name="report_details_os_version">Sistema</string>
+    <string name="report_details_device">Dispositivo</string>
+    <string name="report_details_locale">Idioma</string>
+    <string name="report_details_runtime">Motor de modelos</string>
+    <string name="report_details_model">Modelo</string>
+    <string name="report_details_backend">Se ejecuta en</string>
+    <string name="report_details_gpu">GPU</string>
+    <string name="report_details_memory_gb">Memoria (GB)</string>
+    <string name="report_details_signed_in">Sesión iniciada</string>
+    <string name="report_details_screen">Abierto desde</string>
+    <string name="report_details_cavcode_computers">Ordenadores con CavCode</string>
+
+    <string name="report_send">Enviar</string>
+    <string name="report_sending">Enviando…</string>
+    <string name="report_cancel">Cancelar</string>
+    <string name="report_retry">Reintentar</string>
+
+    <string name="report_sent_title">Gracias, lo recibimos</string>
+    <string name="report_sent_ticket">Ticket %1$s</string>
+    <string name="report_sent_body">Te llegará una copia a %1$s y te responderemos allí.</string>
+    <string name="report_sent_open">Abrir el ticket</string>
+    <string name="report_sent_done">Listo</string>
+
+    <string name="report_problem_summary">Completa los campos marcados en rojo.</string>
+    <string name="report_problem_title">Escribe un título.</string>
+    <string name="report_problem_description">Cuéntanos qué pasó.</string>
+    <string name="report_problem_name">Escribe tu nombre.</string>
+    <string name="report_problem_email">Revisa tu email: ahí te responderemos.</string>
+    <string name="report_problem_images">Las imágenes pesan demasiado juntas. Quita una.</string>
+
+    <string name="report_notice_too_many">Hasta 5 imágenes por reporte.</string>
+    <string name="report_notice_unreadable">No se puede leer esa imagen. Prueba con otra.</string>
+    <string name="report_notice_too_large">Esa imagen es demasiado grande, incluso reducida.</string>
+    <string name="report_notice_dismiss">Descartar</string>
+
+    <string name="report_error_network">Sin conexión. Tu reporte sigue aquí: envíalo cuando vuelvas a tener conexión.</string>
+    <string name="report_error_rate_limited">Has enviado tantos reportes como aceptamos en una hora. Prueba de nuevo más tarde.</string>
+    <string name="report_error_rate_limited_for">Has enviado tantos reportes como aceptamos en una hora. Prueba de nuevo en %1$d min.</string>
+    <string name="report_error_unavailable">Ahora mismo no se pueden enviar reportes desde la app. Prueba más tarde.</string>
+    <string name="report_error_sign_in">Inicia sesión en tu cuenta de CavChat para enviar un reporte.</string>
+    <string name="report_error_token">Tu sesión de CavChat ha caducado. Vuelve a iniciar sesión para enviar el reporte.</string>
+    <string name="report_error_email">Soporte no aceptó ese email. Revísalo y prueba de nuevo.</string>
+    <string name="report_error_images">Soporte no aceptó las imágenes. Quítalas o prueba con otras.</string>
+    <string name="report_error_rejected">Soporte no aceptó el reporte. Revisa los campos y prueba de nuevo.</string>
+    <string name="report_error_server">Soporte no pudo recibirlo ahora. Prueba de nuevo en un momento.</string>
+</resources>

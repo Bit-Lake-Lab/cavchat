@@ -98,6 +98,8 @@ the same everywhere:
 | `dictate` | a WAV on this machine fed to the chat's dictation button instead of the microphone, once (with `download=1` the speech model is fetched if missing) |
 | `account-api`, `account-web` | the account's API and web base URLs instead of CavChat's (desktop; debug builds on Android and iOS): see [Account](#account-optional) |
 | `account-test-token` | a Firebase custom token to sign in with instead of Google or Apple, for test runs (desktop; debug builds on Android and iOS); minting one takes the project's service account |
+| `report` | opens "Report a problem" at start; the value is sent as the screen it was opened from |
+| `support-url`, `support-key` | where reports go instead of Bit Lake Lab Support, and with which public key (desktop; debug builds on Android and iOS): see [Report a problem](#report-a-problem) |
 
 ```sh
 # desktop
@@ -245,6 +247,29 @@ Android device as an instrumented test), the tunnel, the connection and the sess
 against a fake CavCode on an in-memory relay, and the screens in the app shell (`CavCodeUiTest`).
 `./gradlew :composeApp:fakeCavCodeHost` runs that fake CavCode on the real relay with a throwaway
 user, to try the screens on any platform (see `LiveFakeHost.kt`).
+
+## Report a problem
+
+Settings › Help, the chat's ⋮ menu and the account menu open "Report a problem": a type (bug,
+problem, idea, question, feedback), a title, what happened, up to five images (shrunk to at most
+1600 px and sent as JPEG), and a name and email. It becomes a ticket in
+[Bit Lake Lab Support](https://support.bitlakelab.com), product CavChat, through its widget API
+(`/api/widget/v1/tickets` with the product's public key, `X-Support-Key`); the app shows the
+ticket's number and opens its private page. Signed in, the request carries the account's Firebase
+ID token (`X-Firebase-Token`) and the name and email are the account's; signed out, the report is
+anonymous and the name and email typed are kept on the device for the next one.
+
+"Details we include" lists exactly what goes with the report: the app's version, a user agent,
+the platform, OS, device model, language, model runtime, the model picked last and where it runs,
+memory, whether signed in, the screen it was opened from and how many CavCode computers the
+account has. Never chats, prompts or files, only the images attached by hand.
+
+The address and the public key are `cavchat.support.url` and `cavchat.support.key` in
+`gradle.properties`, built into `BuildConfig`; an empty key hides every entry. The code is in
+`composeApp/src/commonMain/kotlin/com/bitlakelab/cavchat/support` and `ui/support`; tests against
+a fake client and a mock server (`ReportProblemUiTest` in the app shell), and
+`CAVCHAT_SUPPORT_LIVE="[TEST] …" ./gradlew :composeApp:desktopTest --tests '*ReportProblemLiveTest'`
+sends one real ticket through the form.
 
 ## Licences
 
