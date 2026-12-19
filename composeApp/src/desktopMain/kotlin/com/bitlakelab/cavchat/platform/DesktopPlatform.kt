@@ -46,6 +46,7 @@ val desktopModule = module {
     single<VideoFrames> { DesktopVideoFrames() }
     single<com.bitlakelab.cavchat.media.AudioPlayer> { com.bitlakelab.cavchat.media.DesktopPlayer() }
     single<com.bitlakelab.cavchat.account.AccountPlatform> { com.bitlakelab.cavchat.account.DesktopAccountPlatform(get<Platform>().dataDir) }
+    single<NetworkMonitor> { DesktopNetworkMonitor() }
 }
 
 /** Whether a previous version of the app still running has its model store open (`cache/in-use` names its process). */
