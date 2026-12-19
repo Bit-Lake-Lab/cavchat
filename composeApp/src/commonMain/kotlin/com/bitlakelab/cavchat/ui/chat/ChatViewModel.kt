@@ -99,6 +99,9 @@ open class ChatViewModel(
     /** Models whose GPU failed in this run, now on the CPU, with why. */
     val gpuFailed: StateFlow<Map<String, String>> = manager.gpuFailed
 
+    /** Whether the app chooses where the model runs: it offers the CPU only then. */
+    val picksDevice: Boolean get() = manager.picksDevice
+
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 

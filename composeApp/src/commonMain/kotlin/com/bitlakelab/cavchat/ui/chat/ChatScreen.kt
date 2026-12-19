@@ -126,7 +126,7 @@ fun ChatScreen(
     if (picker) ModelPickerDialog(vm.host, onPick = vm::pickModel, onDismiss = { picker = false })
     val e = selected
     if (showConfig && e != null) {
-        ConfigDialog(e, vm.config(e), onDismiss = { showConfig = false }, onSave = { vm.setConfig(e, it) })
+        ConfigDialog(e, vm.config(e), onDismiss = { showConfig = false }, onSave = { vm.setConfig(e, it) }, showAccelerator = vm.picksDevice)
     }
     if (confirmDelete) {
         AlertDialog(
@@ -273,7 +273,7 @@ private fun ChatBody(
                         onSpeak = if (canSpeak) { t: String -> voice.read(t) } else null,
                         onRegenerate = if (ready) vm::regenerate else null,
                         onEdit = if (ready) vm::editAndResend else null,
-                        onSwitchToCpu = if (ready && entry != null && entry.id !in gpuFailed && vm.config(entry).accelerator != Accelerator.Cpu) vm::switchToCpuAndRetry else null,
+                        onSwitchToCpu = if (ready && entry != null && vm.picksDevice && entry.id !in gpuFailed && vm.config(entry).accelerator != Accelerator.Cpu) vm::switchToCpuAndRetry else null,
                         modelName = entry?.displayName,
                     ),
                 )
@@ -386,8 +386,9 @@ private fun CpuNotice(model: String, why: String) {
 }
 
 /**
- * "Gemma 4 E2B · ready in 3.4 s · native · cpu". The load time is left out when it is not known: a
- * shared runtime loads the model on the first message, so the app saw it ready at once.
+ * "Gemma 4 E2B · ready in 3.4 s · cpu". The load time is left out when it is not known: a shared
+ * runtime loads the model on the first message, so the app saw it ready at once. The device too:
+ * the shared runtime does not say it.
  */
 internal fun modelLine(e: CatalogEntry, r: ModelHost.Readiness.Ready?): String {
     if (r == null) return e.displayName
@@ -395,7 +396,6 @@ internal fun modelLine(e: CatalogEntry, r: ModelHost.Readiness.Ready?): String {
     return listOfNotNull(
         e.displayName,
         "ready in ${seconds(ms)} s".takeIf { ms >= 100 },
-        r.engine.takeIf { it.isNotBlank() },
         r.device.takeIf { it.isNotBlank() },
     ).joinToString(" · ")
 }

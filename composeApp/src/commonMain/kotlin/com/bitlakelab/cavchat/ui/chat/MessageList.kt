@@ -471,8 +471,8 @@ private fun StatsButton(s: MessageStats, model: String?) {
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
                 Text(
-                    "${oneDecimal(s.decodeTps)} tokens/s", style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(bottom = 6.dp),
+                    if (s.decodeTps > 0) "${oneDecimal(s.decodeTps)} tokens/s" else "${seconds(s.latencyMs)} s",
+                    style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 6.dp),
                 )
                 StatsTable(s, model)
             }
@@ -495,14 +495,14 @@ private fun StatsTable(s: MessageStats, model: String?) {
     Column(Modifier.testTag("stats"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         StatRow("Time to first token", "${seconds(s.ttftMs)} s")
         StatRow("Prefill speed", "${oneDecimal(s.prefillTps)} tokens/s")
-        StatRow("Decode speed", "${oneDecimal(s.decodeTps)} tokens/s")
+        // too short an answer to time (or one that came at once): no speed rather than a wrong one
+        if (s.decodeTps > 0) StatRow("Decode speed", "${oneDecimal(s.decodeTps)} tokens/s")
         StatRow("Latency", "${seconds(s.latencyMs)} s")
         StatRow("Tokens", "${s.promptTokens} in · ${s.completionTokens} out" + if (s.reusedTokens > 0) " · ${s.reusedTokens} reused" else "")
         if (s.imageMs > 0) StatRow("Image encoding", "${seconds(s.imageMs)} s")
         if (s.audioMs > 0) StatRow("Audio encoding", "${seconds(s.audioMs)} s")
         if (s.loadMs > 0) StatRow("Load", "${seconds(s.loadMs)} s")
         if (model != null) StatRow("Model", model)
-        if (s.engine.isNotEmpty()) StatRow("Engine", s.engine)
         if (s.device.isNotEmpty()) StatRow("Device", s.device)
     }
 }

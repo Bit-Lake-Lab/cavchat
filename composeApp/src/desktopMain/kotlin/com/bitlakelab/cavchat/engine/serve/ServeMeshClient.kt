@@ -97,6 +97,9 @@ class ServeMeshClient(
     override val kind = "cavs-mesh"
     override val runtimeVersion: String get() = locator.known()?.version ?: "serve"
 
+    /** Serve picks the device for every app that uses it. */
+    override val picksDevice = false
+
     /** The models in memory, as serve said last. */
     @Volatile
     private var residents: Set<String> = emptySet()
@@ -562,6 +565,7 @@ internal class ChatAccumulator {
     private var completionTokens = 0
     private var cached = 0
     private var firstMs: Long? = null
+    private var lastMs: Long? = null
     private var chunks = 0
     private val raw = StringBuilder()
 
@@ -580,10 +584,12 @@ internal class ChatAccumulator {
         delta.str("reasoning_content")?.takeIf { it.isNotEmpty() }?.let {
             reasoning.append(it)
             if (firstMs == null) firstMs = atMs
+            lastMs = atMs
         }
         delta.str("content")?.takeIf { it.isNotEmpty() }?.let {
             text.append(it)
             if (firstMs == null) firstMs = atMs
+            lastMs = atMs
             chunks++
             added = it
         }
@@ -597,14 +603,22 @@ internal class ChatAccumulator {
             fn?.str("arguments")?.let { args.append(it) }
             calls[index] = Triple(newId, newName, args)
             if (firstMs == null) firstMs = atMs
+            lastMs = atMs
         }
         return added
     }
 
+    /**
+     * Serve gives no timings: the decode speed is the tokens after the first over the time between
+     * the first and the last one to arrive. An answer too short to time, or one that arrived at
+     * once (held back, then sent), has none (0) rather than a wrong one.
+     */
     fun response(totalMs: Long, engine: String): ChatResponse {
         val ttft = firstMs ?: totalMs
-        val decodeMs = (totalMs - ttft).coerceAtLeast(1)
         val completion = completionTokens.takeIf { it > 0 } ?: chunks
+        val spanMs = (lastMs ?: ttft) - ttft
+        val decodeMs = spanMs.coerceAtLeast(1)
+        val decodeTps = if (completion >= 2 && spanMs >= MIN_DECODE_MS) (completion - 1) * 1000.0 / spanMs else 0.0
         return ChatResponse(
             text = text.toString(),
             reasoning = reasoning.toString().ifEmpty { null },
@@ -617,10 +631,15 @@ internal class ChatAccumulator {
             timings = Timings(
                 loadMs = 0, prefillMs = ttft, ttftMs = ttft, decodeMs = decodeMs,
                 prefillTps = if (ttft > 0) promptTokens * 1000.0 / ttft else 0.0,
-                decodeTps = completion * 1000.0 / decodeMs,
+                decodeTps = decodeTps,
                 reusedTokens = cached,
             ),
             engine = engine, device = "", rawJson = raw.toString(),
         )
+    }
+
+    private companion object {
+        /** Below this, millisecond clocks and chunks read together make any speed a guess. */
+        const val MIN_DECODE_MS = 10L
     }
 }

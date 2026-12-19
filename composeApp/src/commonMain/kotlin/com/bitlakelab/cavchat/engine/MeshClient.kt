@@ -24,6 +24,12 @@ interface MeshClient : AutoCloseable {
     val kind: String
     val runtimeVersion: String
 
+    /**
+     * Whether `EnsureOptions.device` chooses where a model runs. The runtime the computer's apps
+     * share decides that itself, so the app neither offers the CPU nor falls back to it there.
+     */
+    val picksDevice: Boolean get() = true
+
     suspend fun catalog(): List<RemoteModel>
 
     /**
