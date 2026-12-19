@@ -138,6 +138,9 @@ class CatalogRepository(
         entry.bytes.takeIf { it > 0 } ?: (served.value[modelName(entry.model)]?.bytes ?: 0L)
 
     companion object {
+        /** A unified catalog with no models: what the app shows before it has fetched one. */
+        const val EMPTY = """{"version":4,"models":[]}"""
+
         /**
          * The model a reference names, with its representation: "gemma-4-e4b-it@latest" ->
          * "gemma-4-e4b-it", and "embeddinggemma-2@v1#hf" (as the runtime lists it) or

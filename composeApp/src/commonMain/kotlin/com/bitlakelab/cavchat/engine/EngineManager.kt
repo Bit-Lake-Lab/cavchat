@@ -30,7 +30,10 @@ fun interface RuntimeOpener {
 
     companion object {
         /** The runtime embedded in the app, on [MeshConfig.dataDir]. */
-        val Embedded = RuntimeOpener { SdkMeshClient(CavsMesh.open(it)) }
+        val Embedded = RuntimeOpener {
+            Files.mkdirs(it.dataDir)
+            SdkMeshClient(CavsMesh.open(it))
+        }
     }
 }
 
@@ -117,7 +120,6 @@ class EngineManager(
         runCatching { current.close() }
         var reason: String? = null
         val next: MeshClient = try {
-            Files.mkdirs(meshDir)
             openRuntime(MeshConfig(dataDir = meshDir, source = source, token = token.ifBlank { null }))
         } catch (t: Throwable) {
             if (!final && isHeld(t)) return false

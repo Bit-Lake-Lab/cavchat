@@ -17,6 +17,21 @@ internal class DesktopVideoFrames : VideoFrames {
         if (p.waitFor() == 0) out else null
     }.getOrNull()
 
+    override suspend fun audioTrack(path: String, maxMs: Long): ByteArray? = withContext(Dispatchers.IO) {
+        val ffmpeg = tool("ffmpeg") ?: return@withContext null
+        val out = File.createTempFile("cavchat-sound", ".wav")
+        try {
+            run(
+                ffmpeg, "-v", "error", "-i", path, "-vn", "-t", "%.3f".format(java.util.Locale.ROOT, maxMs / 1000.0),
+                "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-f", "wav", "-y", out.path,
+            ) ?: return@withContext null
+            // a video without sound gives a header and no samples
+            out.readBytes().takeIf { it.size > 44 }
+        } finally {
+            out.delete()
+        }
+    }
+
     override suspend fun scan(path: String, everyMs: Long, maxFrames: Int, maxSide: Int, onFrame: (Int, Int) -> Unit): VideoScan? =
         withContext(Dispatchers.IO) {
             val ffmpeg = tool("ffmpeg") ?: return@withContext null

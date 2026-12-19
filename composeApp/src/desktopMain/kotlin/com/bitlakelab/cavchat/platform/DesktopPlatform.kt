@@ -12,7 +12,9 @@ class DesktopPlatform : Platform {
     override val totalRamBytes: Long =
         (ManagementFactory.getOperatingSystemMXBean() as? com.sun.management.OperatingSystemMXBean)?.totalMemorySize ?: 0L
     override val dataDir: String = DesktopDataDir.resolve().apply { mkdirs() }.path
-    override val defaultSourceUrl = "http://127.0.0.1:8787"
+    /** The hub the shared runtime uses (its folder's `config.json`, else the built-in one). */
+    override val defaultSourceUrl: String get() =
+        com.bitlakelab.cavchat.engine.serve.SharedRuntime.source(com.bitlakelab.cavchat.engine.serve.SharedRuntime.folder())
 
     /** VmHWM on Linux; the JVM has no peak figure on macOS or Windows. */
     override fun peakMemoryBytes(): Long? = runCatching {
@@ -27,10 +29,28 @@ class DesktopPlatform : Platform {
 
 val desktopModule = module {
     single<Platform> { DesktopPlatform() }
+    // models: the computer's shared runtime, not one embedded in the app
+    single<com.bitlakelab.cavchat.engine.RuntimeOpener> { com.bitlakelab.cavchat.engine.serve.ServeRuntimeOpener(get<Platform>().totalRamBytes) }
+    // the previous version's own model store, moved into the shared runtime (MODELS.md §6)
+    single {
+        val data = get<Platform>().dataDir
+        val dir = Files.join(data, "mesh")
+        com.bitlakelab.cavchat.models.PreviousStore(
+            dir, get(), get(), get(com.bitlakelab.cavchat.di.APP_SCOPE), Files.join(data, "previous-store.json"),
+            inUse = { previousStoreOpen(dir) },
+        )
+    }
     single<JsEngine> { NoJsEngine }
     single<PlatformActions> { DesktopActions() }
     single<SystemTts> { DesktopTts() }
     single<VideoFrames> { DesktopVideoFrames() }
     single<com.bitlakelab.cavchat.media.AudioPlayer> { com.bitlakelab.cavchat.media.DesktopPlayer() }
     single<com.bitlakelab.cavchat.account.AccountPlatform> { com.bitlakelab.cavchat.account.DesktopAccountPlatform(get<Platform>().dataDir) }
+}
+
+/** Whether a previous version of the app still running has its model store open (`cache/in-use` names its process). */
+internal fun previousStoreOpen(dir: String): Boolean {
+    val pid = runCatching { File(dir, "cache/in-use").readText().trim().toLong() }.getOrNull() ?: return false
+    if (pid == ProcessHandle.current().pid()) return false
+    return ProcessHandle.of(pid).map { it.isAlive }.orElse(false)
 }
