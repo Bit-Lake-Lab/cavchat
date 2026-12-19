@@ -344,7 +344,7 @@ private fun AssistantMessage(
             ErrorPanel(
                 e,
                 onRetry = actions.onRegenerate.takeIf { isLastAnswer },
-                onSwitchToCpu = actions.onSwitchToCpu.takeIf { isLastAnswer },
+                onSwitchToCpu = actions.onSwitchToCpu.takeIf { isLastAnswer && mayBeTheGpu(e) },
             )
         }
         if (m.finishReason == "cancelled") Muted("Stopped")
@@ -425,6 +425,13 @@ private fun ToolCallChip(call: ToolCallRecord) {
         }
     }
 }
+
+/**
+ * Whether an answer's error may be the GPU's (the runtime's internal error, or a message naming
+ * the GPU, as the model manager tells them apart): only then is the CPU worth a try. A model that
+ * is missing or a request the runtime refuses would fail there too.
+ */
+internal fun mayBeTheGpu(error: String): Boolean = "MESH-E-INTERNAL" in error || "GPU" in error
 
 @Composable
 private fun ErrorPanel(message: String, onRetry: (() -> Unit)?, onSwitchToCpu: (() -> Unit)?) {

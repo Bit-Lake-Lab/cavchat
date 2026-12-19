@@ -1,6 +1,8 @@
 package com.bitlakelab.cavchat
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -154,5 +157,35 @@ class ModelPickerUiTest {
         onNodeWithTag("remove-smollm2-135m-instruct").performClick()
         waitUntil(timeoutMillis = 5_000) { exists("remove-confirm") }
         assertTrue(!exists("remove-shared-warning"))
+    }
+
+    @Test
+    fun onAPhoneTheTraitChipsWrapInsteadOfSqueezing() = runDesktopComposeUiTest(width = 360, height = 800) {
+        val dir = Files.createTempDirectory("cavchat-picker-phone").toString()
+        System.setProperty("cavchat.dataDir", dir)
+        val catalogFile = File(dir, "test-catalog.json").apply { writeText(PICKER_CATALOG) }
+        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.absolutePath}"}""")
+        initKoin(desktopModule, LaunchOptions(), fakeEngine(FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1)))
+        val owner = object : ViewModelStoreOwner, LifecycleOwner {
+            override val viewModelStore = ViewModelStore()
+            val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+            override val lifecycle: Lifecycle get() = registry
+        }
+        setContent {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner) { App() }
+        }
+        waitUntil(timeoutMillis = 10_000) { exists("model-selector") }
+        onNodeWithTag("model-selector").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("traits-gemma-4-e2b-it") }
+        shot("picker-phone")
+
+        // Gemma has five traits: each label keeps its width and stays on one line
+        val inGemma = hasAnyAncestor(hasTestTag("traits-gemma-4-e2b-it"))
+        for (label in listOf("Images", "Video", "Audio", "Tools", "Reasoning")) {
+            val bounds = onAllNodes(hasText(label) and inGemma, useUnmergedTree = true).fetchSemanticsNodes().single().boundsInRoot
+            val (w, h) = with(density) { bounds.width.toDp() to bounds.height.toDp() }
+            assertTrue(h < 24.dp, "$label is $h tall: its label wrapped")
+            assertTrue(w > 4.dp * label.length, "$label is $w wide: squeezed")
+        }
     }
 }

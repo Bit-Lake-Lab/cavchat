@@ -74,6 +74,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -393,7 +397,8 @@ private fun ModelRow(
             }
             val badges = ModelTrait.badges(e)
             if (badges.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { badges.forEach { TraitIcon(it) } }
+                // on a phone the chips go on to a second line rather than squeeze each other
+                ChipLines(Modifier.testTag("traits-${e.id}")) { badges.forEach { TraitIcon(it) } }
             }
             when (status) {
                 is ModelStatus.Downloading -> DownloadProgress(status, Modifier.padding(top = 2.dp).testTag("download-${e.id}"))
@@ -445,6 +450,38 @@ private fun ModelRow(
     Spacer(Modifier.height(4.dp))
 }
 
+/**
+ * Chips in lines: each keeps its own width, and one that does not fit starts a new line. (A
+ * [FlowRow] measures an item with what is left of the line, so a chip with text in it shrinks
+ * there instead of moving down.)
+ */
+@Composable
+private fun ChipLines(modifier: Modifier = Modifier, gap: Dp = 4.dp, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val space = gap.roundToPx()
+        val max = constraints.maxWidth
+        val chips = measurables.map { it.measure(Constraints(maxWidth = max)) }
+        val lines = mutableListOf(mutableListOf<Placeable>())
+        var x = 0
+        for (c in chips) {
+            if (x > 0 && x + c.width > max) { lines += mutableListOf<Placeable>(); x = 0 }
+            lines.last() += c
+            x += c.width + space
+        }
+        val heights = lines.map { l -> l.maxOfOrNull { it.height } ?: 0 }
+        val width = lines.maxOf { l -> l.sumOf { it.width } + space * (l.size - 1).coerceAtLeast(0) }.coerceIn(constraints.minWidth, max)
+        val height = (heights.sum() + space * (lines.size - 1)).coerceAtLeast(constraints.minHeight)
+        layout(width, height) {
+            var y = 0
+            lines.forEachIndexed { i, l ->
+                var cx = 0
+                l.forEach { c -> c.place(cx, y + (heights[i] - c.height) / 2); cx += c.width + space }
+                y += heights[i] + space
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TraitIcon(t: ModelTrait) {
@@ -457,7 +494,7 @@ private fun TraitIcon(t: ModelTrait) {
             Row(Modifier.padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(t.icon, t.label, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(4.dp))
-                Text(t.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
             }
         }
     }
