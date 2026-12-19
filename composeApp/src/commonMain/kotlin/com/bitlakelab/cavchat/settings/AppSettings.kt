@@ -48,4 +48,10 @@ data class AppSettings(
      * a random UUID made the first time the user signs in, kept from then on.
      */
     val installationId: String = "",
+    /** Catalog ids the user starred in the model picker; they show first there. */
+    val favoriteModels: List<String> = emptyList(),
+    /** The chat model new chats start with; empty: the one picked last. */
+    val defaultModel: String = "",
+    /** The chat model picked last in the model picker. */
+    val lastModel: String = "",
 )

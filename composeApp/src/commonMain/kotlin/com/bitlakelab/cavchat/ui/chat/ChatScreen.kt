@@ -72,7 +72,8 @@ import com.bitlakelab.cavchat.ui.common.BannerKind
 import com.bitlakelab.cavchat.ui.common.GalleryTopBar
 import com.bitlakelab.cavchat.ui.common.Shortcut
 import com.bitlakelab.cavchat.ui.common.ShortcutHandler
-import com.bitlakelab.cavchat.ui.models.ModelSelectorChip
+import com.bitlakelab.cavchat.ui.models.ModelPickerButton
+import com.bitlakelab.cavchat.ui.models.ModelPickerDialog
 
 @Composable
 fun ChatScreen(
@@ -85,6 +86,7 @@ fun ChatScreen(
     val selected by vm.host.selected.collectAsStateWithLifecycle()
     val readiness by vm.host.readiness.collectAsStateWithLifecycle()
     var showConfig by remember { mutableStateOf(false) }
+    var picker by remember { mutableStateOf(false) }
     ShortcutHandler { k ->
         when (k) {
             Shortcut.NewChat -> { vm.newChat(); true }
@@ -103,7 +105,7 @@ fun ChatScreen(
         topBar = {
             GalleryTopBar(
                 feature.title, onBack = onBack,
-                titleContent = { ModelSelectorChip(vm.host) },
+                titleContent = { ModelPickerButton(vm.host) { picker = true } },
                 actions = {
                     IconButton(onClick = vm::newChat, modifier = Modifier.testTag("chat-new")) { Icon(Icons.Outlined.AddComment, "New chat") }
                     ChatMenu(
@@ -115,9 +117,10 @@ fun ChatScreen(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            ChatBody(vm, selected, conversation.messages, busy, readiness)
+            ChatBody(vm, selected, conversation.messages, busy, readiness, onOpenModels = { picker = true })
         }
     }
+    if (picker) ModelPickerDialog(vm.host, onPick = vm::pickModel, onDismiss = { picker = false })
     val e = selected
     if (showConfig && e != null) {
         ConfigDialog(e, vm.config(e), onDismiss = { showConfig = false }, onSave = { vm.setConfig(e, it) })
@@ -178,6 +181,7 @@ private fun ChatBody(
     messages: List<ChatMessageRecord>,
     busy: Boolean,
     readiness: ModelHost.Readiness,
+    onOpenModels: () -> Unit,
 ) {
     val feature = vm.feature
     var text by rememberSaveable { mutableStateOf("") }
@@ -221,14 +225,14 @@ private fun ChatBody(
                         modelName = entry?.displayName,
                     ),
                 )
-                !ready -> ModelGateStatus(vm.host, null)
+                !ready -> ModelGateStatus(vm.host, onOpenModels)
                 else -> EmptyChat(
                     feature.emptyTitle, feature.emptyBody, feature.starters,
                     model = entry?.let { e -> modelLine(e, readiness as? ModelHost.Readiness.Ready) },
                 ) { s -> send(s) }
             }
         }
-        if (!ready && messages.isNotEmpty()) ModelStatusStrip(vm.host, null)
+        if (!ready && messages.isNotEmpty()) ModelStatusStrip(vm.host, onOpenModels)
         // the GPU failed under the model: it answers on the CPU until the app restarts
         if (ready && entry != null) gpuFailed[entry.id]?.let { why -> CpuNotice(entry.displayName, why) }
         voiceError?.let { e ->

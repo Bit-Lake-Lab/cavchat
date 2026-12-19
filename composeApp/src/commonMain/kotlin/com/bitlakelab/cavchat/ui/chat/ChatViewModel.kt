@@ -57,7 +57,18 @@ open class ChatViewModel(
     launch: LaunchRequests? = null,
     val support: RuntimeSupport = RuntimeSupport(),
 ) : ViewModel(), LiveConversation {
-    val host = ModelHost(listOf(feature.modelTask), initialModelId, manager, catalog, settings, viewModelScope)
+    /** A model the launch named, else the default model, else the one picked last. */
+    val host = ModelHost(
+        listOf(feature.modelTask),
+        initialModelId ?: settings.settings.value.let { s -> s.defaultModel.ifBlank { s.lastModel }.ifBlank { null } },
+        manager, catalog, settings, viewModelScope,
+    )
+
+    /** The user picked [id] in the model picker: this chat uses it, and the next chats start with it. */
+    fun pickModel(id: String) {
+        host.select(id)
+        settings.update { it.copy(lastModel = id) }
+    }
 
     private val _conversation = MutableStateFlow(Conversation(taskId = feature.taskId))
     val conversation: StateFlow<Conversation> = _conversation.asStateFlow()

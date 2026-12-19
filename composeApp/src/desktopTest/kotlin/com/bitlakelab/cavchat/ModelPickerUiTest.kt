@@ -1,0 +1,158 @@
+package com.bitlakelab.cavchat
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.runComposeUiTest
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import com.bitlakelab.cavchat.di.initKoin
+import com.bitlakelab.cavchat.models.ModelManager
+import com.bitlakelab.cavchat.models.ModelStatus
+import com.bitlakelab.cavchat.platform.desktopModule
+import com.bitlakelab.cavchat.settings.SettingsRepository
+import org.koin.core.context.stopKoin
+import org.koin.mp.KoinPlatform
+import java.io.File
+import java.nio.file.Files
+import javax.imageio.ImageIO
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * The model picker in the real app, on a small unified catalog and the tests' fake runtime:
+ * search, filters, favourites, a download with its progress, picking, the speech roles and
+ * removing (with CavCode's warning for a shared model). With `CAVCHAT_SHOTS=DIR` it also saves
+ * pictures.
+ */
+@OptIn(ExperimentalTestApi::class)
+class ModelPickerUiTest {
+    @AfterTest
+    fun tearDown() { stopKoin() }
+
+    private fun ComposeUiTest.shot(name: String) {
+        val dir = (System.getProperty("cavchat.shots") ?: System.getenv("CAVCHAT_SHOTS"))?.takeIf { it.isNotBlank() } ?: return
+        waitForIdle()
+        val layers = onAllNodes(isRoot()).fetchSemanticsNodes().indices.map { onAllNodes(isRoot())[it].captureToImage().toAwtImage() }
+        val out = java.awt.image.BufferedImage(layers[0].width, layers[0].height, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        out.createGraphics().apply { layers.forEach { drawImage(it, 0, 0, null) }; dispose() }
+        ImageIO.write(out, "png", File(dir, "$name.png").apply { parentFile.mkdirs() })
+    }
+
+    private fun ComposeUiTest.exists(tag: String) = onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    private fun ComposeUiTest.textShown(text: String) = onAllNodes(hasText(text), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun searchFilterStarDownloadPickAndRemove() = runComposeUiTest {
+        val dir = Files.createTempDirectory("cavchat-picker").toString()
+        System.setProperty("cavchat.dataDir", dir)
+        val catalogFile = File(dir, "test-catalog.json").apply { writeText(PICKER_CATALOG) }
+        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.absolutePath}"}""")
+        // slow enough to see the download's progress
+        initKoin(desktopModule, LaunchOptions(), fakeEngine(FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 150)))
+        val koin = KoinPlatform.getKoin()
+        val manager = koin.get<ModelManager>()
+        val settings = koin.get<SettingsRepository>()
+        val owner = object : ViewModelStoreOwner, LifecycleOwner {
+            override val viewModelStore = ViewModelStore()
+            val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+            override val lifecycle: Lifecycle get() = registry
+        }
+        setContent {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner) { App() }
+        }
+        waitUntil(timeoutMillis = 10_000) { textShown("Gemma 4 E2B") }
+
+        onNodeWithTag("model-selector").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("model-picker") }
+        assertTrue(exists("model-smollm2-135m-instruct"))
+        assertTrue(exists("model-parakeet-tdt-0.6b-v3"))
+        assertTrue(textShown("Available to download"))
+        assertTrue(textShown("Dictation"))
+        assertTrue(textShown("Also in CavCode"))
+        assertTrue(textShown("Recommended"))
+
+        // filters: video is Gemma's alone; dictation shows only the speech-to-text model
+        onNodeWithTag("model-filter-Video").performClick()
+        waitUntil(timeoutMillis = 5_000) { !exists("model-smollm2-135m-instruct") }
+        assertTrue(exists("model-gemma-4-e2b-it"))
+        assertTrue(!exists("model-kokoro-82m"))
+        onNodeWithTag("model-filter-Video").performClick()
+        onNodeWithTag("model-filter-Dictation").performClick()
+        waitUntil(timeoutMillis = 5_000) { !exists("model-gemma-4-e2b-it") }
+        assertTrue(exists("model-parakeet-tdt-0.6b-v3"))
+        onNodeWithTag("model-filter-Dictation").performClick()
+
+        // search
+        onNodeWithTag("model-search").performTextInput("kokoro")
+        waitUntil(timeoutMillis = 5_000) { !exists("model-gemma-4-e2b-it") }
+        assertTrue(exists("model-kokoro-82m"))
+        onNodeWithTag("model-search").performTextReplacement("")
+
+        // a favourite is kept, and goes first the next time the picker opens (nothing moves while it is open)
+        onNodeWithTag("favourite-smollm2-135m-instruct").performClick()
+        waitUntil(timeoutMillis = 5_000) { settings.settings.value.favoriteModels == listOf("smollm2-135m-instruct") }
+        assertTrue(!textShown("Favourites"))
+        onNodeWithTag("model-picker-close").performClick()
+        waitUntil(timeoutMillis = 5_000) { !exists("model-picker") }
+        onNodeWithTag("model-selector").performClick()
+        waitUntil(timeoutMillis = 5_000) { textShown("Favourites") }
+
+        // a download shows its progress, can be followed in the list, and then the model is used
+        onNodeWithTag("get-smollm2-135m-instruct").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("download-smollm2-135m-instruct") }
+        assertTrue(exists("cancel-smollm2-135m-instruct"))
+        shot("model-picker-downloading")
+        waitUntil(timeoutMillis = 20_000) { manager.statusOf("smollm2-135m-instruct") is ModelStatus.Installed }
+        // a tap on an installed model's row picks it
+        onNodeWithTag("model-smollm2-135m-instruct").performClick()
+        waitUntil(timeoutMillis = 5_000) { !exists("model-picker") }
+        onNodeWithText("SmolLM2 135M").assertExists()
+        assertEquals("smollm2-135m-instruct", settings.settings.value.lastModel)
+
+        // a speech model is picked as the dictation voice, not as the chat's model
+        onNodeWithTag("model-selector").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("model-picker") }
+        onNodeWithTag("get-parakeet-tdt-0.6b-v3").performClick()
+        waitUntil(timeoutMillis = 20_000) { exists("use-parakeet-tdt-0.6b-v3") }
+        onNodeWithTag("use-parakeet-tdt-0.6b-v3").performClick()
+        waitUntil(timeoutMillis = 5_000) { settings.settings.value.asrEngine == "parakeet-tdt-0.6b-v3" }
+        assertTrue(exists("model-picker"))
+        shot("model-picker")
+
+        // removing a model CavCode shares warns that it goes from CavCode too
+        onNodeWithTag("get-gemma-4-e2b-it").performClick()
+        waitUntil(timeoutMillis = 20_000) { exists("more-gemma-4-e2b-it") }
+        onNodeWithTag("more-gemma-4-e2b-it").performClick()
+        onNodeWithTag("remove-gemma-4-e2b-it").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("remove-confirm") }
+        assertTrue(exists("remove-shared-warning"))
+        shot("model-picker-remove-shared")
+        onNodeWithTag("remove-confirm").performClick()
+        waitUntil(timeoutMillis = 10_000) { manager.statusOf("gemma-4-e2b-it") is ModelStatus.NotInstalled }
+        waitUntil(timeoutMillis = 5_000) { exists("get-gemma-4-e2b-it") }
+
+        // a model not shared with CavCode: no such warning
+        onNodeWithTag("more-smollm2-135m-instruct").performClick()
+        onNodeWithTag("remove-smollm2-135m-instruct").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("remove-confirm") }
+        assertTrue(!exists("remove-shared-warning"))
+    }
+}
