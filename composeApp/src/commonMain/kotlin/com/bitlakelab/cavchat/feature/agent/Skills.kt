@@ -24,6 +24,13 @@ data class Skill(
     val url: String? = null,
 ) {
     val hasScripts: Boolean get() = files.any { it.startsWith("scripts/") }
+
+    /** Runs scripts or device actions: only a model that calls tools can use it. */
+    val needsTools: Boolean get() = hasScripts || TOOL_WORDS.containsMatchIn(instructions)
+
+    private companion object {
+        val TOOL_WORDS = Regex("""\brun_(js|intent)\b""")
+    }
 }
 
 data class SkillMd(val name: String, val description: String, val body: String)
@@ -114,7 +121,7 @@ class SkillRepository(
         val base = url.trim().removeSuffix("/").removeSuffix("/SKILL.md")
         val mdText = fetch("$base/SKILL.md") ?: error("no SKILL.md at $base")
         val md = parseSkillMd(mdText) ?: error("$base/SKILL.md has no front matter with a name")
-        require(md.name.matches(Regex("[A-Za-z0-9._-]{1,64}"))) { "invalid skill name '${md.name}'" }
+        require(md.name.matches(NAME)) { "invalid skill name '${md.name}'" }
         require(_skills.value.none { it.builtIn && it.name == md.name }) { "a built-in skill is called '${md.name}'" }
         val d = Files.join(root, "custom", md.name)
         Files.delete(d)
@@ -129,6 +136,37 @@ class SkillRepository(
         save()
         skill
     }
+
+    /**
+     * Adds a skill from its files (a SKILL.md picked alone, a folder or a zip's entries): the
+     * folder holding SKILL.md is the skill, whatever folders are above it. [source] says where it
+     * came from (a file name, a folder), shown in Settings › Skills.
+     */
+    fun addFromFiles(files: Map<String, ByteArray>, source: String): Result<Skill> = runCatching {
+        val md = files.keys.filter { it == "SKILL.md" || it.endsWith("/SKILL.md") }.minByOrNull { it.count { c -> c == '/' } }
+            ?: error("there is no SKILL.md in it")
+        val prefix = md.removeSuffix("SKILL.md")
+        val mdText = files.getValue(md).decodeToString().removePrefix("\uFEFF")
+        val parsed = parseSkillMd(mdText) ?: error("its SKILL.md has no front matter with a name and a description")
+        require(parsed.name.matches(NAME)) { "\u201C${parsed.name}\u201D is not a valid skill name (letters, digits, . _ and -)" }
+        require(_skills.value.none { it.builtIn && it.name == parsed.name }) { "a built-in skill is called \u201C${parsed.name}\u201D" }
+        val own = files.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
+            .filterKeys { safePath(it) }
+        val d = Files.join(root, "custom", parsed.name)
+        Files.delete(d)
+        own.forEach { (path, bytes) -> Files.writeBytes(Files.join(d, path), bytes) }
+        Files.writeText(Files.join(d, ".source"), source)
+        val skill = Skill(parsed.name, parsed.description, parsed.body, listFiles(d), builtIn = false, url = source)
+        _skills.value = _skills.value.filterNot { it.name == skill.name } + skill
+        state = state.copy(custom = (state.custom - skill.name) + skill.name, disabled = state.disabled - skill.name)
+        _disabled.value = state.disabled
+        save()
+        skill
+    }
+
+    /** A path inside the skill: relative, without `..`, not hidden. */
+    private fun safePath(p: String): Boolean =
+        p.isNotEmpty() && !p.startsWith("/") && !p.contains('\\') && p.split('/').none { it.isEmpty() || it == ".." || it.startsWith(".") }
 
     fun remove(name: String) {
         val s = find(name) ?: return
@@ -161,5 +199,9 @@ class SkillRepository(
 
     private fun save() {
         runCatching { Files.writeText(stateFile, json.encodeToString(SkillState.serializer(), state)) }
+    }
+
+    private companion object {
+        val NAME = Regex("[A-Za-z0-9._-]{1,64}")
     }
 }

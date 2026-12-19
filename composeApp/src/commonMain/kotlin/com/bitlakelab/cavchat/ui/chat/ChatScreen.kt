@@ -81,6 +81,7 @@ import com.bitlakelab.cavchat.ui.models.ModelPickerDialog
 fun ChatScreen(
     vm: ChatViewModel,
     onBack: () -> Unit,
+    onManageSkills: () -> Unit = {},
 ) {
     val feature = vm.feature
     val conversation by vm.conversation.collectAsStateWithLifecycle()
@@ -119,7 +120,7 @@ fun ChatScreen(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            ChatBody(vm, selected, conversation.messages, busy, readiness, onOpenModels = { picker = true })
+            ChatBody(vm, selected, conversation.messages, busy, readiness, onOpenModels = { picker = true }, onManageSkills = onManageSkills)
         }
     }
     if (picker) ModelPickerDialog(vm.host, onPick = vm::pickModel, onDismiss = { picker = false })
@@ -184,9 +185,22 @@ private fun ChatBody(
     busy: Boolean,
     readiness: ModelHost.Readiness,
     onOpenModels: () -> Unit,
+    onManageSkills: () -> Unit,
 ) {
     val feature = vm.feature
     var text by rememberSaveable { mutableStateOf("") }
+    // skills: the ones this model can use; / and a name picks one for the message
+    val noSkills = remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList<com.bitlakelab.cavchat.feature.agent.Skill>()) }
+    val noneOff = remember { kotlinx.coroutines.flow.MutableStateFlow(emptySet<String>()) }
+    val allSkills by (vm.skills?.skills ?: noSkills).collectAsStateWithLifecycle()
+    val skillsOff by (vm.skills?.disabled ?: noneOff).collectAsStateWithLifecycle()
+    val picked by vm.pickedSkill.collectAsStateWithLifecycle()
+    val usableSkills = remember(allSkills, skillsOff, entry) {
+        if (entry == null) emptyList() else allSkills.filter { it.name !in skillsOff && vm.canUse(it, entry) }
+    }
+    val slash = text.takeIf { it.startsWith("/") && it.none { c -> c.isWhitespace() } }?.drop(1)
+    val slashMatches = slash?.let { q -> usableSkills.filter { it.name.contains(q, ignoreCase = true) } }.orEmpty()
+    fun pickSkill(s: com.bitlakelab.cavchat.feature.agent.Skill) { vm.pickSkill(s); text = "" }
     val attachments = remember { mutableStateListOf<PendingAttachment>() }
     val unsupported by vm.support.unsupported.collectAsStateWithLifecycle()
     val gpuFailed by vm.gpuFailed.collectAsStateWithLifecycle()
@@ -295,7 +309,9 @@ private fun ChatBody(
                 attachments.add(a)
             },
             onRemove = { attachments.remove(it) },
-            busy = busy, enabled = ready, onSend = { send(text) }, onStop = vm::stop,
+            busy = busy, enabled = ready,
+            onSend = { if (slashMatches.isNotEmpty()) pickSkill(slashMatches.first()) else send(text) },
+            onStop = vm::stop,
             // what the model takes, shown as soon as it is picked; usable once it is ready
             capabilities = ComposerCapabilities(images = images, video = images, audio = audio, files = entry != null),
             onPickVideo = ::attachVideo,
@@ -311,10 +327,15 @@ private fun ChatBody(
             },
             footnote = if (messages.isNotEmpty()) "Runs on this device. Answers can be wrong." else null,
             extraActions = {
+                if (entry != null && vm.skills != null && entry.has(Capability.TOOLS)) {
+                    SkillsButton(usableSkills, enabled = ready && !busy, onPick = ::pickSkill, onManage = onManageSkills)
+                }
                 if (entry != null && config != null && entry.has(Capability.REASONING)) {
                     ThinkToggle(on = config.thinking, enabled = !busy) { vm.setConfig(entry, config.copy(thinking = it)) }
                 }
             },
+            header = picked?.let { s -> { PickedSkillChip(s) { vm.pickSkill(null) } } },
+            above = if (ready && slashMatches.isNotEmpty()) { { SkillSuggestions(slashMatches, ::pickSkill) } } else null,
             trailingActions = {
                 if (ready) com.bitlakelab.cavchat.ui.voice.DictateButton(enabled = !busy) { t -> append(t) }
             },
@@ -364,8 +385,20 @@ private fun CpuNotice(model: String, why: String) {
     }
 }
 
-private fun modelLine(e: CatalogEntry, r: ModelHost.Readiness.Ready?): String =
-    e.displayName + (r?.let { " · ready in ${seconds(it.initMs)} s · ${it.engine}" + (if (it.device.isNotEmpty()) " · ${it.device}" else "") } ?: "")
+/**
+ * "Gemma 4 E2B · ready in 3.4 s · native · cpu". The load time is left out when it is not known: a
+ * shared runtime loads the model on the first message, so the app saw it ready at once.
+ */
+internal fun modelLine(e: CatalogEntry, r: ModelHost.Readiness.Ready?): String {
+    if (r == null) return e.displayName
+    val ms = r.loadMs.takeIf { it > 0 } ?: r.initMs
+    return listOfNotNull(
+        e.displayName,
+        "ready in ${seconds(ms)} s".takeIf { ms >= 100 },
+        r.engine.takeIf { it.isNotBlank() },
+        r.device.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
+}
 
 /** The empty conversation: a greeting, what the feature does, the model in use and suggestions. */
 @OptIn(ExperimentalLayoutApi::class)

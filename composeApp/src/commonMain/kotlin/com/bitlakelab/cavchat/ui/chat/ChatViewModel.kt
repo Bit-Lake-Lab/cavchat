@@ -18,6 +18,10 @@ import com.bitlakelab.cavchat.feature.chat.ConversationStore
 import com.bitlakelab.cavchat.feature.chat.ConversationSummary
 import com.bitlakelab.cavchat.feature.chat.FileRecord
 import com.bitlakelab.cavchat.feature.chat.VideoRecord
+import com.bitlakelab.cavchat.feature.agent.AgentToolbox
+import com.bitlakelab.cavchat.feature.agent.Skill
+import com.bitlakelab.cavchat.feature.agent.SkillPrompts
+import com.bitlakelab.cavchat.feature.agent.SkillRepository
 import com.bitlakelab.cavchat.feature.chat.MessageRole
 import com.bitlakelab.cavchat.feature.chat.RunUpdate
 import com.bitlakelab.cavchat.feature.chat.ToolCallRecord
@@ -52,6 +56,8 @@ class PendingAttachment(
     val frames: List<ByteArray> = emptyList(),
     val audio: ByteArray? = null,
     val durationMs: Long = 0,
+    /** What is missing from it, shown with it ("This video has no sound."). */
+    val note: String? = null,
 ) {
     enum class Kind { Image, Audio, Video, Text }
 }
@@ -70,6 +76,9 @@ open class ChatViewModel(
     protected val store: ConversationStore,
     launch: LaunchRequests? = null,
     val support: RuntimeSupport = RuntimeSupport(),
+    /** The skills: models that call tools use the enabled ones; any model takes one picked with /. */
+    val skills: SkillRepository? = null,
+    private val toolbox: AgentToolbox? = null,
 ) : ViewModel(), LiveConversation {
     /** A model the launch named, else the default model, else the one picked last. */
     val host = ModelHost(
@@ -98,9 +107,20 @@ open class ChatViewModel(
 
     private var job: Job? = null
 
+    private val _skill = MutableStateFlow<Skill?>(null)
+    /** The skill picked for the next message (with / or the skills button); cleared once sent. */
+    val pickedSkill: StateFlow<Skill?> = _skill.asStateFlow()
+
+    fun pickSkill(skill: Skill?) { _skill.value = skill }
+
+    /** Whether [skill] can be used with [entry]: a skill with scripts or device actions needs tools, and its scripts must run here. */
+    fun canUse(skill: Skill, entry: CatalogEntry): Boolean =
+        (!skill.needsTools || entry.has(com.bitlakelab.cavchat.catalog.Capability.TOOLS)) && toolbox?.runsHere(skill) != false
+
     override val conversationId: String get() = _conversation.value.id
 
     init {
+        skills?.let { r -> viewModelScope.launch { runCatching { r.load() } } }
         refreshHistory()
         store.sessions.attach(this)
         // the chat history asks this screen to open a conversation or start a new one
@@ -168,7 +188,9 @@ open class ChatViewModel(
         }
         val user = ChatMessageRecord(
             id = msgId, role = MessageRole.User, text = text.trim(), images = images, audio = audio, videos = videos, files = files,
+            skill = _skill.value?.takeIf { canUse(it, entry) }?.name,
         )
+        _skill.value = null
         c = c.copy(
             modelId = entry.id,
             title = if (c.messages.none { it.role == MessageRole.User }) titleFrom(text.ifBlank { attachments.first().name }) else c.title,
@@ -271,9 +293,32 @@ open class ChatViewModel(
         }
     }
 
-    /** Produces the answer(s) to the conversation as it stands. */
+    /**
+     * Produces the answer(s) to the conversation as it stands. A model that calls tools gets the
+     * enabled skills and runs the tool loop (load_skill, run_js, run_intent) for up to
+     * [MAX_TOOL_STEPS] steps; a skill picked with / comes with its instructions, for any model.
+     */
     protected open suspend fun respond(entry: CatalogEntry) {
-        stream(entry)
+        val repo = skills
+        val tools = toolbox
+        val picked = _conversation.value.messages.lastOrNull { it.role == MessageRole.User }?.skill
+            ?.let { name -> repo?.find(name) }
+        val withTools = repo != null && tools != null && entry.has(com.bitlakelab.cavchat.catalog.Capability.TOOLS) &&
+            (repo.enabledSkills.any(tools::runsHere) || picked != null)
+        if (!withTools) {
+            stream(entry, extraSystem = picked?.let { SkillPrompts.picked(it, tools = false) })
+            return
+        }
+        val system = listOfNotNull(tools!!.systemPrompt(), picked?.let { SkillPrompts.picked(it, tools = true) }).joinToString("\n\n")
+        repeat(MAX_TOOL_STEPS) {
+            val answer = stream(entry, tools = tools.specs, extraSystem = system) ?: return
+            if (answer.toolCalls.isEmpty()) return
+            for (call in answer.toolCalls) {
+                val r = tools.call(call.name, call.argumentsJson)
+                add(ChatMessageRecord(role = MessageRole.Tool, text = r.text, toolCallId = call.id, toolName = call.name, card = r.card))
+            }
+        }
+        add(ChatMessageRecord(role = MessageRole.Info, text = "Stopped after $MAX_TOOL_STEPS tool steps."))
     }
 
     /**
@@ -441,6 +486,8 @@ open class ChatViewModel(
     }
 
     companion object {
+        const val MAX_TOOL_STEPS = 6
+
         fun acceleratorLabel(a: Accelerator) = when (a) {
             Accelerator.Auto -> "Auto"
             Accelerator.Cpu -> "CPU"

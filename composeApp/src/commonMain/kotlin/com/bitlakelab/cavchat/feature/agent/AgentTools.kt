@@ -37,6 +37,14 @@ class AgentToolbox(
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
+    /** Whether [skill] can run on this device: its scripts need a web view, unless this app runs it itself. */
+    fun runsHere(skill: Skill): Boolean = !skill.hasScripts || js.available || skill.name in NATIVE
+
+    /** The skills with scripts this app runs without a web view (see [native]). */
+    companion object {
+        val NATIVE = setOf("query-wikipedia", "interactive-map", "calculate-hash", "mood-tracker")
+    }
+
     val specs: List<ToolSpec> = listOf(
         ToolSpec(
             "load_skill",

@@ -68,4 +68,15 @@ class AttachmentsTest {
         assertEquals("images or audio", Attachments.describe(listOf(a(PendingAttachment.Kind.Image), a(PendingAttachment.Kind.Audio), a(PendingAttachment.Kind.Image))))
         assertEquals("images, videos or audio", Attachments.describe(listOf(a(PendingAttachment.Kind.Image), a(PendingAttachment.Kind.Video), a(PendingAttachment.Kind.Audio))))
     }
+
+    @Test
+    fun theLoadTimeShowsOnlyWhenItIsKnown() {
+        val e = com.bitlakelab.cavchat.catalog.CatalogEntry(id = "g", displayName = "Gemma 4 E2B", model = "g")
+        fun ready(initMs: Long, loadMs: Long = 0) = com.bitlakelab.cavchat.models.ModelHost.Readiness.Ready(initMs, "native", "cpu", loadMs)
+        assertEquals("Gemma 4 E2B · ready in 3.40 s · native · cpu", com.bitlakelab.cavchat.ui.chat.modelLine(e, ready(3_400)))
+        // a shared runtime loads on the first message: ready at once says nothing
+        assertEquals("Gemma 4 E2B · native · cpu", com.bitlakelab.cavchat.ui.chat.modelLine(e, ready(40)))
+        assertEquals("Gemma 4 E2B · ready in 1.20 s · native · cpu", com.bitlakelab.cavchat.ui.chat.modelLine(e, ready(2, loadMs = 1_200)))
+        assertEquals("Gemma 4 E2B", com.bitlakelab.cavchat.ui.chat.modelLine(e, null))
+    }
 }

@@ -101,8 +101,10 @@ private fun Screen(route: Route, nav: Navigator) {
                 parametersOf(ChatFeatures.aiChat, org.koin.mp.KoinPlatform.getKoin().get<LaunchRequests>().options.model)
             },
             nav::back,
+            onManageSkills = { nav.showRoot(Route.Settings); nav.go(Route.Skills) },
         )
-        Route.Settings -> SettingsScreen(vm = koinViewModel(), onBack = nav::back)
+        Route.Settings -> SettingsScreen(vm = koinViewModel(), onBack = nav::back, onOpenSkills = { nav.go(Route.Skills) })
+        Route.Skills -> com.bitlakelab.cavchat.ui.settings.SkillsScreen(vm = koinViewModel(), onBack = nav::back)
         Route.CavCode -> com.bitlakelab.cavchat.ui.cavcode.CavCodeHostsScreen(
             vm = koinViewModel(),
             onOpen = { nav.go(Route.CavCodeHost(it)) },

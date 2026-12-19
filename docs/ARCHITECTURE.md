@@ -109,7 +109,18 @@ they can be read from resources). `feature/agent/SkillRepository` loads them, wr
 files to `<data>/skills/builtin/<name>/` for the web view, keeps the on/off switches in
 `<data>/skills/state.json`, and adds skills from a URL (the directory holding `SKILL.md`; its
 `scripts/index.html` and the scripts the instructions name are fetched into
-`<data>/skills/custom/<name>/`).
+`<data>/skills/custom/<name>/`) or from their files (`addFromFiles`: a SKILL.md alone, a folder
+picked on a computer, or a zip read by `feature/agent/SkillArchive`, stored and deflated entries,
+with `inflateRaw` from `java.util.zip` on the JVM and zlib on iOS). The folder holding
+`SKILL.md` is the skill; paths that would leave it, and hidden files, are dropped.
+
+Skills live in the chat (`ui/chat/ChatViewModel.respond`). A model with the `tools` capability
+gets the tool loop when a skill that runs on this device is on. A skill picked for a message
+(typing `/` and its name, or the composer's skills button) is kept on the message (`skill`) and
+its instructions go in the system prompt (`feature/agent/SkillPrompts`), for any model; a skill
+with scripts or `run_intent` needs a model that calls tools, and a script skill needs a web view
+unless the app runs it itself (`AgentToolbox.runsHere`). Settings › Skills (`ui/settings/SkillsScreen`)
+turns them on and off, adds and removes them.
 
 The tool loop: each step sends
 the conversation with three tools (`feature/agent/AgentTools.kt`) and a system prompt listing

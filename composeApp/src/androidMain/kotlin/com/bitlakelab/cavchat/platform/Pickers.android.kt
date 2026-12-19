@@ -46,6 +46,7 @@ actual fun rememberFilePicker(kind: PickKind, onPicked: (PickedFile) -> Unit): (
                 // source files often come as octet-stream: the app checks the bytes are text
                 PickKind.Text -> arrayOf("text/*", "application/json", "application/xml", "application/x-yaml", "application/javascript", "application/x-sh", "application/octet-stream")
                 PickKind.Json -> arrayOf("application/json", "text/*", "application/octet-stream")
+                PickKind.Zip -> arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
                 else -> arrayOf("*/*")
             }
             remember(launcher) { { launcher.launch(types) } }
@@ -114,3 +115,7 @@ internal fun normalizeImage(bytes: ByteArray, exifFrom: File?): ByteArray? {
     }
     return ByteArrayOutputStream().use { out -> bmp.compress(Bitmap.CompressFormat.JPEG, 90, out); out.toByteArray() }
 }
+
+/** Folders cannot be picked as files on Android: a skill comes as a zip or a SKILL.md there. */
+@Composable
+actual fun rememberFolderPicker(maxFiles: Int, maxBytes: Long, onPicked: (PickedFolder) -> Unit): (() -> Unit)? = null

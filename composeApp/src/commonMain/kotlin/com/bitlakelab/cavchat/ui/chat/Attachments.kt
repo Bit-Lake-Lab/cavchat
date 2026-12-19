@@ -1,6 +1,6 @@
 package com.bitlakelab.cavchat.ui.chat
 
-import com.bitlakelab.cavchat.media.AudioFiles
+import com.bitlakelab.cavchat.platform.forChat
 import com.bitlakelab.cavchat.platform.Files
 import com.bitlakelab.cavchat.platform.PickedFile
 import com.bitlakelab.cavchat.platform.VideoFrames
@@ -14,6 +14,9 @@ object Attachments {
     const val FRAME_EVERY_MS = 1_000L
     const val MAX_FRAMES = 6
     const val FRAME_SIDE = 512
+
+    /** A video's sound is cut after this much: what the models take in one clip. */
+    const val MAX_SOUND_MS = 30_000L
 
     class Failed(message: String) : Exception(message)
 
@@ -30,8 +33,7 @@ object Attachments {
 
     /**
      * [file] as a model takes a video: a few stills and, with [withSound], its sound as WAV.
-     * The platform reads it from a copy in [scratchDir], removed afterwards; on [desktop] that
-     * takes ffmpeg.
+     * The platform reads it from a copy in [scratchDir], removed afterwards.
      */
     suspend fun video(file: PickedFile, frames: VideoFrames, scratchDir: String, withSound: Boolean, desktop: Boolean): PendingAttachment {
         Files.mkdirs(scratchDir)
@@ -39,13 +41,11 @@ object Attachments {
         val path = Files.join(scratchDir, "video-${kotlin.random.Random.nextLong().toULong()}.$ext")
         Files.writeBytes(path, file.bytes)
         try {
-            val scan = frames.scan(path, FRAME_EVERY_MS, MAX_FRAMES, FRAME_SIDE)
-                ?: throw Failed("This device cannot read videos" + (if (desktop) ": install ffmpeg to attach them." else "."))
-            if (scan.frames.isEmpty()) throw Failed("No picture could be read from \u201C${file.name}\u201D.")
-            val sound = if (withSound) AudioFiles.toWav(file.bytes, file.mime) else null
+            val v = frames.forChat(path, audio = withSound, maxFrames = MAX_FRAMES, maxSide = FRAME_SIDE, maxAudioMs = MAX_SOUND_MS)
+                ?: throw Failed("Can't read \u201C${file.name}\u201D on this " + (if (desktop) "computer." else "device."))
             return PendingAttachment(
-                PendingAttachment.Kind.Video, file.name, "image/jpeg", scan.frames.first().jpeg,
-                frames = scan.frames.map { it.jpeg }, audio = sound, durationMs = scan.durationMs,
+                PendingAttachment.Kind.Video, file.name, "image/jpeg", v.frames.first().jpeg,
+                frames = v.frames.map { it.jpeg }, audio = v.audioWav, durationMs = v.durationMs, note = v.note,
             )
         } finally {
             Files.delete(path)

@@ -21,6 +21,7 @@ actual fun rememberFilePicker(kind: PickKind, onPicked: (PickedFile) -> Unit): (
                 PickKind.Document -> setOf("txt", "md", "pdf", "json", "csv", "html")
                 PickKind.Text -> TEXT_EXTENSIONS
                 PickKind.Json -> setOf("json")
+                PickKind.Zip -> setOf("zip", "skill")
                 PickKind.Any -> emptySet()
             }
             val dialog = FileDialog(null as Frame?, "Choose a file", FileDialog.LOAD).apply {
@@ -42,6 +43,49 @@ actual fun rememberFilePicker(kind: PickKind, onPicked: (PickedFile) -> Unit): (
 
 @Composable
 actual fun rememberCameraCapture(onPicked: (PickedFile) -> Unit): (() -> Unit)? = null
+
+@Composable
+actual fun rememberFolderPicker(maxFiles: Int, maxBytes: Long, onPicked: (PickedFolder) -> Unit): (() -> Unit)? {
+    val callback by rememberUpdatedState(onPicked)
+    return remember(maxFiles, maxBytes) {
+        {
+            pickFolder()?.let { dir -> readFolder(dir, maxFiles, maxBytes)?.let(callback) }
+        }
+    }
+}
+
+/** The system's folder chooser: the native one on macOS, Swing's elsewhere. */
+private fun pickFolder(): File? {
+    if (System.getProperty("os.name").orEmpty().startsWith("Mac")) {
+        val key = "apple.awt.fileDialogForDirectories"
+        val before = System.getProperty(key)
+        System.setProperty(key, "true")
+        try {
+            val dialog = FileDialog(null as Frame?, "Choose a skill folder", FileDialog.LOAD).apply { isVisible = true }
+            return dialog.file?.let { File(dialog.directory, it) }?.takeIf { it.isDirectory }
+        } finally {
+            if (before == null) System.clearProperty(key) else System.setProperty(key, before)
+        }
+    }
+    val chooser = javax.swing.JFileChooser().apply {
+        fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+        dialogTitle = "Choose a skill folder"
+    }
+    return if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
+}
+
+/** [dir]'s files by relative path, hidden ones left out; null past [maxFiles] or [maxBytes]. */
+internal fun readFolder(dir: File, maxFiles: Int, maxBytes: Long): PickedFolder? {
+    val files = LinkedHashMap<String, ByteArray>()
+    var total = 0L
+    val ok = dir.walkTopDown().onEnter { it == dir || !it.name.startsWith(".") }.filter { it.isFile && !it.name.startsWith(".") }.all { f ->
+        total += f.length()
+        if (files.size >= maxFiles || total > maxBytes) return@all false
+        files[f.relativeTo(dir).invariantSeparatorsPath] = f.readBytes()
+        true
+    }
+    return if (ok) PickedFolder(dir.name, files) else null
+}
 
 internal fun guessMime(ext: String): String = when (ext.lowercase()) {
     "jpg", "jpeg" -> "image/jpeg"
