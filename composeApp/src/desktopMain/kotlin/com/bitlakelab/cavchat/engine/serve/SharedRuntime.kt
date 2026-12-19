@@ -14,13 +14,13 @@ import java.io.File
  */
 object SharedRuntime {
     /** The hub both apps use unless the folder's `config.json` names another. */
-    const val DEFAULT_SOURCE = "https://cavchat-models.bitlakelab.com"
+    const val DEFAULT_SOURCE = com.bitlakelab.cavchat.engine.Hub.SOURCE
 
     /** The key every model must be signed with: built into both apps, not configurable. */
     const val SIGNING_KEY = "d95b26a0d020f7c6bd71959bbaa08a28b90fbb3fabb1e9a18c8e1e48e4edb57c"
 
     /** The unified catalog's file in the hub. */
-    const val CATALOG_KEY = "cavchat/catalog.json"
+    const val CATALOG_KEY = com.bitlakelab.cavchat.engine.Hub.CATALOG_KEY
 
     /** The API level this app needs: `/v1/events`, audio in chat, transcription and speech. */
     const val REQUIRED_API = 1

@@ -18,8 +18,13 @@ class AndroidPlatform(private val context: Context) : Platform {
         ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem
     }
     override val dataDir: String = context.filesDir.absolutePath
-    // The emulator reaches the host's loopback at 10.0.2.2.
-    override val defaultSourceUrl = "http://10.0.2.2:8787"
+    // Debug builds: the local hub, on the host's loopback, which the emulator reaches at 10.0.2.2.
+    override val defaultSourceUrl: String =
+        if ((context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            "http://10.0.2.2:${com.bitlakelab.cavchat.engine.Hub.LOCAL_PORT}"
+        } else {
+            com.bitlakelab.cavchat.engine.Hub.SOURCE
+        }
     override val exportDir: String? get() = context.getExternalFilesDir(null)?.absolutePath
 
     /** VmHWM of /proc/self/status. */

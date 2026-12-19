@@ -35,7 +35,13 @@ val appModule = module {
     single { SettingsRepository(get()) }
     // the platform's runtime: a platform module may provide its own opener (desktop: the shared
     // runtime); phones use the runtime embedded in the app
-    single { EngineManager(get(), get(), get(APP_SCOPE), (getOrNull<RuntimeOpener>() ?: RuntimeOpener.Embedded)::open) }
+    single {
+        // phones: the embedded runtime, which names models by the catalog's references
+        val opener = getOrNull<RuntimeOpener>() ?: RuntimeOpener.embedded {
+            com.bitlakelab.cavchat.engine.ModelRefs.of(get<CatalogRepository>().catalog.value.models)
+        }
+        EngineManager(get(), get(), get(APP_SCOPE), opener::open)
+    }
     single {
         HttpClient {
             install(HttpTimeout) {

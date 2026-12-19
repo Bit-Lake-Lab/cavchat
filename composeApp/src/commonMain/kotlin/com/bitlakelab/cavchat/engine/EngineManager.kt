@@ -30,9 +30,12 @@ fun interface RuntimeOpener {
 
     companion object {
         /** The runtime embedded in the app, on [MeshConfig.dataDir]. */
-        val Embedded = RuntimeOpener {
+        val Embedded = embedded { emptyMap() }
+
+        /** The embedded runtime, told the catalog's references ([SdkMeshClient.refs]). */
+        fun embedded(refs: () -> Map<String, String>) = RuntimeOpener {
             Files.mkdirs(it.dataDir)
-            SdkMeshClient(CavsMesh.open(it))
+            SdkMeshClient(CavsMesh.open(it), refs)
         }
     }
 }
