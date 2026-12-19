@@ -51,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -156,7 +158,7 @@ private fun HostList(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.Start) {
                 Command("In CavCode", "/remote")
-                Command("In a terminal", "cavcode remote on")
+                Command("In a project's folder", "cavcode remote on")
             }
             OutlinedButton(onClick = onRefresh, enabled = !loading) {
                 if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
@@ -302,7 +304,9 @@ fun CavCodeHostScreen(vm: CavCodeHostViewModel, onOpenSession: (String) -> Unit,
                     onClick = { vm.newSession(onOpenSession) },
                     icon = { if (ui.creating) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Icon(Icons.Outlined.Add, null) },
                     text = { Text("New session") },
-                    modifier = Modifier.testTag("cavcode-new-session"),
+                    modifier = Modifier.testTag("cavcode-new-session").semantics {
+                        contentDescription = if (ui.creating) "Starting a new session" else "New session"
+                    },
                 )
             }
         },
@@ -326,7 +330,7 @@ fun CavCodeHostScreen(vm: CavCodeHostViewModel, onOpenSession: (String) -> Unit,
                     }
                     ui.projects.isEmpty() && connected -> EmptyState(
                         Icons.Outlined.Folder, "No projects yet",
-                        "Open a folder with CavCode on your computer once; its projects show up here.",
+                        "Run cavcode remote on in a project's folder, or open the folder with CavCode once; its projects show up here.",
                     )
                     ui.sessions.isEmpty() && connected -> EmptyState(
                         Icons.Outlined.Terminal, "No sessions in ${ui.project?.label ?: "this project"}",

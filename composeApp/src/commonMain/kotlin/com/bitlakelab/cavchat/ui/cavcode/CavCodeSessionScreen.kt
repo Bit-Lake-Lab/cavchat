@@ -173,7 +173,9 @@ private fun Conversation(ui: CavCodeSessionViewModel.UiState, onOlder: () -> Uni
         items(view.messages, key = { it.id }) { m ->
             Centered { MessageItem(m, streaming = view.running && m.id == lastAssistant, live = view.running) }
         }
-        items(view.inbox, key = { "inbox:" + it.id }) { q -> Centered { Queued(q, onCancel = { onCancelQueued(q.id) }) } }
+        items(view.inbox.filter { it.isPrompt || it.note != null }, key = { "inbox:" + it.id }) { q ->
+            Centered { if (q.isPrompt) Queued(q, onCancel = { onCancelQueued(q.id) }) else InfoMessage(q.note.orEmpty()) }
+        }
         if (thinking) item(key = "typing") { Centered { TypingDots() } }
     }
 }
@@ -205,11 +207,21 @@ private fun MessageItem(m: Message, streaming: Boolean, live: Boolean) {
                 else -> "Conversation summarized"
             },
         )
-        "shell" -> ToolCard(
-            name = "shell", summary = m.command,
-            status = when (m.status) { "running" -> "running"; "exited" -> if ((m.exit ?: 0) == 0) "completed" else "error"; else -> "error" },
-            output = m.output?.output, error = null, input = null, live = live,
-        )
+        "shell" -> {
+            val failed = m.status != "running" && (m.status != "exited" || (m.exitCode ?: 0.0) != 0.0)
+            ToolCard(
+                name = "shell", summary = m.command,
+                status = if (m.status == "running") "running" else if (failed) "error" else "completed",
+                output = m.output?.output,
+                error = when {
+                    !failed -> null
+                    m.status == "timeout" -> "Timed out"
+                    m.status == "killed" -> "Stopped"
+                    else -> m.exitLabel?.let { "Exited with $it" }
+                },
+                input = null, live = live,
+            )
+        }
         "synthetic", "system" -> m.description?.takeIf { it.isNotBlank() }?.let { InfoMessage(it) }
         else -> Unit
     }

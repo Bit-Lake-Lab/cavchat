@@ -57,6 +57,10 @@ object SessionReducer {
             "session.agent.selected" -> view.withInfo { it.copy(agent = d.string("agent") ?: it.agent) }
             "session.model.selected" -> view.withInfo { it.copy(model = d.decode("model", ModelRef.serializer()) ?: it.model) }
             "session.archived" -> view.withInfo { it.copy(time = it.time.copy(archived = e.created)) }
+            "session.unarchived" -> view.withInfo { it.copy(time = it.time.copy(archived = null)) }
+            "session.moved" -> view.withInfo { info ->
+                d.decode("location", Location.serializer())?.let { info.copy(location = it, projectID = d.string("projectID") ?: info.projectID) } ?: info
+            }
 
             "session.execution.started" -> view.copy(running = true)
             "session.execution.succeeded", "session.execution.failed", "session.execution.interrupted" -> {
@@ -72,21 +76,58 @@ object SessionReducer {
 
             "session.inbox.enqueued" -> {
                 val itemObj = d["item"] as? JsonObject ?: return view
-                if (itemObj.string("type") != "user") return view
                 val inboxId = d.string("inboxID") ?: return view
                 val item = decode(itemObj, InboxItem.serializer(), extra = mapOf("id" to inboxId, "sessionID" to sid)) ?: return view
                 view.copy(inbox = view.inbox.filter { it.id != inboxId } + item.copy(time = MessageTime(e.created)))
             }
             "session.inbox.cancelled" -> view.copy(inbox = view.inbox.filter { it.id != d.string("inboxID") })
+            "session.inbox.delivery.changed" -> {
+                val inboxId = d.string("inboxID") ?: return view
+                val delivery = d.string("delivery") ?: return view
+                view.copy(inbox = view.inbox.map { if (it.id == inboxId) it.copy(delivery = delivery) else it })
+            }
             "session.inbox.delivered" -> {
                 val inboxId = d.string("inboxID") ?: return view
                 val item = view.inbox.firstOrNull { it.id == inboxId }
                 val rest = view.copy(inbox = view.inbox.filter { it.id != inboxId })
                 when {
                     rest.messages.any { it.id == inboxId } -> rest
-                    item != null -> rest.copy(messages = rest.messages + Message(inboxId, "user", MessageTime(e.created), text = item.payload.text))
+                    item?.type == "user" -> rest.copy(messages = rest.messages + Message(inboxId, "user", MessageTime(e.created), text = item.payload.text))
+                    item?.type == "synthetic" -> rest.insert(
+                        Message(inboxId, "synthetic", MessageTime(e.created), text = item.payload.text, description = item.payload.description),
+                    )
+                    // a summary or a move arrives as its own events (compaction, session.moved)
+                    item != null -> rest
                     else -> rest.copy(stale = true)
                 }
+            }
+
+            "session.synthetic" -> view.insert(
+                Message(derivedId(e.id), "synthetic", MessageTime(e.created), text = d.string("text"), description = d.string("description")),
+            )
+            "session.skill.activated" -> view.insert(
+                Message(derivedId(e.id), "skill", MessageTime(e.created), name = d.string("name") ?: d.string("id"), text = d.string("text")),
+            )
+            "session.shell.started" -> {
+                val shell = d["shell"] as? JsonObject ?: return view
+                view.insert(
+                    Message(
+                        derivedId(e.id), "shell", MessageTime(e.created),
+                        shellID = shell.string("id"), command = shell.string("command"), status = shell.string("status") ?: "running", exit = shell["exit"],
+                    ),
+                )
+            }
+            "session.shell.ended" -> {
+                val shell = d["shell"] as? JsonObject ?: return view
+                val shellId = shell.string("id") ?: return view
+                val i = view.messages.indexOfLast { it.type == "shell" && it.shellID == shellId }
+                if (i < 0) return view.copy(stale = true)
+                val output = d.decode("output", ShellOutput.serializer())
+                view.copy(
+                    messages = view.messages.toMutableList().also {
+                        it[i] = it[i].copy(status = shell.string("status") ?: "exited", exit = shell["exit"], output = output ?: it[i].output)
+                    },
+                )
             }
 
             "session.step.started" -> {

@@ -99,8 +99,8 @@ the same everywhere:
 | `attach` | files on this machine (desktop, iOS simulator) attached to the launch prompt, comma-separated: images, or audio; Instant Media Search adds the photos and Video Moment Finder the video |
 | `points`, `cutout` | Scrapbook: with `attach=<photo>`, taps at `x,y[;x,y]` (0..1 from the top left), and `cutout=1` puts the result on the page |
 | `dictate` | a WAV on this machine fed to the chat's dictation button instead of the microphone, once (with `download=1` the speech model is fetched if missing) |
-| `account-api`, `account-web` | the account's API and web base URLs instead of CavChat's (desktop, iOS, Android debug builds): see [Account](#account-optional) |
-| `account-test-token` | a Firebase custom token to sign in with instead of Google or Apple, for test runs (desktop, iOS, Android debug builds); minting one takes the project's service account |
+| `account-api`, `account-web` | the account's API and web base URLs instead of CavChat's (desktop; debug builds on Android and iOS): see [Account](#account-optional) |
+| `account-test-token` | a Firebase custom token to sign in with instead of Google or Apple, for test runs (desktop; debug builds on Android and iOS); minting one takes the project's service account |
 | `bench-*` | the Benchmark screen's run: `bench-run=1` starts it, `bench-exit=1` closes the app when the result is written; all keys in [docs/BENCHMARK.md](docs/BENCHMARK.md) |
 
 ```sh
@@ -214,7 +214,7 @@ permission requests and questions, with new prompts, answers and stop sent back.
 CavCode through CavChat Cloud's relay with end-to-end encryption (ECDH P-256, HKDF-SHA256 and
 AES-256-GCM, the computer's key pinned from the account's host list; a host's fingerprint is in
 its details), so the relay sees neither code nor conversation. The contract is
-`docs/CAVCODE.md` of cavchat-cloud; the code is in
+`docs/CAVCODE.md` of cavchat-cloud and `docs/remote-api.md` of CavCode; the code is in
 `composeApp/src/commonMain/kotlin/com/bitlakelab/cavchat/cavcode` and `ui/cavcode`.
 
 Tests: the encryption against the shared vectors (`src/remoteVectorsTest`, also run on an

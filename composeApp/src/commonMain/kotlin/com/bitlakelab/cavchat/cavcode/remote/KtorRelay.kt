@@ -47,9 +47,7 @@ class KtorRelayTransport(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // the refused upgrade's status, where the engine says it ("… but was 404")
-            val status = Regex("""\b(4\d\d|5\d\d)\b""").find(e.message.orEmpty())?.value?.toIntOrNull()
-            throw RelayRefused(status, e.message ?: e::class.simpleName.orEmpty())
+            throw RelayRefused(upgradeStatus(e.message), e.message ?: e::class.simpleName.orEmpty())
         }
         val incoming = Channel<String>(Channel.UNLIMITED)
         session.launch {
@@ -74,3 +72,15 @@ class KtorRelayTransport(
     }
 }
 
+/**
+ * The status of a refused WebSocket upgrade, from the engine's message: OkHttp's "Expected HTTP
+ * 101 response but was '404 Not Found'", Ktor's "expected status code 101 but was 401", or a
+ * "status code"/"HTTP/1.1" followed by one. Only a number right after such words counts, never
+ * one in an address (":443"), and only 4xx and 5xx.
+ */
+internal fun upgradeStatus(message: String?): Int? {
+    if (message.isNullOrEmpty()) return null
+    return UPGRADE_STATUS.findAll(message).mapNotNull { it.groupValues[1].toIntOrNull() }.firstOrNull { it in 400..599 }
+}
+
+private val UPGRADE_STATUS = Regex("""(?i)(?:but was|status(?: code)?|response code|HTTP/\d(?:\.\d)?)\s*[:=]?\s*'?(\d{3})(?!\d)""")

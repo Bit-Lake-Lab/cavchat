@@ -168,7 +168,7 @@ class FakeCavCodeHost(private val scope: CoroutineScope, private val step: Long 
                 val body = r.body as JsonObject
                 val dir = ((body["location"] as JsonObject)["directory"] as JsonPrimitive).content
                 val project = projects.firstOrNull { dir.startsWith(it.canonical) } ?: return 403 to buildJsonObject { put("_tag", "ForbiddenError"); put("message", "unknown directory") }
-                val id = (body["id"] as? JsonPrimitive)?.content ?: CavCodeApi.newId("ses_")
+                val id = (body["id"] as? JsonPrimitive)?.content ?: CavCodeApi.newId("ses_", descending = true)
                 val t = now()
                 val info = SessionInfo(
                     id, projectID = project.id, agent = "build", model = com.bitlakelab.cavchat.cavcode.api.ModelRef("qwen3-coder-30b"),

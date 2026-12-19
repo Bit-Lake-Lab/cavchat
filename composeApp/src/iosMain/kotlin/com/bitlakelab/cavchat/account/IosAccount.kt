@@ -54,8 +54,10 @@ class IosAccountPlatform : AccountPlatform {
     override val firebaseHeaders: Map<String, String> =
         NSBundle.mainBundle.bundleIdentifier?.let { mapOf("X-Ios-Bundle-Identifier" to it) } ?: emptyMap()
 
-    // Launch arguments only come from Xcode or simctl on this machine.
-    override val allowsEndpointOverride: Boolean = true
+    // Only a debug build (its Kotlin framework built for debugging) takes other servers, or a
+    // test token, from its launch arguments, as on Android.
+    @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
+    override val allowsEndpointOverride: Boolean = kotlin.native.Platform.isDebugBinary
 
     override val secureStore: SecureStore = KeychainStore()
 

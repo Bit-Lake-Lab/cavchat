@@ -177,6 +177,72 @@ class SessionReducerTest {
     }
 
     @Test
+    fun everyKindOfInboxItemShowsWithoutABlankPrompt() {
+        fun item(type: String, payload: JsonObject) = buildJsonObject { put("type", type); put("delivery", "queue"); put("payload", payload) }
+        var v = start.then(
+            ev("session.inbox.enqueued", "inboxID" to "msg_u", "item" to item("user", buildJsonObject { put("text", "next") })),
+            ev("session.inbox.enqueued", "inboxID" to "msg_c", "item" to item("compaction", buildJsonObject {})),
+            ev("session.inbox.enqueued", "inboxID" to "msg_m", "item" to item("move", buildJsonObject {
+                putJsonObject("location") { put("directory", "/Users/ana/code/other") }; put("projectID", "prj_2")
+            })),
+            ev("session.inbox.enqueued", "inboxID" to "msg_s", "item" to item("synthetic", buildJsonObject { put("text", "for the model"); put("description", "Files changed") })),
+        )
+        assertEquals(listOf("user", "compaction", "move", "synthetic"), v.inbox.map { it.type })
+        assertEquals(listOf(true, false, false, false), v.inbox.map { it.isPrompt })
+        assertEquals("Summarizing the conversation (queued)", v.inbox[1].note)
+        assertEquals("Moving to /Users/ana/code/other (queued)", v.inbox[2].note)
+        assertEquals("Files changed (queued)", v.inbox[3].note)
+
+        v = v.then(ev("session.inbox.delivery.changed", "inboxID" to "msg_u", "delivery" to "steer"))
+        assertEquals("steer", v.inbox.first().delivery)
+
+        v = v.then(
+            ev("session.inbox.delivered", "inboxID" to "msg_c"),
+            ev("session.inbox.delivered", "inboxID" to "msg_m"),
+            ev("session.inbox.delivered", "inboxID" to "msg_s"),
+            ev("session.inbox.delivered", "inboxID" to "msg_u"),
+        )
+        assertTrue(v.inbox.isEmpty())
+        assertFalse(v.stale)
+        // no blank user bubble for the summary or the move; the note reaches the transcript as such
+        assertEquals(listOf("synthetic" to "Files changed", "user" to "next"), v.messages.map { it.type to (it.description ?: it.text) })
+    }
+
+    @Test
+    fun syntheticSkillShellAndUnarchiveEvents() {
+        val shell = { status: String, exit: JsonElement? -> buildJsonObject {
+            put("id", "sh_1"); put("status", status); put("command", "npm test"); put("cwd", "/p"); put("shell", "zsh"); put("file", "/tmp/sh_1")
+            if (exit != null) put("exit", exit)
+            putJsonObject("metadata") {}; putJsonObject("time") { put("started", 1) }
+        } }
+        var v = start.copy(info = SessionInfo(sid, time = com.bitlakelab.cavchat.cavcode.api.SessionTime(archived = 5))).then(
+            ev("session.unarchived"),
+            ev("session.synthetic", "text" to "Note for the model", "description" to "Instructions updated"),
+            ev("session.skill.activated", "id" to "skl_1", "name" to "release-notes", "text" to "…"),
+            ev("session.shell.started", "shell" to shell("running", null)),
+        )
+        assertNull(v.info?.time?.archived)
+        assertEquals(listOf("synthetic", "skill", "shell"), v.messages.map { it.type })
+        assertEquals("msg_2", v.messages[0].id) // derived from the event id
+        assertEquals("release-notes", v.messages[1].name)
+        assertEquals("running", v.messages[2].status)
+
+        val output = buildJsonObject { put("output", "1 failing\n"); put("cursor", 10); put("size", 10); put("truncated", false) }
+        v = v.then(ev("session.shell.ended", "shell" to shell("exited", JsonPrimitive(1)), "output" to output))
+        val ended = v.messages.single { it.type == "shell" }
+        assertEquals("exited", ended.status)
+        assertEquals("1", ended.exitLabel)
+        assertEquals("1 failing\n", ended.output?.output)
+
+        // an exit the app does not expect still reads
+        v = v.then(ev("session.shell.ended", "shell" to shell("exited", JsonPrimitive("Infinity")), "output" to output))
+        assertEquals("Infinity", v.messages.single { it.type == "shell" }.exitLabel)
+
+        // the end of a shell started before the page read asks for a fresh read
+        assertTrue(start.then(ev("session.shell.ended", "shell" to shell("exited", JsonPrimitive(0)), "output" to output)).stale)
+    }
+
+    @Test
     fun anEventAboutAMessageNotReadMarksTheViewStale() {
         val v = start.then(ev("session.text.delta", "assistantMessageID" to "msg_unknown", "ordinal" to 0, "delta" to "x"))
         assertTrue(v.stale)
