@@ -98,7 +98,7 @@ the same everywhere:
 | `attach` | files on this machine (desktop, iOS simulator) attached to the launch prompt, comma-separated: images, or audio; Instant Media Search adds the photos and Video Moment Finder the video |
 | `points`, `cutout` | Scrapbook: with `attach=<photo>`, taps at `x,y[;x,y]` (0..1 from the top left), and `cutout=1` puts the result on the page |
 | `dictate` | a WAV on this machine fed to the chat's dictation button instead of the microphone, once (with `download=1` the speech model is fetched if missing) |
-| `account-api`, `account-web`, `account-firebase` | the account's API, web and Firebase Auth REST base URLs instead of CavChat's (desktop, iOS, Android debug builds): see [Account](#account-optional) |
+| `account-api`, `account-web` | the account's API and web base URLs instead of CavChat's (desktop, iOS, Android debug builds): see [Account](#account-optional) |
 | `bench-*` | the Benchmark screen's run: `bench-run=1` starts it, `bench-exit=1` closes the app when the result is written; all keys in [docs/BENCHMARK.md](docs/BENCHMARK.md) |
 
 ```sh
@@ -142,42 +142,64 @@ from the source, where it is the object `catalog.json` in namespace `files`
 ## Account (optional)
 
 The app needs no account and works the same signed out and offline: nothing in it reaches the
-network for an account until the user signs in. Signing in (Settings → Account → "Sign in with
-your browser") links the device to a CavChat account so that
-[cavchat.bitlakelab.com/account](https://cavchat.bitlakelab.com/account) lists the devices and
+network for an account until the user signs in. Signing in (Settings → Account → "Continue with
+Google" or "Continue with Apple") lets
+[cavchat.bitlakelab.com/account](https://cavchat.bitlakelab.com/account) list the devices and
 sessions where the user has the app; conversations, models and inference stay on the device.
 
-It is the device link of CavChat Cloud's API (`cavchat-cloud` `docs/API.md`), the same on every
-platform and with no Google or Apple SDK: the app asks `POST /v1/link/start` for a code, opens
-the approval page in the system browser, shows the code and polls `POST /v1/link/poll`; once
-approved it exchanges the custom token through Firebase Authentication's REST API
-(`accounts:signInWithCustomToken`, then `accounts:lookup` for the name and picture) with the
-platform's public API key. The ID token is refreshed (`securetoken.googleapis.com/v1/token`)
-when less than five minutes are left; every API call carries the token, `X-CavChat-Session`,
-`X-CavChat-Client` and `X-CavChat-Version`; the session's heartbeat goes on start and on return
-to the foreground, at most every ten minutes. A session ended on the web, "sign out everywhere"
-or a refresh token Firebase no longer takes sign the device out with a notice; "Sign out" ends
-the session on the server when it can and forgets the tokens at once either way. The code is in
-`composeApp/src/commonMain/kotlin/com/bitlakelab/cavchat/account`.
+Signing in is [KMPAuth](https://github.com/mirzemehdi/KMPAuth) (Apache-2.0) with its Firebase
+backend, on project `cavchat-2a2ed`:
 
-The tokens are kept in the Android Keystore (an AES-GCM key that never leaves it, the file out
-of backups), the iOS Keychain (this device only, after first unlock) and, on the desktop, the
-file `account.json` in the data folder that only its owner can read (mode 600). iOS simulator
-builds made with `CODE_SIGNING_ALLOWED=NO` have no Keychain, so the account lasts until the app
-quits; sign them ad hoc to keep it (`CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=`).
+| | Google | Apple |
+| --- | --- | --- |
+| Android | Credential Manager (the system's account picker) | Firebase's web flow (a Custom Tab) |
+| iOS | Google Sign-In's sheet | Sign in with Apple (native) |
+| Desktop | Firebase's page in the browser, from a page on `localhost` | the same, for `apple.com` |
 
-`./gradlew :composeApp:mockCloudServer --args=8790` runs a stand-in for the API and Firebase on
-`127.0.0.1:8790` (approval page at `/link?code=…`, what the apps sent at `/_mock/requests`).
-Debug builds, the iOS simulator and the desktop take its address from launch options:
+Android and iOS use the Firebase SDKs (`composeApp/google-services.json`,
+`iosApp/iosApp/GoogleService-Info.plist`); the desktop uses Firebase's REST API with the web
+app's public config. Once the provider is done the app opens this device's session as the web
+does, `POST /v1/sessions` with the Firebase ID token (`client` = the platform, `product` =
+`cavchat`, the device object), and keeps only that session and who it is. Every API call carries
+an ID token from KMPAuth, `X-CavChat-Session`, `X-CavChat-Client` and `X-CavChat-Version`; the
+session's heartbeat goes on start and on return to the foreground, at most every ten minutes. A
+session ended on the web, "sign out everywhere" or a Firebase user that is gone sign the device
+out with a notice; "Sign out" ends the session on the server when it can, then signs out of
+Firebase. The code is in `composeApp/src/commonMain/kotlin/com/bitlakelab/cavchat/account` and
+`ui/account`.
 
-```sh
-./gradlew :composeApp:run --args="--cavchat-route=settings --cavchat-account-api=http://127.0.0.1:8790 \
-  --cavchat-account-web=http://127.0.0.1:8790 --cavchat-account-firebase=http://127.0.0.1:8790"
-adb -s <emulator> reverse tcp:8790 tcp:8790
-adb -s <emulator> shell am start -n com.bitlakelab.cavchat/.MainActivity --es cavchat-route settings \
-  --es cavchat-account-api http://127.0.0.1:8790 --es cavchat-account-web http://127.0.0.1:8790 \
-  --es cavchat-account-firebase http://127.0.0.1:8790
-```
+Where things are kept: the session in the Android Keystore (an AES-GCM key that never leaves
+it, the file out of backups), the iOS Keychain (this device only, after first unlock) and, on
+the desktop, `account.json` in the data folder (mode 600). The Firebase tokens are the SDKs' on
+Android and iOS. On the desktop KMPAuth keeps them in `~/.kmpauth/firebase-session-<key>.json`;
+it does not let the app choose that place, so the app makes the folder its owner's alone (mode
+700, files 600, an owner-only ACL on Windows) before KMPAuth writes there. iOS simulator builds
+made with `CODE_SIGNING_ALLOWED=NO` have no Keychain; sign them ad hoc
+(`CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=`).
+
+An earlier version signed in through CavChat Cloud's device link and kept its own tokens: on its
+first start this one ends that session and asks to sign in again.
+
+Setting up, per platform:
+
+- **Android**: Google needs the SHA-1 of the signing certificate on the Firebase Android app
+  (the debug key of the machine that made `google-services.json` is there; add the release and
+  Play App Signing ones, then download the file again). Credential Manager needs Google Play
+  services: an emulator needs a "Google Play" system image with an account on it.
+- **iOS**: Firebase and Google Sign-In come through Swift Package Manager, from KMPAuth's own
+  declarations (Kotlin's SwiftPM import): `iosApp/KotlinMultiplatformLinkedPackage` is the
+  package Gradle writes and the Xcode project links. After a change to KMPAuth or GitLive
+  versions run `XCODEPROJ_PATH=$PWD/iosApp/iosApp.xcodeproj ./gradlew :composeApp:integrateLinkagePackage`.
+  `Info.plist` has the iOS client (`GIDClientID`, its reversed id as a URL scheme) and the web
+  client (`GIDServerClientID`); `iOSApp.swift` calls `FirebaseApp.configure()` and hands the
+  URL back to Google Sign-In. Apple needs the Sign in with Apple capability on the App ID
+  (the entitlement is in `iosApp.entitlements`) and the Apple provider set up in Firebase.
+- **Desktop**: the packaged app includes `jdk.httpserver` (the sign-in page's local server).
+  Apple through Firebase's page needs the provider's Services ID, key and return URL
+  (`https://cavchat-2a2ed.firebaseapp.com/__/auth/handler`) in Firebase.
+
+The tests stand in for Google and Apple with a Firebase custom token (`RestFirebaseSession`)
+against `MockCloudServer`, an in-memory API and Firebase.
 
 ## Licences
 

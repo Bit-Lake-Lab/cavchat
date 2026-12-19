@@ -7,6 +7,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
+    // Reads google-services.json (the Firebase Android app) for the Firebase SDK that signs in.
+    alias(libs.plugins.google.services)
 }
 
 val appVersion = "0.1.0"
@@ -59,6 +61,12 @@ kotlin {
                 implementation(libs.koin.core)
                 implementation(libs.koin.compose)
                 implementation(libs.koin.compose.viewmodel)
+                // Signing in with Google and Apple through Firebase: native on Android and iOS,
+                // the browser and Firebase's REST API on desktop.
+                implementation(libs.kmpauth.google)
+                implementation(libs.kmpauth.apple)
+                implementation(libs.kmpauth.firebase)
+                implementation(libs.kmpauth.uihelper)
                 if (sdkMode != "shim") {
                     implementation("com.bitlakelab.cavs:mesh:$sdkVersion")
                     implementation("com.bitlakelab.cavs:models:$sdkVersion")
@@ -155,6 +163,8 @@ compose.desktop {
         mainClass = "com.bitlakelab.cavchat.MainKt"
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+            // The sign-in's browser flow answers on a loopback server (com.sun.net.httpserver).
+            modules("jdk.httpserver")
             packageName = "CavChat"
             packageVersion = appVersion
             vendor = "BitLake Lab"
@@ -180,12 +190,4 @@ tasks.register<JavaExec>("snapshot") {
     dependsOn(desktop.compileTaskProvider)
     classpath = files(desktop.output.allOutputs, desktop.runtimeDependencyFiles)
     mainClass.set("com.bitlakelab.cavchat.tools.SnapshotKt")
-}
-
-// A stand-in for CavChat Cloud and Firebase Auth to sign in against: ./gradlew :composeApp:mockCloudServer --args=8790
-tasks.register<JavaExec>("mockCloudServer") {
-    val tests = kotlin.targets.getByName("desktop").compilations.getByName("test")
-    dependsOn(tests.compileTaskProvider)
-    classpath = files(tests.output.allOutputs, tests.runtimeDependencyFiles)
-    mainClass.set("com.bitlakelab.cavchat.account.MockCloudServerKt")
 }

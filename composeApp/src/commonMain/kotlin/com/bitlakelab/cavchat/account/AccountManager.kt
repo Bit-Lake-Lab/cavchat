@@ -3,15 +3,13 @@ package com.bitlakelab.cavchat.account
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.jsonObject
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -29,32 +27,19 @@ sealed interface AccountState {
     /** No account on this device; [notice] says why, when it just ended (declined, signed out remotely). */
     data class SignedOut(val notice: String? = null) : AccountState
 
-    /** Asking the API for a code. */
-    data object Starting : AccountState
-
-    /** Waiting for the user to approve [userCode] in the browser. */
-    data class Linking(
-        val userCode: String,
-        val verificationUrl: String,
-        val verificationUrlComplete: String,
-        val expiresAt: Instant,
-        val browserOpened: Boolean,
-    ) : AccountState
-
-    /** Approved: exchanging the token for a Firebase session. */
+    /** Signed in with Google or Apple: opening this device's session with CavChat. */
     data object Finishing : AccountState
 
     data class SignedIn(val profile: AccountProfile) : AccountState
 }
 
-/** What is kept in the [SecureStore] while signed in. */
+/**
+ * What is kept in the [SecureStore] while signed in: this device's CavChat session and who it
+ * belongs to. The Firebase tokens are KMPAuth's, kept by it.
+ */
 @Serializable
 internal data class StoredAccount(
-    val uid: String? = null,
-    val idToken: String,
-    val refreshToken: String,
-    /** When [idToken] expires, epoch milliseconds. */
-    val idTokenExpiresAt: Long,
+    val uid: String,
     val sessionId: String,
     val deviceId: String? = null,
     val email: String? = null,
@@ -62,75 +47,108 @@ internal data class StoredAccount(
     val photoUrl: String? = null,
 ) {
     val profile: AccountProfile get() = AccountProfile(name, email, photoUrl)
-    val auth: CloudAuth get() = CloudAuth(idToken, sessionId)
 }
 
+/** What an earlier version kept (it signed in through the device link, with its own tokens). */
+@Serializable
+internal data class LegacyAccount(
+    val idToken: String,
+    val refreshToken: String,
+    val idTokenExpiresAt: Long,
+    val sessionId: String,
+)
+
 /**
- * The optional CavChat account: signing in through the browser (the device link), keeping the
- * Firebase session fresh, the session heartbeat and signing out.
+ * The optional CavChat account: once the user has signed in with Google or Apple (KMPAuth, in
+ * the UI), opening this device's session, the session heartbeat, revocation and signing out.
  *
- * Nothing here touches the network until the user taps "Sign in"; signed out, the app never
- * calls the cloud. Every failure ends in a state the UI shows (or in nothing, for a heartbeat):
- * none of it blocks the app, which works the same signed out and offline.
+ * Nothing here touches the network until the user signs in; signed out, the app never calls
+ * the cloud. Every failure ends in a state the UI shows (or in nothing, for a heartbeat): none
+ * of it blocks the app, which works the same signed out and offline.
  */
 class AccountManager(
     private val cloud: CloudApi,
-    private val auth: FirebaseAuthRest,
+    private val firebase: FirebaseSession,
     private val store: SecureStore,
     private val device: suspend () -> DeviceInfo,
-    private val openUrl: (String) -> Boolean,
     private val scope: CoroutineScope,
     private val appVersion: String,
     private val now: () -> Instant = { Clock.System.now() },
+    /** Ends the sign-in an earlier version kept; null leaves its session to the web. */
+    private val legacyAuth: FirebaseAuthRest? = null,
 ) {
     @Volatile
-    private var account: StoredAccount? = load()
-    private val _state = MutableStateFlow<AccountState>(account?.let { AccountState.SignedIn(it.profile) } ?: AccountState.SignedOut())
+    private var account: StoredAccount? = null
+    private val _state = MutableStateFlow<AccountState>(AccountState.SignedOut())
     val state: StateFlow<AccountState> = _state.asStateFlow()
 
-    private val refreshLock = Mutex()
-    private var linkJob: Job? = null
+    private var signInJob: Job? = null
     private var lastHeartbeat: Instant? = null
+
+    /** Bumped by every sign-in and sign-out, so a late step of an older one changes nothing. */
+    @Volatile
+    private var generation = 0
 
     val signedIn: Boolean get() = account != null
 
+    init {
+        val (stored, legacy) = load()
+        val user = runCatching { firebase.currentUser() }.getOrNull()
+        when {
+            legacy != null -> {
+                // The device link is gone: end that session and ask for Google or Apple instead.
+                runCatching { store.clear() }
+                _state.value = AccountState.SignedOut(UPGRADED_NOTICE)
+                scope.launch { endLegacy(legacy) }
+            }
+            stored != null && user?.uid == stored.uid -> {
+                account = stored
+                _state.value = AccountState.SignedIn(stored.profile)
+            }
+            stored != null -> {
+                // Firebase no longer has this user here (its data was cleared): signed out.
+                runCatching { store.clear() }
+                _state.value = AccountState.SignedOut(REVOKED_NOTICE)
+                if (user != null) scope.launch { bestEffort { firebase.signOut() } }
+            }
+            // a Firebase user without a CavChat session (left by a reinstall): not signed in
+            user != null -> scope.launch { bestEffort { firebase.signOut() } }
+        }
+    }
+
     // ---- signing in -------------------------------------------------------------------------
 
-    /** Starts the device link: a code, the browser at the approval page, then polling. */
-    fun startLink() {
+    /**
+     * The user signed in with Google or Apple (KMPAuth's state, in the UI): opens this device's
+     * session with CavChat, as the web does.
+     */
+    fun providerSignedIn() {
         when (_state.value) {
-            AccountState.Starting, is AccountState.Linking, AccountState.Finishing, is AccountState.SignedIn -> return
+            AccountState.Finishing, is AccountState.SignedIn -> return
             else -> Unit
         }
-        _state.value = AccountState.Starting
-        linkJob = scope.launch {
-            val start = try {
-                cloud.startLink(device().clean())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.value = AccountState.SignedOut(startFailure(e))
-                return@launch
-            }
-            val expires = runCatching { Instant.parse(start.expiresAt) }.getOrNull() ?: (now() + 10.minutes)
-            val opened = runCatching { openUrl(start.verificationUrlComplete) }.getOrDefault(false)
-            _state.value = AccountState.Linking(start.userCode, start.verificationUrl, start.verificationUrlComplete, expires, opened)
-            poll(start, expires)
+        val user = firebase.currentUser()
+        if (user == null) {
+            _state.value = AccountState.SignedOut(NOT_FINISHED)
+            return
         }
+        val gen = ++generation
+        _state.value = AccountState.Finishing
+        signInJob = scope.launch { openSession(user, gen) }
     }
 
-    /** Opens the approval page again (the user closed it, or it never opened). */
-    fun openBrowserAgain() {
-        (_state.value as? AccountState.Linking)?.let { runCatching { openUrl(it.verificationUrlComplete) } }
+    /** The provider's sign-in failed: [notice] says why, null when the user cancelled it. */
+    fun providerFailed(notice: String?) {
+        if (_state.value is AccountState.SignedOut) _state.value = AccountState.SignedOut(notice)
     }
 
-    fun cancelLink() {
-        linkJob?.cancel()
-        linkJob = null
-        when (_state.value) {
-            AccountState.Starting, is AccountState.Linking, AccountState.Finishing -> _state.value = AccountState.SignedOut()
-            else -> Unit
-        }
+    /** Stops opening the session (it takes too long): signed out again. */
+    fun cancelSignIn() {
+        if (_state.value != AccountState.Finishing) return
+        signInJob?.cancel()
+        val gen = ++generation
+        _state.value = AccountState.SignedOut()
+        scope.launch { if (gen == generation) bestEffort { firebase.signOut() } }
     }
 
     /** Hides the notice of the signed-out state. */
@@ -138,76 +156,30 @@ class AccountManager(
         if ((_state.value as? AccountState.SignedOut)?.notice != null) _state.value = AccountState.SignedOut()
     }
 
-    private suspend fun poll(start: LinkStart, expires: Instant) {
-        var interval = start.interval.coerceIn(1, 60).seconds
-        while (true) {
-            delay(interval)
-            if (now() >= expires) return linkEnded(EXPIRED)
-            val result = try {
-                cloud.pollLink(start.linkId, start.pollSecret)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: CloudApiException) {
-                when {
-                    // RFC 8628's rule: polling too fast adds five seconds
-                    e.status == 429 -> { interval += 5.seconds; continue }
-                    e.status == 410 || e.code == "expired" -> return linkEnded(EXPIRED)
-                    e.status == 404 -> return linkEnded("This sign-in request is no longer valid. Try again.")
-                    e.status >= 500 -> continue
-                    else -> return linkEnded("Signing in did not finish (${e.message}). Try again.")
-                }
-            } catch (e: Exception) {
-                continue // offline for a moment: keep asking until the code expires
-            }
-            when (result.status) {
-                "pending" -> continue
-                "approved" -> return finish(result)
-                "denied" -> return linkEnded("The sign-in was declined in the browser.")
-                "expired" -> return linkEnded(EXPIRED)
-                "consumed" -> return linkEnded("This sign-in was already used. Try again.")
-                else -> continue
-            }
-        }
-    }
-
-    private suspend fun finish(poll: LinkPoll) {
-        val token = poll.customToken
-        val session = poll.session
-        if (token == null || session == null) return linkEnded("Signing in did not finish. Try again.")
-        _state.value = AccountState.Finishing
-        val tokens = try {
-            auth.signInWithCustomToken(token)
+    private suspend fun openSession(user: FirebaseUser, gen: Int) {
+        val opened = try {
+            cloud.openSession(firebase.idToken(), device().clean())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return linkEnded("Signing in did not finish. Try again.")
+            if (gen != generation) return
+            bestEffort { firebase.signOut() }
+            _state.value = AccountState.SignedOut(openFailure(e))
+            return
         }
-        val profile = try {
-            auth.lookup(tokens.idToken)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null // the name and picture are a nicety: signed in without them
-        }
+        if (gen != generation) return
         val stored = StoredAccount(
-            uid = profile?.uid ?: tokens.uid,
-            idToken = tokens.idToken,
-            refreshToken = tokens.refreshToken,
-            idTokenExpiresAt = (now() + tokens.expiresInSeconds.seconds).toEpochMilliseconds(),
-            sessionId = session.id,
-            deviceId = poll.device?.id ?: session.deviceId,
-            email = profile?.email,
-            name = profile?.name,
-            photoUrl = profile?.photoUrl,
+            uid = user.uid,
+            sessionId = opened.session.id,
+            deviceId = opened.device?.id ?: opened.session.deviceId,
+            email = user.email,
+            name = user.name,
+            photoUrl = user.photoUrl,
         )
         save(stored)
         account = stored
         lastHeartbeat = now() // the session was opened just now
         _state.value = AccountState.SignedIn(stored.profile)
-    }
-
-    private fun linkEnded(notice: String) {
-        _state.value = AccountState.SignedOut(notice)
     }
 
     // ---- while signed in -----------------------------------------------------------------------
@@ -226,37 +198,37 @@ class AccountManager(
     suspend fun heartbeat(): Boolean = authorized { cloud.heartbeat(it, appVersion); true } ?: false
 
     /**
-     * Signs out: the tokens are wiped from this device at once, then the session is ended on
-     * the server, best effort (offline, it stays listed until the user ends it on the web).
+     * Signs out: this device forgets the account at once, then the session is ended on the
+     * server, best effort (offline, it stays listed until the user ends it on the web), and
+     * KMPAuth signs out of Firebase.
      */
     fun signOut() {
         val acc = account
+        signInJob?.cancel()
+        val gen = ++generation
         wipe()
         _state.value = AccountState.SignedOut()
-        if (acc == null) return
         scope.launch {
-            withTimeoutOrNull(15.seconds) {
-                try {
-                    val fresh = if (needsRefresh(acc)) refreshed(acc) else acc
-                    if (fresh != null) cloud.endCurrentSession(fresh.auth)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                }
+            // the token first: once Firebase signs out there is none
+            val token = if (acc != null) withTimeoutOrNull(10.seconds) { bestEffort { firebase.idToken() } } else null
+            if (gen == generation) bestEffort { firebase.signOut() } // not the user of a newer sign-in
+            if (acc != null && token != null) {
+                withTimeoutOrNull(15.seconds) { bestEffort { cloud.endCurrentSession(CloudAuth(token, acc.sessionId)) } }
             }
         }
     }
 
     /**
      * Runs [call] with a fresh ID token. Revocation (the session ended on the web, "sign out
-     * everywhere", the refresh token no longer valid) signs out locally with a notice; anything
-     * else (offline, a server error) gives null and changes nothing.
+     * everywhere", the Firebase user gone) signs out locally with a notice; anything else
+     * (offline, a server error) gives null and changes nothing.
      */
     internal suspend fun <T : Any> authorized(call: suspend (CloudAuth) -> T): T? {
-        var acc = freshAccount() ?: return null
+        val acc = account ?: return null
+        var token = token(acc, force = false) ?: return null
         repeat(2) { attempt ->
             try {
-                return call(acc.auth)
+                return call(CloudAuth(token, acc.sessionId))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: CloudApiException) {
@@ -266,7 +238,7 @@ class AccountManager(
                         return null
                     }
                     // a token the server no longer takes (clock skew): one retry with a new one
-                    e.status == 401 && attempt == 0 -> acc = freshAccount(force = true) ?: return null
+                    e.status == 401 && attempt == 0 -> token = token(acc, force = true) ?: return null
                     else -> return null
                 }
             } catch (e: Exception) {
@@ -276,58 +248,50 @@ class AccountManager(
         return null
     }
 
-    /** The account with an ID token valid for at least five more minutes, refreshed if needed. */
-    private suspend fun freshAccount(force: Boolean = false): StoredAccount? = refreshLock.withLock {
-        val acc = account ?: return null
-        if (!force && !needsRefresh(acc)) return acc
-        try {
-            val updated = refreshed(acc) ?: return null
-            // signed out (or in again) while refreshing: keep what is there now
-            if (account?.sessionId != acc.sessionId) return null
-            save(updated)
-            account = updated
-            updated
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: FirebaseAuthException) {
-            if (e.reason in FATAL_REFRESH) {
-                revoked(acc)
-                null
-            } else {
-                acc.takeIf { !force && it.idTokenExpiresAt > now().toEpochMilliseconds() }
-            }
-        } catch (e: Exception) {
-            // offline: the current token while it lasts
-            acc.takeIf { !force && it.idTokenExpiresAt > now().toEpochMilliseconds() }
-        }
-    }
-
-    private fun needsRefresh(acc: StoredAccount): Boolean =
-        acc.idTokenExpiresAt - now().toEpochMilliseconds() < REFRESH_BEFORE.inWholeMilliseconds
-
-    private suspend fun refreshed(acc: StoredAccount): StoredAccount? {
-        val t = auth.refresh(acc.refreshToken)
-        return acc.copy(
-            idToken = t.idToken,
-            refreshToken = t.refreshToken,
-            idTokenExpiresAt = (now() + t.expiresInSeconds.seconds).toEpochMilliseconds(),
-            uid = acc.uid ?: t.uid,
-        )
+    /** An ID token from Firebase; null offline, and null with a sign-out when the user is gone. */
+    private suspend fun token(acc: StoredAccount, force: Boolean): String? = try {
+        firebase.idToken(force)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: FirebaseSessionException) {
+        if (e.revoked) revoked(acc)
+        null
+    } catch (e: Exception) {
+        null
     }
 
     private fun revoked(acc: StoredAccount) {
         if (account?.sessionId != acc.sessionId) return
+        val gen = ++generation
         wipe()
         _state.value = AccountState.SignedOut(REVOKED_NOTICE)
+        scope.launch { if (gen == generation) bestEffort { firebase.signOut() } }
+    }
+
+    /** Ends the session of an earlier version's device-link sign-in, with its own tokens. */
+    private suspend fun endLegacy(old: LegacyAccount) {
+        val auth = legacyAuth ?: return
+        withTimeoutOrNull(20.seconds) {
+            bestEffort {
+                val token = if (old.idTokenExpiresAt - now().toEpochMilliseconds() > 60_000) old.idToken
+                else auth.refresh(old.refreshToken).idToken
+                cloud.endCurrentSession(CloudAuth(token, old.sessionId))
+            }
+        }
     }
 
     // ---- storage ---------------------------------------------------------------------------------
 
-    private fun load(): StoredAccount? {
-        val text = runCatching { store.read() }.getOrNull() ?: return null
-        return runCatching { AccountJson.decodeFromString(StoredAccount.serializer(), text) }.getOrElse {
+    /** The account kept on this device, or the one an earlier version kept. */
+    private fun load(): Pair<StoredAccount?, LegacyAccount?> {
+        val text = runCatching { store.read() }.getOrNull() ?: return null to null
+        return runCatching {
+            val o = AccountJson.parseToJsonElement(text).jsonObject
+            if ("refreshToken" in o) null to AccountJson.decodeFromJsonElement(LegacyAccount.serializer(), o)
+            else AccountJson.decodeFromJsonElement(StoredAccount.serializer(), o) to null
+        }.getOrElse {
             runCatching { store.clear() }
-            null
+            null to null
         }
     }
 
@@ -343,19 +307,30 @@ class AccountManager(
         runCatching { store.clear() }
     }
 
-    private fun startFailure(e: Exception): String = when {
+    private fun openFailure(e: Exception): String = when {
         e is CloudApiException && e.status == 429 -> "Too many sign-in attempts. Wait a minute and try again."
+        e is CloudApiException && e.status == 401 -> "CavChat couldn't confirm your sign-in. Try again."
         e is CloudApiException -> "Signing in is not available right now (${e.message}). Try again later."
+        e is FirebaseSessionException -> NOT_FINISHED
         else -> "Couldn't reach CavChat. Check your connection and try again."
+    }
+
+    /** Runs [block], giving null instead of failing (cancellation still cancels). */
+    private suspend fun <T> bestEffort(block: suspend () -> T): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     companion object {
         val HEARTBEAT_EVERY: Duration = 10.minutes
-        val REFRESH_BEFORE: Duration = 5.minutes
         val REVOKED_CODES = setOf("session_revoked", "token_revoked")
-        val FATAL_REFRESH = setOf("INVALID_REFRESH_TOKEN", "USER_NOT_FOUND", "TOKEN_EXPIRED", "USER_DISABLED")
-        const val EXPIRED = "The code expired before it was approved. Try again."
+        const val NOT_FINISHED = "Signing in did not finish. Try again."
         const val REVOKED_NOTICE =
             "You were signed out of your CavChat account on this device. Your conversations are still here; sign in again whenever you like."
+        const val UPGRADED_NOTICE =
+            "CavChat now signs in with Google or Apple. Sign in again to see your devices; your conversations are still here."
     }
 }

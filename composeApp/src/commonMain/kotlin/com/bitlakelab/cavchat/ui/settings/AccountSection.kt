@@ -10,14 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,17 +31,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bitlakelab.cavchat.account.AccountEndpoints
 import com.bitlakelab.cavchat.account.AccountManager
 import com.bitlakelab.cavchat.account.AccountProfile
 import com.bitlakelab.cavchat.account.AccountState
 import com.bitlakelab.cavchat.platform.PlatformActions
-import com.bitlakelab.cavchat.platform.rememberClipboard
+import com.bitlakelab.cavchat.ui.account.SignInButtons
 import com.bitlakelab.cavchat.ui.common.SectionHeader
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -55,8 +48,8 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.koin.compose.koinInject
 
 /**
- * Settings → Account: optional. Signed out it explains itself and offers the browser sign-in;
- * signing in shows the code to approve; signed in, who it is and where to manage devices.
+ * Settings → Account: optional. Signed out it explains itself and offers Google and Apple;
+ * signed in, who it is and where to manage devices.
  */
 @Composable
 fun AccountSection(
@@ -69,9 +62,7 @@ fun AccountSection(
         SectionHeader("Account")
         when (val s = state) {
             is AccountState.SignedOut -> SignedOut(s, account)
-            AccountState.Starting -> Busy("Opening your browser…")
-            is AccountState.Linking -> Linking(s, account)
-            AccountState.Finishing -> Busy("Signing in…")
+            AccountState.Finishing -> Finishing(onCancel = account::cancelSignIn)
             is AccountState.SignedIn -> SignedIn(s.profile, onManage = { actions.openUrl(endpoints.manageUrl) }, onSignOut = account::signOut)
         }
     }
@@ -84,42 +75,15 @@ private fun SignedOut(s: AccountState.SignedOut, account: AccountManager) {
         "Optional. Your conversations never leave this device. Sign in to see and manage the devices where you use CavChat.",
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Button(onClick = account::startLink, modifier = Modifier.testTag("account-sign-in")) {
-        Icon(Icons.Outlined.Language, null, Modifier.size(18.dp))
-        Text("Sign in with your browser", Modifier.padding(start = 8.dp))
-    }
+    SignInButtons(account, Modifier.padding(top = 4.dp).testTag("account-sign-in"))
 }
 
 @Composable
-private fun Linking(s: AccountState.Linking, account: AccountManager) {
-    val copy = rememberClipboard()
-    val where = s.verificationUrl.removePrefix("https://").removePrefix("http://")
-    Text(
-        if (s.browserOpened) "Approve this device in the browser window that opened. The page shows this code:"
-        else "Open $where in a browser and enter this code:",
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        SelectionContainer {
-            Text(
-                s.userCode,
-                fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, letterSpacing = 3.sp,
-                modifier = Modifier.testTag("account-code"),
-            )
-        }
-        IconButton(onClick = { copy(s.userCode) }) { Icon(Icons.Outlined.ContentCopy, "Copy the code") }
-    }
+private fun Finishing(onCancel: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-        Text("Waiting for approval…", style = MaterialTheme.typography.bodyMedium)
-    }
-    Text(
-        "On another device? Go to $where and enter the code.",
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = account::cancelLink, modifier = Modifier.testTag("account-cancel")) { Text("Cancel") }
-        TextButton(onClick = account::openBrowserAgain) { Text("Open the browser again") }
+        Text("Signing in…", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("account-finishing"))
+        TextButton(onClick = onCancel) { Text("Cancel") }
     }
 }
 
@@ -175,14 +139,6 @@ private fun rememberPhoto(url: String?): ImageBitmap? {
         }
     }
     return photo
-}
-
-@Composable
-private fun Busy(text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-        Text(text, style = MaterialTheme.typography.bodyMedium)
-    }
 }
 
 @Composable

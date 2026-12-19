@@ -15,42 +15,32 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
- * The CavChat Cloud API's device link and current-session endpoints (cavchat-cloud docs/API.md)
- * and the three Firebase Authentication REST calls the app makes, in memory. The unit tests
- * reach it through Ktor's MockEngine, the JVM end-to-end test and the emulator through a real
- * HTTP server (MockCloudServer).
+ * The CavChat Cloud API's session endpoints (cavchat-cloud docs/API.md) and three Firebase
+ * Authentication REST calls (custom-token sign-in, refresh, lookup), in memory. The unit tests
+ * reach it through Ktor's MockEngine, the JVM end-to-end test through a real HTTP server
+ * (MockCloudServer). [customToken] stands in for the provider's sign-in.
  */
 class FakeCloud(private val now: () -> Long, var webBase: String = "https://cavchat.test") {
     data class Request(val method: String, val path: String, val query: Map<String, String>, val headers: Map<String, String>, val body: String)
     data class Response(val status: Int, val body: String = "")
 
-    class Link(
-        val id: String, val secret: String, val code: String, val client: String, val device: JsonObject,
-        val expiresAt: Long, var status: String = "pending", var uid: String? = null,
-        var sessionId: String? = null, var deviceId: String? = null,
+    class Session(
+        val id: String, val uid: String, val deviceId: String, val deviceName: String, val client: String,
+        val product: String, val device: JsonObject, var active: Boolean = true, var heartbeats: Int = 0,
     )
-
-    class Session(val id: String, val uid: String, val deviceId: String, val deviceName: String, val client: String, var active: Boolean = true, var heartbeats: Int = 0)
 
     class User(val uid: String, val email: String, val name: String, val photoUrl: String? = null, var tokensValidAfter: Long = 0)
 
     private class IdToken(val uid: String, val issuedAt: Long, val expiresAt: Long)
 
-    val links = mutableListOf<Link>()
     val sessions = mutableMapOf<String, Session>()
     val users = mutableMapOf("u1" to User("u1", "ana@example.com", "Ana"))
     val requests = mutableListOf<Request>()
-    /** When each poll arrived (the fake's clock). */
-    val pollTimes = mutableListOf<Long>()
     var refreshes = 0
         private set
 
     // knobs
-    var interval = 3
-    var linkLifetimeMs = 600_000L
     var idTokenLifetimeSeconds = 3600L
-    /** The next polls answer `429 slow_down`. */
-    var slowDownPolls = 0
     /** While true every call fails as if the network were down. */
     var offline = false
     /** The refresh endpoint's error (`INVALID_REFRESH_TOKEN`, ...), or null to answer. */
@@ -63,19 +53,18 @@ class FakeCloud(private val now: () -> Long, var webBase: String = "https://cavc
 
     // ---- what the web (a signed-in user) and an admin do ---------------------------------------
 
-    fun link(code: String): Link = links.first { it.code.replace("-", "") == code.replace("-", "").uppercase() }
-
-    fun approve(code: String, uid: String = "u1") {
-        val l = link(code)
-        check(l.status == "pending") { "link is ${l.status}" }
-        val deviceId = "dev_${++counter}"
-        val s = Session("ses_${++counter}", uid, deviceId, l.device["name"]?.jsonPrimitive?.content ?: "device", l.client)
-        sessions[s.id] = s
-        l.status = "approved"; l.uid = uid; l.sessionId = s.id; l.deviceId = deviceId
+    /** A custom token for [uid]: what the provider's sign-in gives in these tests. */
+    fun customToken(uid: String = "u1"): String {
+        val token = "custom_${++counter}"
+        customTokens[token] = uid
+        return token
     }
 
-    fun deny(code: String) {
-        link(code).status = "denied"
+    /** Deletes the user, as `DELETE /v1/me` or the Firebase console does. */
+    fun deleteUser(uid: String) {
+        users.remove(uid)
+        sessions.values.filter { it.uid == uid }.forEach { it.active = false }
+        refreshTokens.entries.removeAll { it.value == uid }
     }
 
     /** "Sign out" of one session from the web. */
@@ -101,10 +90,7 @@ class FakeCloud(private val now: () -> Long, var webBase: String = "https://cavc
         requests += r
         val p = r.path
         return when {
-            r.method == "POST" && p == "/v1/link/start" -> linkStart(r)
-            r.method == "POST" && p == "/v1/link/poll" -> linkPoll(r)
-            r.method == "POST" && p.startsWith("/v1/link/") && p.endsWith("/approve") -> webDecide(r, approve = true)
-            r.method == "POST" && p.startsWith("/v1/link/") && p.endsWith("/deny") -> webDecide(r, approve = false)
+            r.method == "POST" && p == "/v1/sessions" -> openSession(r)
             r.method == "POST" && p == "/v1/sessions/current/heartbeat" -> withSession(r) { s ->
                 s.heartbeats++
                 Response(200, buildJsonObject { put("session", sessionJson(s)) }.toString())
@@ -120,67 +106,34 @@ class FakeCloud(private val now: () -> Long, var webBase: String = "https://cavc
         }
     }
 
-    private fun linkStart(r: Request): Response {
+    /** `POST /v1/sessions`: a new session for this device; it replaces the device's previous one. */
+    private fun openSession(r: Request): Response {
+        val id = idTokens[r.headers["authorization"]?.removePrefix("Bearer ")] ?: return error(401, "unauthenticated", "bad token")
+        if (id.expiresAt <= now()) return error(401, "unauthenticated", "expired token")
+        val user = users[id.uid] ?: return error(401, "unauthenticated", "no such user")
+        if (user.tokensValidAfter > id.issuedAt) return error(401, "token_revoked", "signed out everywhere")
         val body = AccountJson.parseToJsonElement(r.body).jsonObject
-        val n = ++counter
-        val code = "WDJB-" + (1000 + n).toString().map { "BCDFGHJKLM"[it - '0'] }.joinToString("")
-        val l = Link("lnk_$n", "sec_$n", code, body.getValue("client").jsonPrimitive.content, body.getValue("device").jsonObject, now() + linkLifetimeMs)
-        links += l
+        val client = body["client"]?.jsonPrimitive?.content.orEmpty()
+        val device = body["device"]?.jsonObject ?: return error(400, "invalid_request", "device is required.")
+        if (client !in setOf("android", "ios", "macos", "windows", "linux", "web", "cli")) return error(400, "invalid_request", "bad client")
+        val installation = device["installation_id"]?.jsonPrimitive?.content
+        val deviceId = sessions.values.firstOrNull { it.uid == id.uid && it.device["installation_id"]?.jsonPrimitive?.content == installation }?.deviceId
+            ?: "dev_${++counter}"
+        val product = body["product"]?.jsonPrimitive?.content ?: "cavchat"
+        sessions.values.filter { it.deviceId == deviceId && it.client == client && it.product == product }.forEach { it.active = false }
+        val s = Session("ses_${++counter}", id.uid, deviceId, device["name"]?.jsonPrimitive?.content ?: "device", client, product, device)
+        sessions[s.id] = s
         return Response(201, buildJsonObject {
-            put("link_id", l.id)
-            put("poll_secret", l.secret)
-            put("user_code", l.code)
-            put("verification_url", "$webBase/link")
-            put("verification_url_complete", "$webBase/link?code=${l.code}")
-            put("expires_at", kotlin.time.Instant.fromEpochMilliseconds(l.expiresAt).toString())
-            put("interval", interval)
+            put("session", sessionJson(s))
+            put("device", buildJsonObject { put("id", s.deviceId); put("name", s.deviceName) })
         }.toString())
-    }
-
-    private fun linkPoll(r: Request): Response {
-        pollTimes += now()
-        val body = AccountJson.parseToJsonElement(r.body).jsonObject
-        val l = links.firstOrNull {
-            it.id == body["link_id"]?.jsonPrimitive?.content && it.secret == body["poll_secret"]?.jsonPrimitive?.content
-        } ?: return error(404, "not_found", "unknown link")
-        if (slowDownPolls > 0) {
-            slowDownPolls--
-            return error(429, "slow_down", "polling faster than interval")
-        }
-        if (l.status == "pending" && now() > l.expiresAt) l.status = "expired"
-        return when (l.status) {
-            "approved" -> {
-                l.status = "consumed"
-                val token = "custom_${++counter}"
-                customTokens[token] = l.uid!!
-                val s = sessions.getValue(l.sessionId!!)
-                Response(200, buildJsonObject {
-                    put("status", "approved")
-                    put("custom_token", token)
-                    put("session", sessionJson(s))
-                    put("device", buildJsonObject { put("id", s.deviceId); put("name", s.deviceName) })
-                }.toString())
-            }
-            else -> Response(200, buildJsonObject { put("status", l.status) }.toString())
-        }
-    }
-
-    /** The web's approve/deny; the fake takes `Authorization: Bearer web:<uid>`. */
-    private fun webDecide(r: Request, approve: Boolean): Response {
-        val uid = r.headers["authorization"]?.removePrefix("Bearer web:") ?: return error(401, "unauthenticated", "no token")
-        val code = r.path.removePrefix("/v1/link/").substringBefore('/')
-        val l = links.firstOrNull { it.code.replace("-", "") == code.replace("-", "").uppercase() } ?: return error(404, "not_found", "unknown code")
-        if (now() > l.expiresAt) return error(410, "expired", "expired")
-        if (l.status != "pending") return error(409, "conflict", "link is ${l.status}")
-        if (approve) approve(l.code, uid) else deny(l.code)
-        return Response(200, buildJsonObject { put("status", if (approve) "approved" else "denied") }.toString())
     }
 
     private fun withSession(r: Request, then: (Session) -> Response): Response {
         val token = r.headers["authorization"]?.removePrefix("Bearer ")
         val id = idTokens[token] ?: return error(401, "unauthenticated", "bad token")
         if (id.expiresAt <= now()) return error(401, "unauthenticated", "expired token")
-        val user = users.getValue(id.uid)
+        val user = users[id.uid] ?: return error(401, "unauthenticated", "no such user")
         if (user.tokensValidAfter > id.issuedAt) return error(401, "token_revoked", "signed out everywhere")
         val s = sessions[r.headers["x-cavchat-session"]]
         if (s == null || s.uid != id.uid || !s.active) return error(401, "session_revoked", "This session was signed out.")
@@ -192,7 +145,7 @@ class FakeCloud(private val now: () -> Long, var webBase: String = "https://cavc
         put("device_id", s.deviceId)
         put("device_name", s.deviceName)
         put("client", s.client)
-        put("product", "cavchat")
+        put("product", s.product)
         put("active", s.active)
     }
 
@@ -227,7 +180,7 @@ class FakeCloud(private val now: () -> Long, var webBase: String = "https://cavc
     private fun lookup(r: Request): Response {
         val token = AccountJson.parseToJsonElement(r.body).jsonObject["idToken"]?.jsonPrimitive?.content
         val id = idTokens[token] ?: return firebaseError("INVALID_ID_TOKEN")
-        val u = users.getValue(id.uid)
+        val u = users[id.uid] ?: return firebaseError("USER_NOT_FOUND")
         return Response(200, buildJsonObject {
             put("users", buildJsonArray {
                 add(buildJsonObject {

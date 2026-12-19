@@ -25,30 +25,35 @@ class AccountManagerTest {
         val clock = { start + test.testScheduler.currentTime }
         val fake = FakeCloud(clock)
         val http = fake.httpClient(StandardTestDispatcher(test.testScheduler))
-        val opened = mutableListOf<String>()
-        var openWorks = true
+        val rest = FirebaseAuthRest(http, "KEY", "https://idt.test", "https://sts.test", mapOf("X-Ios-Bundle-Identifier" to "x"))
+        /** Firebase as KMPAuth leaves it after Google or Apple. */
+        val firebase = RestFirebaseSession(rest, clock)
+        val cloud = CloudApi(http, "https://api.test", "macos", "1.0.0")
 
         fun manager() = AccountManager(
-            cloud = CloudApi(http, "https://api.test", "macos", "1.0.0"),
-            auth = FirebaseAuthRest(http, "KEY", "https://idt.test", "https://sts.test", mapOf("X-Ios-Bundle-Identifier" to "x")),
+            cloud = cloud,
+            firebase = firebase,
             store = store,
             device = { DeviceInfo("inst-1", "macos", "  Test Mac  ", "Mac16,1", "macOS 27.2", "1.0.0") },
-            openUrl = { opened += it; openWorks },
             scope = test.backgroundScope,
             appVersion = "1.0.0",
             now = { Instant.fromEpochMilliseconds(clock()) },
+            legacyAuth = rest,
         )
 
         fun calls(path: String) = fake.requests.count { it.path == path }
 
-        /** Signs in through the whole link flow; returns the manager. */
-        fun signedIn(): AccountManager {
+        /** What the Google or Apple button does: the provider's sign-in, then the manager. */
+        suspend fun providerSignIn(m: AccountManager, uid: String = "u1") {
+            firebase.signIn(fake.customToken(uid))
+            m.providerSignedIn()
+        }
+
+        /** Signs in all the way; returns the manager. */
+        suspend fun signedIn(): AccountManager {
             val m = manager()
-            m.startLink()
+            providerSignIn(m)
             test.runCurrent()
-            val code = (m.state.value as AccountState.Linking).userCode
-            fake.approve(code)
-            advance(fake.interval.seconds)
             assertIs<AccountState.SignedIn>(m.state.value)
             return m
         }
@@ -72,42 +77,38 @@ class AccountManagerTest {
     }
 
     @Test
-    fun theDeviceLinkSignsIn() = runTest {
+    fun aProviderSignInOpensThisDevicesSession() = runTest {
         val rig = Rig(this)
         val m = rig.manager()
-        m.startLink()
-        assertEquals(AccountState.Starting, m.state.value)
+        rig.providerSignIn(m)
+        assertEquals(AccountState.Finishing, m.state.value)
         runCurrent()
-
-        val linking = assertIs<AccountState.Linking>(m.state.value)
-        assertEquals("https://cavchat.test/link?code=${linking.userCode}", rig.opened.single())
-        assertTrue(linking.browserOpened)
-        val link = rig.fake.link(linking.userCode)
-        assertEquals("macos", link.client)
-        assertEquals("Test Mac", link.device["name"]!!.toString().trim('"'))
-        assertEquals("inst-1", link.device["installation_id"]!!.toString().trim('"'))
-
-        // pending while nobody approves, one poll per interval
-        rig.advance(3.seconds)
-        rig.advance(3.seconds)
-        assertEquals(2, rig.calls("/v1/link/poll"))
-        assertIs<AccountState.Linking>(m.state.value)
-
-        rig.fake.approve(linking.userCode)
-        rig.advance(3.seconds)
 
         val signedIn = assertIs<AccountState.SignedIn>(m.state.value)
         assertEquals(AccountProfile("Ana", "ana@example.com", null), signedIn.profile)
         assertEquals("A", signedIn.profile.initial)
-        assertEquals(1, rig.calls("/v1/accounts:signInWithCustomToken"))
-        assertEquals("x", rig.fake.requests.first { it.path == "/v1/accounts:signInWithCustomToken" }.headers["x-ios-bundle-identifier"])
-        assertEquals("KEY", rig.fake.requests.first { it.path == "/v1/accounts:signInWithCustomToken" }.query["key"])
-        val stored = assertNotNull(rig.store.value)
-        assertTrue(rig.fake.activeSessions().single().id in stored)
+        assertTrue(m.signedIn)
 
-        // polling stopped
-        rig.advance(1.minutes)
-        assertEquals(3, rig.calls("/v1/link/poll"))
+        // POST /v1/sessions with the ID token, as the web does
+        val open = rig.fake.requests.single { it.path == "/v1/sessions" }
+        assertEquals("POST", open.method)
+        assertTrue(open.headers["authorization"]!!.startsWith("Bearer eyJ"))
+        assertNull(open.headers["x-cavchat-session"])
+        assertEquals("macos", open.headers["x-cavchat-client"])
+        assertEquals("1.0.0", open.headers["x-cavchat-version"])
+        assertTrue("\"client\":\"macos\"" in open.body, open.body)
+        assertTrue("\"product\":\"cavchat\"" in open.body, open.body)
+        val session = rig.fake.activeSessions().single()
+        assertEquals("Test Mac", session.deviceName)
+        assertEquals("inst-1", session.device["installation_id"]!!.toString().trim('"'))
+        assertEquals("macos", session.client)
+
+        // kept: the session and who it is, no Firebase token (those are KMPAuth's)
+        val stored = assertNotNull(rig.store.value)
+        assertTrue(session.id in stored)
+        assertTrue(session.deviceId in stored)
+        assertFalse("eyJ" in stored)
+        assertFalse("refresh_" in stored)
 
         // a new start of the app finds the account without asking anyone
         val before = rig.fake.requests.size
@@ -117,96 +118,96 @@ class AccountManagerTest {
     }
 
     @Test
-    fun declinedExpiredAndCancelledLinksEndSignedOut() = runTest {
+    fun aFailedOrCancelledProviderSignInStaysSignedOut() = runTest {
         val rig = Rig(this)
         val m = rig.manager()
-
-        m.startLink(); runCurrent()
-        rig.fake.deny((m.state.value as AccountState.Linking).userCode)
-        rig.advance(3.seconds)
-        assertEquals(AccountState.SignedOut("The sign-in was declined in the browser."), m.state.value)
-
-        m.startLink(); runCurrent()
-        rig.advance(11.minutes)
-        assertEquals(AccountState.SignedOut(AccountManager.EXPIRED), m.state.value)
+        m.providerFailed(null)
+        assertEquals(AccountState.SignedOut(), m.state.value)
+        m.providerFailed("Couldn't reach Google.")
+        assertEquals(AccountState.SignedOut("Couldn't reach Google."), m.state.value)
         m.dismissNotice()
         assertEquals(AccountState.SignedOut(), m.state.value)
-
-        m.startLink(); runCurrent()
-        assertIs<AccountState.Linking>(m.state.value)
-        val polls = rig.calls("/v1/link/poll")
-        m.cancelLink()
-        assertEquals(AccountState.SignedOut(), m.state.value)
-        rig.advance(1.minutes)
-        assertEquals(polls, rig.calls("/v1/link/poll"))
-        assertNull(rig.store.value)
+        // "signed in" with no Firebase user: nothing to open a session with
+        m.providerSignedIn()
+        assertEquals(AccountState.SignedOut(AccountManager.NOT_FINISHED), m.state.value)
+        assertTrue(rig.fake.requests.isEmpty())
     }
 
     @Test
-    fun slowDownAddsFiveSecondsToTheInterval() = runTest {
-        val rig = Rig(this)
-        rig.fake.slowDownPolls = 1
-        val m = rig.manager()
-        m.startLink(); runCurrent()
-        rig.advance(3.seconds) // slow_down
-        rig.advance(8.seconds) // next poll 8 s later
-        rig.advance(8.seconds)
-        assertEquals(listOf(3_000L, 11_000L, 19_000L), rig.fake.pollTimes.map { it - start })
-        assertIs<AccountState.Linking>(m.state.value)
-    }
-
-    @Test
-    fun aDropOutWhilePollingIsRidden() = runTest {
+    fun aSessionThatCannotOpenSignsOutOfFirebase() = runTest {
         val rig = Rig(this)
         val m = rig.manager()
-        m.startLink(); runCurrent()
-        val code = (m.state.value as AccountState.Linking).userCode
+        rig.firebase.signIn(rig.fake.customToken())
         rig.fake.offline = true
-        rig.advance(9.seconds)
-        assertIs<AccountState.Linking>(m.state.value)
-        rig.fake.offline = false
-        rig.fake.approve(code)
-        rig.advance(3.seconds)
-        assertIs<AccountState.SignedIn>(m.state.value)
-    }
-
-    @Test
-    fun noConnectionAtStartSaysSoAndTheBrowserNeedNotOpen() = runTest {
-        val rig = Rig(this)
-        val m = rig.manager()
-        rig.fake.offline = true
-        m.startLink(); runCurrent()
+        m.providerSignedIn(); runCurrent()
         val out = assertIs<AccountState.SignedOut>(m.state.value)
-        assertTrue(out.notice!!.startsWith("Couldn't reach CavChat"))
+        assertTrue(out.notice!!.startsWith("Couldn't reach CavChat"), out.notice)
+        assertNull(rig.firebase.currentUser())
+        assertNull(rig.store.value)
 
+        // the API refuses the token (the user was deleted meanwhile)
         rig.fake.offline = false
-        rig.openWorks = false
-        m.startLink(); runCurrent()
-        assertFalse(assertIs<AccountState.Linking>(m.state.value).browserOpened)
+        rig.firebase.signIn(rig.fake.customToken())
+        rig.fake.deleteUser("u1")
+        m.providerSignedIn(); runCurrent()
+        assertEquals(AccountState.SignedOut("CavChat couldn't confirm your sign-in. Try again."), m.state.value)
+        assertNull(rig.firebase.currentUser())
+        assertTrue(rig.fake.activeSessions().isEmpty())
     }
 
     @Test
-    fun theIdTokenIsRefreshedWhenLessThanFiveMinutesAreLeft() = runTest {
+    fun cancellingWhileTheSessionOpensSignsOut() = runTest {
         val rig = Rig(this)
-        rig.fake.idTokenLifetimeSeconds = 20 * 60
-        val m = rig.signedIn()
-        val firstToken = rig.store.value!!
+        val m = rig.manager()
+        rig.providerSignIn(m)
+        assertEquals(AccountState.Finishing, m.state.value)
+        m.cancelSignIn()
+        runCurrent()
+        assertEquals(AccountState.SignedOut(), m.state.value)
+        assertNull(rig.store.value)
+        assertNull(rig.firebase.currentUser())
+        assertFalse(m.signedIn)
+    }
 
-        rig.advance(10.minutes)
-        assertTrue(m.heartbeat())
-        assertEquals(0, rig.fake.refreshes) // 10 minutes left: no refresh
+    @Test
+    fun anEarlierVersionsDeviceLinkSignInIsEnded() = runTest {
+        for (expired in listOf(false, true)) {
+            val rig = Rig(this)
+            // what the device link left: its own Firebase tokens and a session
+            val t = rig.rest.signInWithCustomToken(rig.fake.customToken())
+            val opened = rig.cloud.openSession(t.idToken, DeviceInfo("inst-1", "macos", "Mac"))
+            val expiresAt = if (expired) start - 1 else start + 3_600_000
+            rig.store.value = """{"uid":"u1","idToken":"${t.idToken}","refreshToken":"${t.refreshToken}",""" +
+                """"idTokenExpiresAt":$expiresAt,"sessionId":"${opened.session.id}","email":"ana@example.com"}"""
+            val refreshes = rig.fake.refreshes
 
-        rig.advance(6.minutes) // 4 minutes left
-        assertTrue(m.heartbeat())
-        assertEquals(1, rig.fake.refreshes)
-        val hb = rig.fake.requests.last { it.path == "/v1/sessions/current/heartbeat" }
-        assertTrue(hb.headers["authorization"]!!.startsWith("Bearer "))
-        assertFalse(firstToken.contains(hb.headers["authorization"]!!.removePrefix("Bearer ")))
-        assertTrue(rig.store.value!!.contains(hb.headers["authorization"]!!.removePrefix("Bearer ")))
+            val m = rig.manager()
+            assertEquals(AccountState.SignedOut(AccountManager.UPGRADED_NOTICE), m.state.value, "expired=$expired")
+            assertNull(rig.store.value)
+            runCurrent()
+            assertTrue(rig.fake.activeSessions().isEmpty(), "expired=$expired")
+            assertEquals(opened.session.id, rig.fake.requests.single { it.method == "DELETE" }.headers["x-cavchat-session"])
+            assertEquals(if (expired) refreshes + 1 else refreshes, rig.fake.refreshes)
+        }
+    }
 
-        // and the refreshed one is used afterwards
-        assertTrue(m.heartbeat())
-        assertEquals(1, rig.fake.refreshes)
+    @Test
+    fun firebaseAndTheAccountAgreeAtStart() = runTest {
+        // a Firebase user with no account here (a reinstall kept it): signed out of Firebase
+        val rig = Rig(this)
+        rig.firebase.signIn(rig.fake.customToken())
+        val m = rig.manager()
+        runCurrent()
+        assertEquals(AccountState.SignedOut(), m.state.value)
+        assertNull(rig.firebase.currentUser())
+
+        // an account whose Firebase user is gone (its data cleared): signed out with a notice
+        val rig2 = Rig(this)
+        rig2.signedIn()
+        rig2.firebase.signOut()
+        val m2 = rig2.manager()
+        assertEquals(AccountState.SignedOut(AccountManager.REVOKED_NOTICE), m2.state.value)
+        assertNull(rig2.store.value)
     }
 
     @Test
@@ -219,7 +220,6 @@ class AccountManagerTest {
         assertEquals("macos", hb.headers["x-cavchat-client"])
         assertEquals("1.0.0", hb.headers["x-cavchat-version"])
         assertTrue(hb.body.contains("\"app_version\":\"1.0.0\""))
-        assertEquals("macos", rig.fake.requests.first { it.path == "/v1/link/start" }.headers["x-cavchat-client"])
     }
 
     @Test

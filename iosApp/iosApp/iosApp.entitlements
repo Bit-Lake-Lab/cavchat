@@ -5,5 +5,10 @@
 	<!-- On-device models need several GB; without this iOS terminates the app while loading one. -->
 	<key>com.apple.developer.kernel.increased-memory-limit</key>
 	<true/>
+	<!-- Continue with Apple (the App ID needs the Sign in with Apple capability). -->
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
 </dict>
 </plist>

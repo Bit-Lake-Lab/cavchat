@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		65C052E2CB98A8436ABBDC30 /* KotlinMultiplatformLinkedPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 22527188787EB548841BA8CF /* KotlinMultiplatformLinkedPackage */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		7F9328C0166324AA31CE9980 /* CavChat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CavChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -44,6 +48,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				65C052E2CB98A8436ABBDC30 /* KotlinMultiplatformLinkedPackage in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -87,6 +92,9 @@
 				F621DB749E9C02AF72234678 /* iosApp */,
 			);
 			name = iosApp;
+			packageProductDependencies = (
+				22527188787EB548841BA8CF /* KotlinMultiplatformLinkedPackage */,
+			);
 			productName = iosApp;
 			productReference = 7F9328C0166324AA31CE9980 /* CavChat.app */;
 			productType = "com.apple.product-type.application";
@@ -115,6 +123,9 @@
 			);
 			mainGroup = B003D4327606FE60C6E22C07;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B5379FCC9C2FC4DBEB5065B6 /* XCLocalSwiftPackageReference "KotlinMultiplatformLinkedPackage" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 24255BFD5C05FD455A996392 /* Products */;
 			projectDirPath = "";
@@ -371,6 +382,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		B5379FCC9C2FC4DBEB5065B6 /* XCLocalSwiftPackageReference "KotlinMultiplatformLinkedPackage" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = KotlinMultiplatformLinkedPackage;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		22527188787EB548841BA8CF /* KotlinMultiplatformLinkedPackage */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = KotlinMultiplatformLinkedPackage;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 	};
 	rootObject = D08D139F3469A804554798C5 /* Project object */;
