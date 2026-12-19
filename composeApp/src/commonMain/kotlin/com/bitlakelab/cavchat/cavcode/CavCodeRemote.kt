@@ -4,6 +4,7 @@ import com.bitlakelab.cavchat.account.AccountManager
 import com.bitlakelab.cavchat.account.AccountState
 import com.bitlakelab.cavchat.cavcode.api.CavCodeApi
 import com.bitlakelab.cavchat.cavcode.api.RemoteCaller
+import com.bitlakelab.cavchat.cavcode.remote.DirectConfig
 import com.bitlakelab.cavchat.cavcode.remote.HostLookup
 import com.bitlakelab.cavchat.cavcode.remote.RelayTransport
 import com.bitlakelab.cavchat.cavcode.remote.RemoteConnection
@@ -12,7 +13,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -41,6 +44,9 @@ class RemoteHostHandle(val connection: RemoteConnection) {
  * computer that screens share while any of them shows it (closed a little after the last one
  * leaves, so going from a computer to one of its sessions keeps the channel). On Android and
  * iOS the channels close while the app is in the background and reconnect on return.
+ *
+ * With [direct] connections allowed, each connection moves its traffic to a direct path when it
+ * can; [networkChanges] and the return to the foreground make it try again.
  */
 class CavCodeRemote(
     private val account: AccountManager,
@@ -48,6 +54,8 @@ class CavCodeRemote(
     private val transport: RelayTransport,
     private val scope: CoroutineScope,
     private val pauseInBackground: Boolean,
+    private val direct: DirectConfig = DirectConfig.off(),
+    networkChanges: Flow<Unit> = emptyFlow(),
 ) {
     private val _state = MutableStateFlow(HostsState())
     val state: StateFlow<HostsState> = _state.asStateFlow()
@@ -70,6 +78,9 @@ class CavCodeRemote(
                     closeAll(RemoteState.SignedOut)
                 }
             }
+        }
+        scope.launch {
+            networkChanges.collect { synchronizedOpen { open.values.toList() }.forEach { it.handle.connection.onNetworkChanged() } }
         }
     }
 
@@ -107,7 +118,7 @@ class CavCodeRemote(
             existing.closing = null
             return@synchronizedOpen existing.handle
         }
-        val connection = RemoteConnection(host, transport, ::lookup, scope)
+        val connection = RemoteConnection(host, transport, ::lookup, scope, direct = direct)
         val entry = Entry(RemoteHostHandle(connection), users = 1)
         open[host.id] = entry
         if (background && pauseInBackground) connection.pause()

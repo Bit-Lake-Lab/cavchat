@@ -1,0 +1,183 @@
+package com.bitlakelab.cavchat.cavcode.remote
+
+import com.bitlakelab.cavchat.cavcode.MemoryDuplex
+import io.ktor.utils.io.readByteArray
+import io.ktor.utils.io.writeInt
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonNull
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** The parts of direct connections that need no connection: messages, ordering, schedule, crypto. */
+class PathPartsTest {
+    private val offer = SecretBytes(ByteArray(16) { it.toByte() })
+    private val secret = SecretBytes(ByteArray(32) { (100 + it).toByte() })
+
+    @Test
+    fun pathMessagesRoundTripAndHideSecrets() {
+        val o = PathMessage.Offer(offer, secret, 60, listOf(LanCandidate("192.168.0.62", 50731)))
+        val text = Tunnel.encode(o)
+        assertTrue(text.startsWith("""{"t":"path.offer","v":1,"""), text)
+        assertEquals(o, Tunnel.decode(text))
+        assertFalse(secret.bytes().joinToString().let { it in o.toString() })
+        assertEquals("SecretBytes(32 bytes)", secret.toString())
+
+        val messages = listOf(
+            PathMessage.Hello(listOf(PathKind.Lan)),
+            PathMessage.Refused("busy"),
+            PathMessage.Switch(PathKind.Lan, "Y29ubg"),
+            PathMessage.Switch(PathKind.Relay),
+            PathMessage.Lost("Y29ubg", "silent"),
+            PathMessage.Resumed(true),
+            PathMessage.Auth("client"),
+            PathMessage.Ping,
+            PathMessage.Pong,
+        )
+        for (m in messages) assertEquals(m, Tunnel.decode(Tunnel.encode(m)), Tunnel.encode(m))
+        assertEquals("""{"t":"path.hello","v":1,"paths":["lan"]}""", Tunnel.encode(PathMessage.Hello(listOf(PathKind.Lan))))
+        assertEquals("""{"t":"path.switch","v":1,"path":"relay"}""", Tunnel.encode(PathMessage.Switch(PathKind.Relay)))
+        val resume = PathMessage.Resume(offer, ByteArray(32) { 7 })
+        assertEquals(resume, Tunnel.decode(Tunnel.encode(resume)))
+    }
+
+    @Test
+    fun unknownVersionsKindsAndFieldsAreIgnored() {
+        assertNull(Tunnel.decode("""{"t":"path.hello","v":2,"paths":["lan"]}"""))
+        assertNull(Tunnel.decode("""{"t":"path.future","v":1}"""))
+        assertNull(Tunnel.decode("""{"t":"path.switch","v":1,"path":"carrier-pigeon"}"""))
+        // unknown paths in a hello and unknown fields are dropped, the rest is kept
+        assertEquals(PathMessage.Hello(listOf(PathKind.Lan)), Tunnel.decode("""{"t":"path.hello","v":1,"paths":["lan","warp"],"x":1}"""))
+        // an offer with the phase 2 iroh endpoint
+        val withIroh = Tunnel.decode(
+            """{"t":"path.offer","v":1,"offer":"AAECAwQFBgcICQoLDA0ODw","secret":"ZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXp7fH1-f4CBgoM","expires_in":60,"lan":[],""" +
+                """"iroh":{"endpoint_id":"ab","relay_url":null,"direct_addrs":["192.168.0.62:51820"]}}""",
+        )
+        assertIs<PathMessage.Offer>(withIroh)
+        assertEquals(IrohOffer("ab", null, listOf("192.168.0.62:51820")), withIroh.iroh)
+    }
+
+    @Test
+    fun theInboxReadsOnePathAtATimeInOrder() {
+        val inbox = OrderedInbox(limitBytes = 1_000)
+        fun res(id: Int) = TunnelMessage.Res(id, 200, JsonNull)
+        val direct = Leg.Direct("c1")
+        // direct messages before the relay's path.switch wait
+        assertEquals(OrderedInbox.Outcome.Deliver(emptyList()), inbox.accept(direct, res(2), 10))
+        assertEquals(OrderedInbox.Outcome.Deliver(listOf(res(1))), inbox.accept(Leg.Relay, res(1), 10))
+        val sw = PathMessage.Switch(PathKind.Lan, "c1")
+        assertEquals(OrderedInbox.Outcome.Deliver(listOf(sw, res(2))), inbox.accept(Leg.Relay, sw, 10))
+        assertEquals(direct, inbox.reading)
+        // back to the relay, planned: relay messages wait for the direct path.switch
+        assertEquals(OrderedInbox.Outcome.Deliver(emptyList()), inbox.accept(Leg.Relay, res(4), 10))
+        assertEquals(OrderedInbox.Outcome.Deliver(listOf(res(3))), inbox.accept(direct, res(3), 10))
+        val back = PathMessage.Switch(PathKind.Relay)
+        assertEquals(OrderedInbox.Outcome.Deliver(listOf(back, res(4))), inbox.accept(direct, back, 10))
+        assertEquals(Leg.Relay, inbox.reading)
+    }
+
+    @Test
+    fun theInboxOverflowsAndMovesOnALoss() {
+        val inbox = OrderedInbox(limitBytes = 100)
+        assertEquals(OrderedInbox.Outcome.Deliver(emptyList()), inbox.accept(Leg.Direct("c1"), TunnelMessage.Res(1, 200, JsonNull), 60))
+        assertEquals(OrderedInbox.Outcome.Overflow, inbox.accept(Leg.Direct("c1"), TunnelMessage.Res(2, 200, JsonNull), 60))
+        // a loss: reading moves to the relay and what waited from the direct path is dropped
+        assertEquals(emptyList(), inbox.moveTo(Leg.Relay))
+        assertEquals(OrderedInbox.Outcome.Deliver(emptyList()), inbox.accept(Leg.Direct("c1"), TunnelMessage.Res(3, 200, JsonNull), 10))
+        assertEquals(listOf<TunnelMessage>(TunnelMessage.Res(3, 200, JsonNull)), inbox.moveTo(Leg.Direct("c1")))
+    }
+
+    @Test
+    fun askingAgainFollowsTheSchedule() {
+        val n = PathNegotiator(listOf(30_000, 120_000, 600_000))
+        assertEquals(30_000, n.nextRetry())
+        assertEquals(120_000, n.nextRetry())
+        assertEquals(600_000, n.nextRetry())
+        assertNull(n.nextRetry(), "then only a network change or the foreground")
+        assertNull(n.nextRetry())
+        n.onTrigger()
+        assertEquals(30_000, n.nextRetry())
+        n.onConnected()
+        assertEquals(30_000, n.nextRetry(), "a loss after a success starts over")
+        assertFalse(n.hostSilent)
+        n.onSilent()
+        assertTrue(n.hostSilent)
+    }
+
+    @Test
+    fun onlyLocalAddressesAreTried() {
+        val ok = listOf("192.168.0.62", "10.0.2.2", "172.16.0.1", "172.31.255.255", "100.64.0.1", "100.127.1.1", "169.254.1.1", "127.0.0.1", "fd12:3456::1", "fc00::1", "::1")
+        val no = listOf("8.8.8.8", "172.32.0.1", "100.128.0.1", "192.169.0.1", "2001:db8::1", "fe80::1", "example.com", "192.168.0", "192.168.0.256", "1.2.3.4.5", "")
+        ok.forEach { assertTrue(LanCandidates.allowed(it), it) }
+        no.forEach { assertFalse(LanCandidates.allowed(it), it) }
+        val many = (1..12).map { LanCandidate("192.168.0.$it", 5000) } + LanCandidate("192.168.0.1", 5000) + LanCandidate("192.168.0.99", 0)
+        assertEquals((1..8).map { LanCandidate("192.168.0.$it", 5000) }, LanCandidates.usable(many))
+    }
+
+    @Test
+    fun pathKeysPreambleAndProof() = runTest {
+        val conn = ByteArray(16) { (200 + it).toByte() }
+        val keys = PathCrypto.keys(secret, offer, conn, PathKind.Lan)
+        val other = PathCrypto.keys(secret, offer, conn.copyOf().also { it[0] = 1 }, PathKind.Lan)
+        assertFalse(keys.frameC2h.contentEquals(other.frameC2h), "each attempt has its own keys")
+        assertFalse(keys.frameC2h.contentEquals(PathCrypto.keys(secret, offer, conn, PathKind.Iroh).frameC2h), "the kind is in the derivation")
+        val c = keys.clientFrames()
+        val h = keys.hostFrames()
+        assertContentEquals("hi".encodeToByteArray(), h.open(c.seal("hi".encodeToByteArray())))
+        assertContentEquals("yo".encodeToByteArray(), c.open(h.seal("yo".encodeToByteArray())))
+
+        val pre = PathCrypto.preamble(PathKind.Lan, offer, conn)
+        assertEquals(37, pre.size)
+        assertEquals("CVP1", pre.copyOfRange(0, 4).decodeToString())
+        assertEquals(1, pre[4].toInt())
+        assertContentEquals(offer.bytes(), pre.copyOfRange(5, 21))
+        assertContentEquals(conn, pre.copyOfRange(21, 37))
+        assertEquals(3, PathCrypto.preamble(PathKind.Iroh, offer, conn)[4].toInt())
+
+        val key = PathCrypto.resumeKey(secret, offer)
+        val p1 = PathCrypto.resumeProof(key, "ch_1")
+        assertEquals(32, p1.size)
+        assertFalse(p1.contentEquals(PathCrypto.resumeProof(key, "ch_2")))
+        assertTrue(constantTimeEquals(p1, PathCrypto.resumeProof(key, "ch_1")))
+        assertFalse(constantTimeEquals(p1, p1.copyOf(31)))
+    }
+
+    @Test
+    fun framesCheckLengthOrderAndJson() = runTest {
+        val keys = PathCrypto.keys(secret, offer, ByteArray(16), PathKind.Lan)
+        val (a, b) = MemoryDuplex.pair()
+        val client = FrameChannel(a, keys.clientFrames())
+        val host = FrameChannel(b, keys.hostFrames())
+        backgroundScope.launch {
+            client.write(Tunnel.encode(PathMessage.Auth("client")), prefix = PathCrypto.preamble(PathKind.Lan, offer, ByteArray(16)))
+            client.write("""{"t":"req","id":1,"method":"GET","path":"/api/info","query":{},"body":null}""")
+        }
+        assertContentEquals(PathCrypto.preamble(PathKind.Lan, offer, ByteArray(16)), b.input.readByteArray(37))
+        assertEquals(PathMessage.Auth("client"), host.read().message)
+        assertIs<TunnelMessage.Req>(host.read().message)
+
+        // a length out of range closes
+        val (c, d) = MemoryDuplex.pair()
+        backgroundScope.launch {
+            c.output.writeInt(5)
+            c.output.flush()
+        }
+        assertFailsWith<PathProtocolException> { FrameChannel(d, keys.hostFrames()).read() }
+
+        // a frame sealed with another key (or counter) does not open
+        val (e, f) = MemoryDuplex.pair()
+        backgroundScope.launch { FrameChannel(e, keys.hostFrames()).write("""{"t":"path.ping","v":1}""") }
+        assertFailsWith<PathProtocolException> { FrameChannel(f, keys.hostFrames()).read() }
+
+        // a frame that is not a JSON object
+        val (g, i) = MemoryDuplex.pair()
+        backgroundScope.launch { FrameChannel(g, keys.clientFrames()).write("[1,2]") }
+        assertFailsWith<PathProtocolException> { FrameChannel(i, keys.hostFrames()).read() }
+    }
+}

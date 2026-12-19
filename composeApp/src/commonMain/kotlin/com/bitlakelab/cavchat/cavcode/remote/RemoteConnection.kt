@@ -2,10 +2,8 @@ package com.bitlakelab.cavchat.cavcode.remote
 
 import com.bitlakelab.cavchat.cavcode.RemoteHost
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -16,14 +14,11 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlin.concurrent.atomics.AtomicInt
-import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.Clock
@@ -60,8 +55,11 @@ data class RemoteResponse(val status: Int, val body: JsonElement) {
     val ok: Boolean get() = status in 200..299
 }
 
-/** The computer cannot be reached right now (not connected, or the channel ended mid-request). */
-class RemoteUnavailable(message: String) : Exception(message)
+/**
+ * The computer cannot be reached right now (not connected, or the channel ended mid-request).
+ * [retryable]: the request may simply be sent again (the path changed under it).
+ */
+class RemoteUnavailable(message: String, val retryable: Boolean = false) : Exception(message)
 
 /**
  * One computer, kept connected while a screen needs it: the client socket through the relay,
@@ -72,6 +70,10 @@ class RemoteUnavailable(message: String) : Exception(message)
  * registers again (a new host id for the same device), stops on sign-out. Each new channel
  * subscribes to the event stream again; its first event, `server.connected`, tells screens to
  * read the current state again.
+ *
+ * Inside the channel the traffic may move to a direct connection ([DirectConfig], DIRECT.md §3):
+ * [path] says where it goes. While it is on a direct path, a lost relay socket does not stop the
+ * session: it reconnects in the background and resumes the session on the new channel (§3.8).
  */
 @OptIn(ExperimentalAtomicApi::class)
 class RemoteConnection(
@@ -82,6 +84,7 @@ class RemoteConnection(
     private val scope: CoroutineScope,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val eventTypes: List<String> = SESSION_EVENT_TYPES,
+    private val direct: DirectConfig = DirectConfig.off(),
 ) {
     private val _host = MutableStateFlow(initial)
     val host: StateFlow<RemoteHost> = _host.asStateFlow()
@@ -89,15 +92,21 @@ class RemoteConnection(
     private val _state = MutableStateFlow<RemoteState>(RemoteState.Connecting)
     val state: StateFlow<RemoteState> = _state.asStateFlow()
 
+    private val _path = MutableStateFlow<ConnectionPath>(ConnectionPath.Relay)
+
+    /** Where the traffic goes while connected: through the relay, or on a direct path. */
+    val path: StateFlow<ConnectionPath> = _path.asStateFlow()
+
     private val _events = MutableSharedFlow<JsonObject>(extraBufferCapacity = 512)
 
     /** The envelopes of `/api/event`, `server.connected` first on every new channel. */
     val events: SharedFlow<JsonObject> = _events.asSharedFlow()
 
     private val ids = AtomicInt(1)
-    private val channel = MutableStateFlow<Link?>(null)
+    private val session = MutableStateFlow<TunnelSession?>(null)
     private val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     private val paused = MutableStateFlow(false)
+    private val socket = AtomicReference<RelaySocket?>(null)
     private var loop: Job? = null
 
     fun start() {
@@ -114,20 +123,28 @@ class RemoteConnection(
     fun pause() {
         if (paused.value) return
         paused.value = true
-        channel.value?.let { ch -> scope.launch { ch.socket.close(1000, "background") } }
+        socket.load()?.let { s -> scope.launch { s.close(1000, "background") } }
     }
 
+    /** Back in the foreground: reconnects when paused, and asks for a direct path again (§3.7). */
     fun resume() {
+        session.value?.trigger()
         if (!paused.value) return
         paused.value = false
         wake.trySend(Unit)
+    }
+
+    /** The device's network changed: a direct path may be possible now, or no longer (§3.7). */
+    fun onNetworkChanged() {
+        session.value?.trigger()
     }
 
     /** Ends the connection for good; [reason] is the state it is left in ([RemoteState.SignedOut] after a sign-out). */
     fun close(reason: RemoteState = RemoteState.Closed) {
         loop?.cancel()
         loop = null
-        channel.value?.let { ch -> scope.launch { ch.socket.close(1000, "closed") } }
+        endSession()
+        socket.load()?.let { s -> scope.launch { s.close(1000, "closed") } }
         _state.value = reason
     }
 
@@ -142,18 +159,10 @@ class RemoteConnection(
         body: JsonElement = JsonNull,
         connectWait: Long = 15_000,
     ): RemoteResponse {
-        val ch = withTimeoutOrNull(connectWait) { channel.filterNotNull().first() }
+        val s = withTimeoutOrNull(connectWait) { session.filterNotNull().first() }
             ?: throw RemoteUnavailable(unavailableMessage())
         val id = ids.fetchAndAdd(1)
-        val answer = CompletableDeferred<RemoteResponse>()
-        ch.pending[id] = answer
-        try {
-            ch.send(Tunnel.encode(TunnelMessage.Req(id, method, path, query, body)))
-            return withTimeoutOrNull(REQUEST_TIMEOUT) { answer.await() }
-                ?: throw RemoteUnavailable("Your computer did not answer in time.")
-        } finally {
-            ch.pending.remove(id)
-        }
+        return s.request(id, TunnelMessage.Req(id, method, path, query, body), REQUEST_TIMEOUT)
     }
 
     private fun unavailableMessage(): String = when (state.value) {
@@ -166,18 +175,22 @@ class RemoteConnection(
         var attempt = 0
         while (scope.isActive) {
             if (paused.value) {
+                endSession()
                 _state.value = RemoteState.Paused
                 paused.first { !it }
                 attempt = 0
             }
-            if (attempt == 0) _state.value = RemoteState.Connecting
-            when (val end = connectOnce()) {
+            // a session still alive here lives on a direct path without the relay (§3.8)
+            val detached = session.value
+            if (attempt == 0 && detached == null) _state.value = RemoteState.Connecting
+            when (val end = connectOnce(detached)) {
                 End.SignedOut -> {
+                    endSession()
                     _state.value = RemoteState.SignedOut
                     return
                 }
                 End.HostGone -> {
-                    _state.value = RemoteState.HostOffline
+                    if (session.value == null) _state.value = RemoteState.HostOffline
                     if (!awaitHostBack()) return
                     attempt = 0
                 }
@@ -185,7 +198,7 @@ class RemoteConnection(
                 is End.Lost -> {
                     attempt = if (end.wasOpen) 1 else attempt + 1
                     val wait = backoff(attempt)
-                    _state.value = RemoteState.Reconnecting(attempt, now() + wait, end.reason)
+                    if (session.value == null) _state.value = RemoteState.Reconnecting(attempt, now() + wait, end.reason)
                     sleepOrWake(wait)
                 }
             }
@@ -203,6 +216,7 @@ class RemoteConnection(
                     return true
                 }
                 HostLookup.SignedOut -> {
+                    endSession()
                     _state.value = RemoteState.SignedOut
                     return false
                 }
@@ -224,14 +238,14 @@ class RemoteConnection(
         data class Lost(val reason: String, val wasOpen: Boolean) : End
     }
 
-    private suspend fun connectOnce(): End {
+    private suspend fun connectOnce(detached: TunnelSession?): End {
         val host = _host.value
         val hostKey = try {
             B64Url.decode(host.publicKey).also { require(it.size == 65) }
         } catch (e: Exception) {
             return refreshHost("This computer's key is not valid.")
         }
-        val socket = try {
+        val relay = try {
             transport.connect(host.id)
         } catch (e: CancellationException) {
             throw e
@@ -246,48 +260,92 @@ class RemoteConnection(
         } catch (e: Exception) {
             return End.Lost("No connection.", wasOpen = false)
         }
-        var opened: Link? = null
+        socket.store(relay)
+        var opened = false
         try {
-            val keys = RemoteCrypto.generateKeyPair()
-            socket.send(RelayMessages.hello(keys.publicKey))
-            val channelId = withTimeoutOrNull(HELLO_TIMEOUT) {
-                var id: String? = null
-                while (id == null) {
-                    val m = RelayMessages.parse(socket.incoming.receive())
-                    when (RelayMessages.type(m)) {
-                        "opened" -> id = RelayMessages.string(m, "channel") ?: ""
-                        "ping" -> socket.send(RelayMessages.PONG)
-                    }
-                }
-                id
-            } ?: error("no answer to hello")
-            val ch = Link(socket, RemoteCrypto.clientCipher(keys, hostKey))
-            opened = ch
-            channel.value = ch
-            _state.value = RemoteState.Connected(channelId)
-            if (paused.value) socket.close(1000, "background")
-            readLoop(ch)
+            val channel = RelayChannel.open(relay, RemoteCrypto.generateKeyPair(), hostKey, HELLO_TIMEOUT)
+            opened = true
+            val current = attach(channel, detached)
+            _state.value = RemoteState.Connected(channel.id)
+            if (paused.value) relay.close(1000, "background")
+            channel.pump(scope, now, PING_EVERY, SILENCE_LIMIT) { m, size -> current.fromRelay(channel, m, size) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            socket.close(1000, "")
+            relay.close(1000, "")
         } finally {
-            channel.value = null
-            opened?.fail(RemoteUnavailable("The connection to your computer was lost."))
+            socket.compareAndSet(relay, null)
         }
-        if (paused.value) return End.Paused
-        val wasOpen = opened != null
-        return when (socket.closeCode()) {
+        if (paused.value) {
+            endSession()
+            return End.Paused
+        }
+        val code = relay.closeCode()
+        // 4401 signs out and 4410 is the host's choice: both end a direct path too; any other
+        // ending keeps a session that is on a direct path (§3.8)
+        val keep = code != RelayMessages.SESSION_ENDED && code != RelayMessages.CHANNEL_CLOSED &&
+            session.value?.relayLost() == true
+        if (!keep) endSession()
+        return when (code) {
             RelayMessages.SESSION_ENDED -> {
                 lookup(host) // lets the account notice the ended session and sign out
                 End.SignedOut
             }
             RelayMessages.HOST_LEFT -> End.HostGone
-            RelayMessages.CHANNEL_CLOSED -> End.Lost("CavCode closed the connection.", wasOpen)
-            RelayMessages.RESTARTING -> End.Lost("The relay is restarting.", wasOpen)
-            RelayMessages.TIMEOUT -> End.Lost("The connection timed out.", wasOpen)
-            else -> if (wasOpen) End.Lost("The connection was lost.", true) else refreshHost("No connection.")
+            RelayMessages.CHANNEL_CLOSED -> End.Lost("CavCode closed the connection.", opened)
+            RelayMessages.RESTARTING -> End.Lost("The relay is restarting.", opened)
+            RelayMessages.TIMEOUT -> End.Lost("The connection timed out.", opened)
+            else -> if (opened) End.Lost("The connection was lost.", true) else refreshHost("No connection.")
         }
+    }
+
+    /**
+     * The session for a newly opened [channel]: the [detached] one when the host resumes it
+     * (`path.resume` first, §3.8), else a new one that subscribes and asks for a direct path.
+     */
+    private suspend fun attach(channel: RelayChannel, detached: TunnelSession?): TunnelSession {
+        if (detached != null && session.value === detached) {
+            val resume = detached.resumeRequest(channel.id)
+            if (resume != null) {
+                channel.send(Tunnel.encode(resume))
+                val answer = channel.firstMessage(direct.timings.resumeWait)
+                if (answer is PathMessage.Resumed && answer.ok) {
+                    detached.relayBack(channel)
+                    return detached
+                }
+            }
+            // not resumed: the old direct connection closes and this channel starts afresh
+            endSession(RemoteUnavailable(TunnelSession.CHANGED, retryable = true))
+        }
+        val created = TunnelSession(
+            parent = scope,
+            relay = channel,
+            direct = direct,
+            ids = ids,
+            eventTypes = eventTypes,
+            onEvent = { _events.emit(it) },
+            onPath = { _path.value = it },
+            onEnded = ::onSessionEnded,
+        )
+        session.value = created
+        created.start(fresh = true)
+        return created
+    }
+
+    /** A session that lived on a direct path without the relay lost that path too. */
+    private fun onSessionEnded(ended: TunnelSession, reason: String) {
+        if (!session.compareAndSet(ended, null)) return
+        ended.close(RemoteUnavailable(reason, retryable = true))
+        _path.value = ConnectionPath.Relay
+        if (_state.value is RemoteState.Connected) _state.value = RemoteState.Reconnecting(1, now(), reason)
+        wake.trySend(Unit)
+    }
+
+    private fun endSession(error: Exception = RemoteUnavailable(TunnelSession.LOST, retryable = true)) {
+        val s = session.value ?: return
+        if (!session.compareAndSet(s, null)) return
+        s.close(error)
+        _path.value = ConnectionPath.Relay
     }
 
     /** After a refusal: is the host still listed (and under which id)? */
@@ -300,90 +358,6 @@ class RemoteConnection(
         HostLookup.Gone -> End.HostGone
         HostLookup.SignedOut -> End.SignedOut
         is HostLookup.Failed -> End.Lost(reason, wasOpen = false)
-    }
-
-    private suspend fun readLoop(ch: Link) {
-        val lastSeen = AtomicLong(now())
-        val keepalive = scope.launch {
-            while (isActive) {
-                delay(PING_EVERY)
-                if (now() - lastSeen.load() > SILENCE_LIMIT) {
-                    ch.socket.close(1000, "silent")
-                    return@launch
-                }
-                runCatching { ch.socket.send(RelayMessages.PING) }
-            }
-        }
-        val events = ids.fetchAndAdd(1)
-        ch.eventsId = events
-        try {
-            ch.send(Tunnel.encode(subscription(events)))
-            val frags = Fragments.Reassembler()
-            for (text in ch.socket.incoming) {
-                lastSeen.store(now())
-                val m = RelayMessages.parse(text)
-                when (RelayMessages.type(m)) {
-                    "ping" -> ch.socket.send(RelayMessages.PONG)
-                    "data" -> {
-                        val payload = RelayMessages.string(m, "payload") ?: continue
-                        // a frame that does not open ends the channel (the contract's rule)
-                        val plain = ch.cipher.open(B64Url.decode(payload)).decodeToString()
-                        var message = Tunnel.decode(plain) ?: continue
-                        if (message is TunnelMessage.Frag) {
-                            val whole = frags.accept(message) ?: continue
-                            message = Tunnel.decode(whole) ?: continue
-                        }
-                        handle(ch, message)
-                    }
-                }
-            }
-        } finally {
-            keepalive.cancel()
-        }
-    }
-
-    private suspend fun handle(ch: Link, m: TunnelMessage) {
-        when (m) {
-            is TunnelMessage.Res -> {
-                ch.pending[m.id]?.complete(RemoteResponse(m.status, m.body))
-                // the stream could not be opened: try again in a moment
-                if (m.id == ch.eventsId) resubscribe(ch, 2_000)
-            }
-            is TunnelMessage.Evt -> if (m.id == ch.eventsId) (m.data as? JsonObject)?.let { _events.emit(it) }
-            is TunnelMessage.End -> if (m.id == ch.eventsId && m.reason != "unsub") resubscribe(ch, 1_000)
-            else -> Unit
-        }
-    }
-
-    private fun resubscribe(ch: Link, after: Long) {
-        scope.launch {
-            delay(after)
-            if (channel.value !== ch) return@launch
-            val id = ids.fetchAndAdd(1)
-            ch.eventsId = id
-            runCatching { ch.send(Tunnel.encode(subscription(id))) }
-        }
-    }
-
-    private fun subscription(id: Int) = TunnelMessage.Sub(id, "/api/event", Tunnel.query("types" to eventTypes))
-
-    /** One open channel: the socket, its cipher, the requests waiting for an answer. */
-    private class Link(val socket: RelaySocket, val cipher: FrameCipher) {
-        val pending = ConcurrentMap<Int, CompletableDeferred<RemoteResponse>>()
-        private val sending = Mutex()
-        var eventsId = 0
-
-        /** Encrypts and sends [text], as fragments when it is long; fragments go together. */
-        suspend fun send(text: String) = sending.withLock {
-            for (part in Fragments.split(text)) {
-                val payload = cipher.seal(part.encodeToByteArray())
-                socket.send(RelayMessages.data(payload))
-            }
-        }
-
-        fun fail(e: Exception) {
-            pending.values().forEach { it.completeExceptionally(e) }
-        }
     }
 
     companion object {
@@ -430,4 +404,14 @@ internal class ConcurrentMap<K, V> {
     operator fun set(k: K, v: V) = update { it + (k to v) }
     fun remove(k: K) = update { it - k }
     fun values(): Collection<V> = ref.load().values
+    fun keys(): Set<K> = ref.load().keys
+
+    /** Removes [k] and returns what it held, atomically. */
+    fun take(k: K): V? {
+        while (true) {
+            val current = ref.load()
+            val v = current[k] ?: return null
+            if (ref.compareAndSet(current, current - k)) return v
+        }
+    }
 }
