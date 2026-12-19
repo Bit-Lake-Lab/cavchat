@@ -60,45 +60,89 @@ object EnsureArgs {
     const val UPDATE = "cavchat.update"
 }
 
+/** What [SdkMeshClient] uses of the SDK's `CavsMesh` (an interface, so tests can stand in for it). */
+interface EmbeddedMesh : AutoCloseable {
+    val runtimeVersion: String
+    suspend fun catalog(): List<RemoteModel>
+    fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent>
+    suspend fun installed(): List<InstalledModel>
+    suspend fun remove(model: String): Long
+    suspend fun unload(model: String)
+    suspend fun chat(model: String, request: ChatRequest): ChatResponse
+    fun chatStream(model: String, request: ChatRequest): Flow<ChatEvent>
+    suspend fun transcribe(model: String, wav: ByteArray, language: String?, timestamps: Boolean): Transcript
+    suspend fun speak(model: String, text: String, voice: String?, speed: Float): Speech
+    suspend fun resetSession(session: String)
+    suspend fun deviceInfo(): DeviceInfo
+
+    /** The SDK's own. */
+    class Sdk(private val mesh: CavsMesh) : EmbeddedMesh {
+        override val runtimeVersion: String get() = CavsMesh.runtimeVersion
+        override suspend fun catalog() = mesh.catalog()
+        override fun ensure(model: String, options: EnsureOptions) = mesh.ensure(model, options)
+        override suspend fun installed() = mesh.installed()
+        override suspend fun remove(model: String) = mesh.remove(model)
+        override suspend fun unload(model: String) = mesh.unload(model)
+        override suspend fun chat(model: String, request: ChatRequest) = mesh.chat(model, request)
+        override fun chatStream(model: String, request: ChatRequest) = mesh.chatStream(model, request)
+        override suspend fun transcribe(model: String, wav: ByteArray, language: String?, timestamps: Boolean) =
+            mesh.transcribe(model, wav, language, timestamps)
+        override suspend fun speak(model: String, text: String, voice: String?, speed: Float) = mesh.speak(model, text, voice, speed)
+        override suspend fun resetSession(session: String) = mesh.resetSession(session)
+        override suspend fun deviceInfo() = mesh.deviceInfo()
+        override fun close() = mesh.close()
+    }
+}
+
 /**
  * The runtime embedded in the app (phones): a thin pass-through to the SDK, which also reports
  * what it does as [RuntimeEvent]s, since nothing else uses its store.
+ *
+ * The app names models by catalog id; the SDK by the exact string `ensure` was given, which is
+ * the hub's reference with its version (`pocket-tts-100m` → `pocket-tts-en@v1`): it installs and
+ * readies a model under that string, and every later call must use it.
  */
 class SdkMeshClient(
-    private val mesh: CavsMesh,
+    private val mesh: EmbeddedMesh,
     /**
-     * Catalog id → the reference the source has it under (`pocket-tts-100m` → `pocket-tts-en@v1`):
-     * the app names models by id, the embedded runtime by reference. Ids missing here are
-     * references already (catalogs before the unified one).
+     * Catalog id → the reference the source has it under. Ids missing here are references
+     * already (catalogs before the unified one).
      */
     private val refs: () -> Map<String, String> = { emptyMap() },
 ) : MeshClient {
+    constructor(mesh: CavsMesh, refs: () -> Map<String, String> = { emptyMap() }) : this(EmbeddedMesh.Sdk(mesh), refs)
+
     override val kind = "cavs-mesh"
-    override val runtimeVersion: String get() = CavsMesh.runtimeVersion
+    override val runtimeVersion: String get() = mesh.runtimeVersion
 
     private val local = LocalRuntimeEvents { installed() }
 
-    /** The reference to fetch: with its version, so a new one in the catalog is a new download. */
+    /** The string the SDK knows [id] by: the reference with its version, so a new one is a new download. */
     private fun ref(id: String) = refs()[id] ?: id
-
-    /** The name the runtime keeps a model under: the reference without its version. */
-    private fun name(id: String) = ModelRefs.name(ref(id))
 
     override suspend fun catalog() = mesh.catalog()
     override fun ensure(model: String, options: EnsureOptions) =
         mesh.ensure(ref(model), options.copy(engineArgs = options.engineArgs - EnsureArgs.UPDATE)).reported(model, local)
+
+    /** Installed models under their catalog ids (any version of a reference is its entry's). */
     override suspend fun installed() = mesh.installed().let { list ->
         val ids = refs().entries.associate { (id, r) -> ModelRefs.name(r) to id }
         list.map { m -> ids[ModelRefs.name(m.model)]?.let { m.copy(model = it) } ?: m }
     }
-    override suspend fun remove(model: String) = mesh.remove(name(model)).also { local.installedChanged() }
-    override suspend fun unload(model: String) = mesh.unload(name(model)).also { local.installedChanged() }
-    override suspend fun chat(model: String, request: ChatRequest) = mesh.chat(name(model), request)
-    override fun chatStream(model: String, request: ChatRequest) = mesh.chatStream(name(model), request)
+
+    /** Removes [model] under every reference it is installed as (an older version, a bare name). */
+    override suspend fun remove(model: String): Long {
+        val name = ModelRefs.name(ref(model))
+        val keys = mesh.installed().map { it.model }.filter { ModelRefs.name(it) == name }.ifEmpty { listOf(ref(model)) }
+        return keys.sumOf { mesh.remove(it) }.also { local.installedChanged() }
+    }
+    override suspend fun unload(model: String) = mesh.unload(ref(model)).also { local.installedChanged() }
+    override suspend fun chat(model: String, request: ChatRequest) = mesh.chat(ref(model), request)
+    override fun chatStream(model: String, request: ChatRequest) = mesh.chatStream(ref(model), request)
     override suspend fun transcribe(model: String, wav: ByteArray, language: String?, timestamps: Boolean) =
-        mesh.transcribe(name(model), wav, language, timestamps)
+        mesh.transcribe(ref(model), wav, language, timestamps)
     override suspend fun speak(model: String, text: String, voice: String?, speed: Float) =
-        mesh.speak(name(model), text, voice, speed)
+        mesh.speak(ref(model), text, voice, speed)
     override suspend fun resetSession(session: String) = mesh.resetSession(session)
     override suspend fun deviceInfo() = mesh.deviceInfo()
     override fun events() = local.stream()
