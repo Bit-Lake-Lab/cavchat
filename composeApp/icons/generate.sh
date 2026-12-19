@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Derives every platform icon from the three masters in this folder (see README.md).
+# Derives every platform icon from the masters in this folder (see README.md).
 # Needs ImageMagick 7 (`magick`) and macOS's `iconutil` (for the .icns).
 #
 #   composeApp/icons/generate.sh
@@ -9,9 +9,10 @@ here="$(cd "$(dirname "$0")" && pwd)"
 app="$here/.."
 res="$app/src/androidMain/res"
 ios="$app/../iosApp/iosApp/Assets.xcassets/AppIcon.appiconset"
-icon="$here/cavchat-icon.png"      # full-bleed, opaque, 1024 px
-mark="$here/cavchat-mark.png"      # the symbol on transparency, 1024 px
-mono="$here/cavchat-mark-mono.png" # white silhouette on transparency, 1024 px
+icon="$here/cavchat-icon.png"              # the app icon: full-bleed on white, opaque, 1024 px
+graphite="$here/cavchat-icon-graphite.png" # the same on graphite: only the in-app logo, 1024 px
+mark="$here/cavchat-mark.png"              # the symbol on transparency, 1024 px
+mono="$here/cavchat-mark-mono.png"         # white silhouette on transparency, 1024 px
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 
@@ -47,20 +48,21 @@ magick "$out/desktop-1024.png" -resize 512x512 "$here/cavchat-desktop.png"
 magick "$out/desktop-1024.png" -resize 512x512 "$app/src/desktopMain/resources/cavchat-icon.png"
 
 # --- iOS: one 1024 px icon, opaque (the system applies its mask) -----------------------------
-magick "$icon" -resize 1024x1024 -background black -alpha remove -alpha off "PNG24:$ios/app-icon-1024.png"
+magick "$icon" -resize 1024x1024 -background white -alpha remove -alpha off "PNG24:$ios/app-icon-1024.png"
 
 # --- Play Store listing: 512 px, full square (Play applies its mask) -------------------------
 magick "$icon" -resize 512x512 -alpha off "PNG24:$here/cavchat-play-store-512.png"
 
-# --- in-app: the sidebar's logo ---------------------------------------------------------------
-magick "$icon" -resize 128x128 -alpha off "PNG24:$app/src/commonMain/composeResources/drawable/app_icon.png"
+# --- in-app: the logo in the sidebar and the sign-in dialog (`AppMark`), still the graphite tile -
+magick "$graphite" -resize 128x128 -alpha off "PNG24:$app/src/commonMain/composeResources/drawable/app_icon.png"
 
 # --- Android -----------------------------------------------------------------------------------
 # Adaptive icon (API 26+): foreground and monochrome are the 108 dp canvas with the mark master
 # at 66 % of it, so the farthest points of the symbol (the star's tips, on the axes; the top one
 # is 360 px from the centre of the 1024 px master) stay inside the 66 dp safe circle, at 25 dp; the
-# background is drawable/ic_launcher_background.xml (the icon's graphite radial gradient).
-# Legacy and round icons (launchers that ignore adaptive icons): the full icon, masked.
+# background is drawable/ic_launcher_background.xml (plain white, as the icon's background).
+# Legacy and round icons (launchers that ignore adaptive icons): the full icon, masked to a rounded
+# square and to a circle (white with the symbol).
 for d in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   name=${d%%:*}; scale=${d##*:}
   fg=$(awk "BEGIN { printf \"%d\", 108 * $scale }")
