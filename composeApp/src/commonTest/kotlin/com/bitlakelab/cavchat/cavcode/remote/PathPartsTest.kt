@@ -1,6 +1,7 @@
 package com.bitlakelab.cavchat.cavcode.remote
 
 import com.bitlakelab.cavchat.cavcode.MemoryDuplex
+import com.bitlakelab.cavchat.ui.cavcode.pathLabel
 import io.ktor.utils.io.readByteArray
 import io.ktor.utils.io.writeInt
 import kotlinx.coroutines.launch
@@ -118,6 +119,13 @@ class PathPartsTest {
         no.forEach { assertFalse(LanCandidates.allowed(it), it) }
         val many = (1..12).map { LanCandidate("192.168.0.$it", 5000) } + LanCandidate("192.168.0.1", 5000) + LanCandidate("192.168.0.99", 0)
         assertEquals((1..8).map { LanCandidate("192.168.0.$it", 5000) }, LanCandidates.usable(many))
+    }
+
+    @Test
+    fun pathLabels() {
+        assertEquals("Through CavChat", pathLabel(ConnectionPath.Relay))
+        assertEquals("Direct · this network", pathLabel(ConnectionPath.Direct(PathKind.Lan, Reach.ThisNetwork)))
+        assertEquals("Direct · internet", pathLabel(ConnectionPath.Direct(PathKind.Iroh, Reach.Internet)))
     }
 
     @Test

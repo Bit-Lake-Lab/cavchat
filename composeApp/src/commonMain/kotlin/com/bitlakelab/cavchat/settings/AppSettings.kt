@@ -57,4 +57,9 @@ data class AppSettings(
     /** The name and email typed in "Report a problem" last time, offered again (signed out only). */
     val reportName: String = "",
     val reportEmail: String = "",
+    /**
+     * CavCode: move a computer's traffic to a direct connection when one is possible (the same
+     * network), instead of keeping it on the relay. Still end-to-end encrypted.
+     */
+    val directConnections: Boolean = true,
 )

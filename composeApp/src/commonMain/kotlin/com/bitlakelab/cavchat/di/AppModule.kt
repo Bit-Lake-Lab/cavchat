@@ -21,6 +21,10 @@ import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
@@ -107,14 +111,23 @@ val appModule = module {
     single {
         val cloud = get<com.bitlakelab.cavchat.account.CloudApi>()
         val account = get<com.bitlakelab.cavchat.account.AccountManager>()
+        val settings = get<SettingsRepository>()
+        val scope = get<CoroutineScope>(APP_SCOPE)
+        // direct connections on the local network, while Settings allows them (DIRECT.md §3)
+        val direct = com.bitlakelab.cavchat.cavcode.remote.DirectConfig(
+            enabled = settings.settings.map { it.directConnections }.stateIn(scope, SharingStarted.Eagerly, settings.settings.value.directConnections),
+            paths = listOf(com.bitlakelab.cavchat.cavcode.remote.LanPath(com.bitlakelab.cavchat.cavcode.remote.KtorStreamConnector())),
+        )
         com.bitlakelab.cavchat.cavcode.CavCodeRemote(
             account = account,
             hosts = { account.authorizedOrThrow { auth -> cloud.remoteHosts(auth) } },
             transport = com.bitlakelab.cavchat.cavcode.remote.KtorRelayTransport(
                 com.bitlakelab.cavchat.cavcode.remote.relayHttpClient(), cloud,
             ) { account.authorized { it } },
-            scope = get(APP_SCOPE),
+            scope = scope,
             pauseInBackground = get<com.bitlakelab.cavchat.account.AccountPlatform>().client in setOf("android", "ios"),
+            direct = direct,
+            networkChanges = getOrNull<com.bitlakelab.cavchat.platform.NetworkMonitor>()?.changes() ?: emptyFlow(),
         )
     }
     // "Report a problem": tickets for Bit Lake Lab Support; nothing is sent until the user sends one
