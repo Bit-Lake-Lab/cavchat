@@ -39,7 +39,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The app's frame on a wide window: the sidebar's history, its actions and its search. */
+/** The app's frame on a wide window: the sidebar's history, its actions, its search and the account. */
 @OptIn(ExperimentalTestApi::class)
 class ShellUiTest {
     @AfterTest
@@ -89,6 +89,10 @@ class ShellUiTest {
         // no tools in the sidebar: the chats, CavCode and a new chat
         assertTrue(onAllNodesWithText("All tools").fetchSemanticsNodes().isEmpty())
         onNodeWithTag("nav-cavcode").assertExists()
+        // the account at the foot: signed out, "Sign in"
+        onNodeWithTag("account-row").assertExists()
+        onNodeWithText("Sign in").assertExists()
+        assertTrue(onAllNodesWithText("Settings").fetchSemanticsNodes().isEmpty()) // Settings lives in the account menu
         onNodeWithTag("new-chat").performClick()
         waitForIdle()
         assertEquals(3, store.listAll().size)

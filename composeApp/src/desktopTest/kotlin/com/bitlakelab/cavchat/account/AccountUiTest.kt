@@ -6,8 +6,9 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.lifecycle.Lifecycle
@@ -42,7 +43,7 @@ import kotlin.test.assertTrue
  * Settings → Account in the real app shell, against [MockCloudServer]: the Google and Apple
  * buttons, a failed sign-in's notice, signed in (the provider's part done with a custom token,
  * as KMPAuth would leave it), sign out. With `CAVCHAT_SHOTS=DIR` in the environment it also
- * saves a picture of each state.
+ * saves a picture of each state. The sidebar's account menu, signed out and in, the same way.
  */
 @OptIn(ExperimentalTestApi::class)
 class AccountUiTest {
@@ -58,16 +59,24 @@ class AccountUiTest {
     private fun ComposeUiTest.shot(name: String) {
         val dir = (System.getProperty("cavchat.shots") ?: System.getenv("CAVCHAT_SHOTS"))?.takeIf { it.isNotBlank() } ?: return
         waitForIdle()
-        ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "$name.png").apply { parentFile.mkdirs() })
+        // a menu or a dialog is a root of its own over the window's: draw them in order
+        val layers = onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().indices.map {
+            onAllNodes(androidx.compose.ui.test.isRoot())[it].captureToImage().toAwtImage()
+        }
+        val out = java.awt.image.BufferedImage(layers[0].width, layers[0].height, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        out.createGraphics().apply { layers.forEach { drawImage(it, 0, 0, null) }; dispose() }
+        ImageIO.write(out, "png", File(dir, "$name.png").apply { parentFile.mkdirs() })
     }
 
-    @Test
-    fun signInAndOutFromSettings() = runComposeUiTest {
+    private data class Started(val dir: String, val firebase: CustomTokenSession, val account: AccountManager)
+
+    /** The real app on [route], its account against the mock server. */
+    private fun ComposeUiTest.start(route: Route): Started {
         val dir = Files.createTempDirectory("cavchat-account-ui").toString()
         System.setProperty("cavchat.dataDir", dir)
         File(dir, "settings.json").writeText("""{"engineMode":"Demo"}""")
         val values = mapOf("account-api" to server.url, "account-web" to server.url, "account-firebase" to server.url)
-        initKoin(desktopModule, LaunchOptions(route = Route.Settings, engine = EngineMode.Demo, values = values))
+        initKoin(desktopModule, LaunchOptions(route = route, engine = EngineMode.Demo, values = values))
         val koin = KoinPlatform.getKoin()
         val endpoints = koin.get<AccountEndpoints>()
         val http = koin.get<io.ktor.client.HttpClient>()
@@ -103,6 +112,12 @@ class AccountUiTest {
             CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner) { App() }
         }
 
+        return Started(dir, firebase, account)
+    }
+
+    @Test
+    fun signInAndOutFromSettings() = runComposeUiTest {
+        val (dir, firebase, account) = start(Route.Settings)
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTagExists("account-google") }
         onNodeWithText("Optional. Your conversations never leave this device.", substring = true).assertExists()
         onNodeWithText("Continue with Google").assertExists()
@@ -121,8 +136,8 @@ class AccountUiTest {
         kotlinx.coroutines.runBlocking { firebase.signIn(server.fake { it.customToken() }) }
         account.providerSignedIn()
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTagExists("account-sign-out") }
-        onNodeWithText("Ana").assertExists()
-        onNodeWithText("ana@example.com").assertExists()
+        onAllNodesWithText("Ana").onFirst().assertExists()
+        onAllNodesWithText("ana@example.com").onFirst().assertExists()
         onNodeWithText("Manage devices and sessions").assertExists()
         shot("account-signed-in")
         assertTrue(File(dir, "account.json").isFile)
@@ -138,6 +153,52 @@ class AccountUiTest {
         waitUntil(timeoutMillis = 10_000) { firebase.currentUser() == null }
     }
 
+    @Test
+    fun signInAndOutFromTheSidebarsAccountMenu() = runComposeUiTest {
+        val started = start(Route.Home)
+        val account = started.account
+
+        // signed out: "Sign in" at the foot of the sidebar, and a menu with sign in and Settings
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTagExists("account-row") }
+        onNodeWithTag("account-row").assertExists()
+        onNodeWithText("Sign in").assertExists()
+        onNodeWithTag("account-row").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("account-menu-sign-in") }
+        onNodeWithTag("account-menu-settings").assertExists()
+        assertTrue(!onAllNodesWithTagExists("account-menu-sign-out"))
+        shot("account-menu-signed-out")
+
+        // sign in opens Google and Apple
+        onNodeWithTag("account-menu-sign-in").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("sign-in-dialog") }
+        onNodeWithTag("account-google").assertExists()
+        onNodeWithTag("account-apple").assertExists()
+        shot("account-sign-in-dialog")
+
+        // the provider's part done: the dialog closes, the row shows who is signed in
+        kotlinx.coroutines.runBlocking { started.firebase.signIn(server.fake { it.customToken() }) }
+        account.providerSignedIn()
+        waitUntil(timeoutMillis = 10_000) { !onAllNodesWithTagExists("sign-in-dialog") && onAllNodesWithText("Ana").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("avatar-initial", useUnmergedTree = true).assertExists()
+        onNodeWithTag("account-row").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("account-menu-sign-out") }
+        onNodeWithTag("account-menu-settings").assertExists()
+        assertTrue(!onAllNodesWithTagExists("account-menu-sign-in"))
+        shot("account-menu-signed-in")
+
+        // sign out from the menu
+        onNodeWithTag("account-menu-sign-out").performClick()
+        waitUntil(timeoutMillis = 10_000) { account.state.value is AccountState.SignedOut }
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("Sign in").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(!File(started.dir, "account.json").exists())
+
+        // Settings from the menu
+        onNodeWithTag("account-row").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("account-menu-settings") }
+        onNodeWithTag("account-menu-settings").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("account-google") }
+    }
+
     private fun ComposeUiTest.onAllNodesWithTagExists(tag: String) =
-        onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+        onAllNodes(androidx.compose.ui.test.hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 }

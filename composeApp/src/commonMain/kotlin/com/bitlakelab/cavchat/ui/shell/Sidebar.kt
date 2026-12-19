@@ -31,7 +31,6 @@ import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -136,7 +135,13 @@ fun Sidebar(nav: Navigator, shell: ShellController, modifier: Modifier = Modifie
         )
         SearchField(query, { query = it }, shell.searchRequests, hint = if (touch) null else (if (shortcutUsesMeta) "⌘K" else "Ctrl+K"))
         Spacer(Modifier.height(4.dp))
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 8.dp)) {
+        // CavCode: the account's computers and their sessions, beside the chats
+        SidebarRow(
+            "CavCode", Icons.Outlined.Terminal,
+            selected = top == Route.CavCode || top is Route.CavCodeHost || top is Route.CavCodeSession,
+            onClick = { go(Route.CavCode) }, modifier = Modifier.testTag("nav-cavcode"),
+        )
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("chat-history"), contentPadding = PaddingValues(bottom = 8.dp)) {
             if (query.isBlank()) {
                 val groups = HistoryGroups.group(history, nowMs())
                 if (groups.isEmpty()) {
@@ -150,26 +155,22 @@ fun Sidebar(nav: Navigator, shell: ShellController, modifier: Modifier = Modifie
                 groups.forEach { g ->
                     item(key = "g-" + g.label) { SectionLabel(g.label) }
                     items(g.items, key = { "c-" + it.id }) { s ->
-                        ChatRow(s, s.id == current, touch, { openChat(s) }, { renaming = s }, { store.sessions.setPinned(s, !s.pinned) }, { deleting = s })
+                        ChatRow(s, s.id == current && top == Route.Home, touch, { openChat(s) }, { renaming = s }, { store.sessions.setPinned(s, !s.pinned) }, { deleting = s })
                     }
                 }
             } else {
                 val found = HistoryGroups.search(history, query)
                 item(key = "results") { SectionLabel(if (found.isEmpty()) "No chats match" else "Results") }
                 items(found, key = { "r-" + it.id }) { s ->
-                    ChatRow(s, s.id == current, touch, { openChat(s) }, { renaming = s }, { store.sessions.setPinned(s, !s.pinned) }, { deleting = s })
+                    ChatRow(s, s.id == current && top == Route.Home, touch, { openChat(s) }, { renaming = s }, { store.sessions.setPinned(s, !s.pinned) }, { deleting = s })
                 }
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Column(Modifier.padding(vertical = 6.dp)) {
-            SidebarRow(
-                "CavCode", Icons.Outlined.Terminal,
-                selected = top == Route.CavCode || top is Route.CavCodeHost || top is Route.CavCodeSession,
-                onClick = { go(Route.CavCode) }, modifier = Modifier.testTag("nav-cavcode"),
-            )
-            SidebarRow("Settings", Icons.Outlined.Settings, selected = top == Route.Settings, onClick = { go(Route.Settings) }, modifier = Modifier.testTag("nav-settings"))
-        }
+        com.bitlakelab.cavchat.ui.account.AccountRow(
+            onOpenSettings = { go(Route.Settings) },
+            modifier = Modifier.padding(vertical = 6.dp),
+        )
     }
     }
 
