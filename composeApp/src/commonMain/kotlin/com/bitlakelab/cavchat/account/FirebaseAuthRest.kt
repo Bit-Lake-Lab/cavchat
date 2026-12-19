@@ -60,8 +60,10 @@ private data class FirebaseErrorDetail(val message: String = "")
 
 /**
  * Firebase Authentication over REST (Identity Toolkit and Secure Token), with the platform's
- * public API key: no Firebase SDK in the app. [extraHeaders] are what the key's app restriction
- * checks (Android package and certificate, iOS bundle id).
+ * public API key. The app signs in through KMPAuth ([KmpAuthSession]); this is what ends a
+ * sign-in kept by an earlier version (the device link, which held its own tokens), and the
+ * custom-token sign-in the tests use. [extraHeaders] are what the key's app restriction checks
+ * (Android package and certificate, iOS bundle id).
  */
 class FirebaseAuthRest(
     private val http: HttpClient,

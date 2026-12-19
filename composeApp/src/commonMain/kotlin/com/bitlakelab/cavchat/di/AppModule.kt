@@ -72,21 +72,21 @@ val appModule = module {
         val endpoints = get<com.bitlakelab.cavchat.account.AccountEndpoints>()
         val http = get<HttpClient>()
         val settings = get<SettingsRepository>()
-        val actions = get<com.bitlakelab.cavchat.platform.PlatformActions>()
         val store = p.secureStore
         // An account without this installation's id is a previous install's (iOS keeps the
         // Keychain when the app is removed, not its settings): forget it.
         if (settings.settings.value.installationId.isBlank()) runCatching { if (store.read() != null) store.clear() }
+        com.bitlakelab.cavchat.account.ensureSignInConfigured()
         com.bitlakelab.cavchat.account.AccountManager(
             cloud = com.bitlakelab.cavchat.account.CloudApi(http, endpoints.api, p.client, com.bitlakelab.cavchat.AppInfo.VERSION),
-            auth = com.bitlakelab.cavchat.account.FirebaseAuthRest(
-                http, p.firebaseApiKey, endpoints.identityToolkit, endpoints.secureToken, p.firebaseHeaders,
-            ),
+            firebase = com.bitlakelab.cavchat.account.KmpAuthSession,
             store = store,
             device = { p.device(settings.installationId(), com.bitlakelab.cavchat.AppInfo.VERSION) },
-            openUrl = actions::openUrl,
             scope = get(APP_SCOPE),
             appVersion = com.bitlakelab.cavchat.AppInfo.VERSION,
+            legacyAuth = com.bitlakelab.cavchat.account.FirebaseAuthRest(
+                http, p.firebaseApiKey, endpoints.identityToolkit, endpoints.secureToken, p.firebaseHeaders,
+            ),
         )
     }
     single { com.bitlakelab.cavchat.feature.voice.VoiceService(get(), get(), get(), get(), get(), get(), get(APP_SCOPE)) }

@@ -34,5 +34,20 @@
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>GIDClientID</key>
+	<string>69703539012-h0linb8o64olpjtko0n8voet6lms72rt.apps.googleusercontent.com</string>
+	<key>GIDServerClientID</key>
+	<string>69703539012-267mhookqq0kp0h1lbur25ee474ce8tb.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>google-sign-in</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.69703539012-h0linb8o64olpjtko0n8voet6lms72rt</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

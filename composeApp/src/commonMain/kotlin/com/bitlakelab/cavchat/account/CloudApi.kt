@@ -37,29 +37,11 @@ data class DeviceInfo(
 }
 
 @Serializable
-internal data class LinkStartRequest(val client: String, val device: DeviceInfo)
+internal data class OpenSessionRequest(val client: String, val product: String, val device: DeviceInfo)
 
+/** `POST /v1/sessions`: the session opened for this device, and the device as the account lists it. */
 @Serializable
-data class LinkStart(
-    @SerialName("link_id") val linkId: String,
-    @SerialName("poll_secret") val pollSecret: String,
-    @SerialName("user_code") val userCode: String,
-    @SerialName("verification_url") val verificationUrl: String,
-    @SerialName("verification_url_complete") val verificationUrlComplete: String,
-    @SerialName("expires_at") val expiresAt: String,
-    val interval: Int = 5,
-)
-
-@Serializable
-internal data class LinkPollRequest(@SerialName("link_id") val linkId: String, @SerialName("poll_secret") val pollSecret: String)
-
-@Serializable
-data class LinkPoll(
-    val status: String,
-    @SerialName("custom_token") val customToken: String? = null,
-    val session: CloudSession? = null,
-    val device: CloudDevice? = null,
-)
+data class OpenedSession(val session: CloudSession, val device: CloudDevice? = null)
 
 @Serializable
 data class CloudSession(
@@ -91,8 +73,8 @@ class CloudApiException(val status: Int, val code: String, message: String) : Ex
 data class CloudAuth(val idToken: String, val sessionId: String)
 
 /**
- * The CavChat Cloud API (docs/API.md of cavchat-cloud): the device link and the current
- * session. Nothing here runs unless the user signs in.
+ * The CavChat Cloud API (docs/API.md of cavchat-cloud): this device's session. Nothing here
+ * runs unless the user signs in.
  */
 class CloudApi(
     private val http: HttpClient,
@@ -102,37 +84,33 @@ class CloudApi(
 ) {
     private val base = baseUrl.trimEnd('/')
 
-    suspend fun startLink(device: DeviceInfo): LinkStart =
+    /** Opens this device's CavChat session with a Firebase ID token, as the web does after sign-in. */
+    suspend fun openSession(idToken: String, device: DeviceInfo): OpenedSession =
         AccountJson.decodeFromString(
-            LinkStart.serializer(),
-            call(HttpMethod.Post, "/v1/link/start", null, AccountJson.encodeToString(LinkStartRequest.serializer(), LinkStartRequest(client, device))),
-        )
-
-    suspend fun pollLink(linkId: String, pollSecret: String): LinkPoll =
-        AccountJson.decodeFromString(
-            LinkPoll.serializer(),
-            call(HttpMethod.Post, "/v1/link/poll", null, AccountJson.encodeToString(LinkPollRequest.serializer(), LinkPollRequest(linkId, pollSecret))),
+            OpenedSession.serializer(),
+            call(
+                HttpMethod.Post, "/v1/sessions", idToken, null,
+                AccountJson.encodeToString(OpenSessionRequest.serializer(), OpenSessionRequest(client, PRODUCT, device)),
+            ),
         )
 
     suspend fun heartbeat(auth: CloudAuth, appVersion: String): CloudSession? {
         val body = AccountJson.encodeToString(HeartbeatRequest.serializer(), HeartbeatRequest(appVersion))
-        val text = call(HttpMethod.Post, "/v1/sessions/current/heartbeat", auth, body)
+        val text = call(HttpMethod.Post, "/v1/sessions/current/heartbeat", auth.idToken, auth.sessionId, body)
         return runCatching { AccountJson.decodeFromString(SessionEnvelope.serializer(), text).session }.getOrNull()
     }
 
     suspend fun endCurrentSession(auth: CloudAuth) {
-        call(HttpMethod.Delete, "/v1/sessions/current", auth, null)
+        call(HttpMethod.Delete, "/v1/sessions/current", auth.idToken, auth.sessionId, null)
     }
 
-    private suspend fun call(method: HttpMethod, path: String, auth: CloudAuth?, body: String?): String {
+    private suspend fun call(method: HttpMethod, path: String, idToken: String?, sessionId: String?, body: String?): String {
         val response = http.request(base + path) {
             this.method = method
             header("X-CavChat-Client", client)
             header("X-CavChat-Version", version)
-            if (auth != null) {
-                header(HttpHeaders.Authorization, "Bearer ${auth.idToken}")
-                header("X-CavChat-Session", auth.sessionId)
-            }
+            if (idToken != null) header(HttpHeaders.Authorization, "Bearer $idToken")
+            if (sessionId != null) header("X-CavChat-Session", sessionId)
             if (body != null) setBody(TextContent(body, ContentType.Application.Json))
         }
         val text = response.bodyAsText()
@@ -145,5 +123,10 @@ class CloudApi(
             )
         }
         return text
+    }
+
+    companion object {
+        /** The product of the app's sessions (CavCode, the terminal program, opens `cavcode` ones). */
+        const val PRODUCT = "cavchat"
     }
 }

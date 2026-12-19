@@ -34,11 +34,12 @@
 - **State on disk.** Settings, conversations and indexes are JSON files in the platform's data
   directory (Android `filesDir`, iOS `Documents`, desktop `~/Library/Application Support/CavChat`).
   The runtime keeps its CAVS DB store under `<data>/mesh`.
-- **The account is optional and apart.** `commonMain/account` holds the device link, the
-  Firebase Auth REST calls and the session heartbeat (`AccountManager`, over the app's Ktor
-  client); each platform gives only its client name, API key, secure store and device
-  description (`AccountPlatform`). Signed out it makes no call at all, and nothing else in the
-  app depends on it. See the README's Account section.
+- **The account is optional and apart.** Signing in is KMPAuth (Google and Apple through
+  Firebase), behind `FirebaseSession`; `commonMain/account` holds what follows: the session
+  opened with CavChat Cloud, its heartbeat, revocation and sign-out (`AccountManager`, over the
+  app's Ktor client). Each platform gives its client name, KMPAuth setup, secure store and
+  device description (`AccountPlatform`, `SignInSetup`). Signed out it makes no call at all, and
+  nothing else in the app depends on it. See the README's Account section.
 
 ## Features
 

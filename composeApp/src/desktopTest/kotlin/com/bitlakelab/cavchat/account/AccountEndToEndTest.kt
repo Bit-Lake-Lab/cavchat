@@ -25,8 +25,9 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * The whole account flow over real HTTP (OkHttp, as the desktop app) against [MockCloudServer],
- * with the desktop's own store: sign in through the link and the "browser" (the mock's approval
- * page), heartbeat, a session ended on the web, sign in again, sign out.
+ * with the desktop's own store: the provider's sign-in (a custom token, where the app has
+ * Google or Apple through KMPAuth), the session opened, heartbeat, a session ended on the web,
+ * sign in again, sign out.
  */
 class AccountEndToEndTest {
     private val dir = Files.createTempDirectory("cavchat-account").toFile()
@@ -35,6 +36,14 @@ class AccountEndToEndTest {
     private val http = HttpClient(OkHttp) {
         install(HttpTimeout) { connectTimeoutMillis = 5_000; requestTimeoutMillis = 10_000 }
     }
+    private val endpoints = AccountEndpoints.resolve(
+        true,
+        mapOf("account-api" to server.url, "account-web" to server.url, "account-firebase" to server.url),
+    )
+    private val platform = DesktopAccountPlatform(dir.path)
+    private val rest = FirebaseAuthRest(http, platform.firebaseApiKey, endpoints.identityToolkit, endpoints.secureToken, platform.firebaseHeaders)
+    /** Firebase as KMPAuth keeps it: it outlives a restart of the app. */
+    private val firebase = RestFirebaseSession(rest)
 
     @AfterTest
     fun cleanUp() {
@@ -44,62 +53,47 @@ class AccountEndToEndTest {
         dir.deleteRecursively()
     }
 
-    private fun manager(store: SecureStore, opened: MutableList<String>): AccountManager {
-        val endpoints = AccountEndpoints.resolve(
-            true,
-            mapOf("account-api" to server.url, "account-web" to server.url, "account-firebase" to server.url),
-        )
-        val platform = DesktopAccountPlatform(dir.path)
-        return AccountManager(
-            cloud = CloudApi(http, endpoints.api, platform.client, "9.9.9"),
-            auth = FirebaseAuthRest(http, platform.firebaseApiKey, endpoints.identityToolkit, endpoints.secureToken, platform.firebaseHeaders),
-            store = store,
-            device = { platform.device("0b4f8c52-1111-4222-8333-944455556666", "9.9.9") },
-            openUrl = { opened += it; true },
-            scope = scope,
-            appVersion = "9.9.9",
-        )
-    }
+    private fun manager(store: SecureStore): AccountManager = AccountManager(
+        cloud = CloudApi(http, endpoints.api, platform.client, "9.9.9"),
+        firebase = firebase,
+        store = store,
+        device = { platform.device("0b4f8c52-1111-4222-8333-944455556666", "9.9.9") },
+        scope = scope,
+        appVersion = "9.9.9",
+        legacyAuth = rest,
+    )
 
-    /** What the user does in the browser: open the page, press Approve. */
-    private fun approveInBrowser(url: String) {
-        val code = url.substringAfter("code=")
-        val page = java.net.URI(url).toURL().readText()
-        assertTrue("Approve" in page, page)
-        val c = java.net.URI("${server.url}/link").toURL().openConnection() as java.net.HttpURLConnection
-        c.requestMethod = "POST"
-        c.doOutput = true
-        c.outputStream.use { it.write("code=$code&action=approve".toByteArray()) }
-        assertTrue("Approved" in c.inputStream.readBytes().decodeToString())
+    /** What "Continue with Google" leaves: a Firebase user; then the app's part. */
+    private suspend fun signIn(m: AccountManager): AccountState.SignedIn {
+        firebase.signIn(server.fake { it.customToken() })
+        m.providerSignedIn()
+        return withTimeout(10.seconds) { m.state.first { it is AccountState.SignedIn } } as AccountState.SignedIn
     }
 
     @Test
     fun signInHeartbeatRevocationAndSignOut() = runBlocking {
-        server.fake { it.interval = 1 }
         val store = OwnerOnlyFileStore(File(dir, "account.json"))
-        val opened = mutableListOf<String>()
-        val m = manager(store, opened)
+        val m = manager(store)
         assertIs<AccountState.SignedOut>(m.state.value)
         assertEquals(0, server.fake { it.requests.size })
 
-        // sign in
-        m.startLink()
-        val linking = withTimeout(10.seconds) { m.state.first { it is AccountState.Linking } } as AccountState.Linking
-        assertEquals("${server.url}/link?code=${linking.userCode}", opened.single())
-        val start = server.fake { f -> f.requests.single { it.path == "/v1/link/start" } }
-        assertEquals("macos", start.headers["x-cavchat-client"]) // this suite runs on macOS
-        assertTrue("\"installation_id\":\"0b4f8c52-1111-4222-8333-944455556666\"" in start.body)
-        approveInBrowser(opened.single())
-        val signedIn = withTimeout(10.seconds) { m.state.first { it is AccountState.SignedIn } } as AccountState.SignedIn
+        // sign in: the session opened with the ID token
+        val signedIn = signIn(m)
         assertEquals("Ana", signedIn.profile.name)
         assertEquals("ana@example.com", signedIn.profile.email)
+        val open = server.fake { f -> f.requests.single { it.path == "/v1/sessions" } }
+        assertEquals("macos", open.headers["x-cavchat-client"]) // this suite runs on macOS
+        assertTrue(open.headers["authorization"]!!.startsWith("Bearer eyJ"))
+        assertTrue("\"installation_id\":\"0b4f8c52-1111-4222-8333-944455556666\"" in open.body)
+        assertTrue("\"product\":\"cavchat\"" in open.body)
 
-        // the tokens are on disk, owner-only
+        // the session is on disk, owner-only; no token there
         val file = File(dir, "account.json")
         assertTrue(file.isFile)
         assertEquals(setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE), Files.getPosixFilePermissions(file.toPath()))
         val session = server.fake { it.activeSessions().single() }
         assertTrue(session.id in file.readText())
+        assertFalse("eyJ" in file.readText())
         assertEquals("macos", session.client)
 
         // heartbeat with every header
@@ -111,7 +105,7 @@ class AccountEndToEndTest {
         assertEquals(DesktopAccountPlatform.WEB_API_KEY, server.fake { f -> f.requests.first { it.path == "/v1/accounts:signInWithCustomToken" }.query["key"] })
 
         // a restart finds the account in the store
-        val restarted = manager(OwnerOnlyFileStore(file), mutableListOf())
+        val restarted = manager(OwnerOnlyFileStore(file))
         assertEquals(signedIn, restarted.state.value)
 
         // the user ends this session on the web: the next heartbeat signs out with a notice
@@ -119,14 +113,11 @@ class AccountEndToEndTest {
         assertFalse(m.heartbeat())
         assertEquals(AccountState.SignedOut(AccountManager.REVOKED_NOTICE), m.state.value)
         assertFalse(file.exists())
+        withTimeout(10.seconds) { while (firebase.currentUser() != null) kotlinx.coroutines.delay(20) }
 
-        // sign in again, then sign out: the session ends on the server too
+        // sign in again, then sign out: the session ends on the server, Firebase signs out
         m.dismissNotice()
-        opened.clear()
-        m.startLink()
-        withTimeout(10.seconds) { m.state.first { it is AccountState.Linking } }
-        approveInBrowser(opened.single())
-        withTimeout(10.seconds) { m.state.first { it is AccountState.SignedIn } }
+        signIn(m)
         val second = server.fake { it.activeSessions().single() }
         m.signOut()
         assertEquals(AccountState.SignedOut(), m.state.value)
@@ -134,6 +125,7 @@ class AccountEndToEndTest {
         withTimeout(10.seconds) { while (server.fake { second.active }) kotlinx.coroutines.delay(50) }
         val delete = server.fake { f -> f.requests.single { it.method == "DELETE" } }
         assertEquals(second.id, delete.headers["x-cavchat-session"])
+        assertNull(firebase.currentUser())
     }
 
     @Test

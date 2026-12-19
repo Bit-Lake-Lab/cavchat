@@ -3,7 +3,7 @@ package com.bitlakelab.cavchat.account
 import kotlin.random.Random
 
 /**
- * Where the signed-in session is kept: one small secret (the account's tokens, as JSON).
+ * Where the signed-in session is kept: one small secret (the session and who it is, as JSON).
  * Android: a file encrypted with an AES key in the Android Keystore; iOS: the Keychain;
  * desktop: a file in the app's data folder that only its owner can read.
  */
@@ -18,7 +18,10 @@ interface AccountPlatform {
     /** `android`, `ios`, `macos`, `windows` or `linux`: the API's `client` and `platform`. */
     val client: String
 
-    /** The public Firebase API key of this platform's app in project cavchat-2a2ed. */
+    /**
+     * The public Firebase API key of this platform's app in project cavchat-2a2ed: what ends an
+     * earlier version's sign-in over REST (KMPAuth has its own configuration).
+     */
     val firebaseApiKey: String
 
     /** Sent with every Firebase call: what the API key's app restriction checks. */
