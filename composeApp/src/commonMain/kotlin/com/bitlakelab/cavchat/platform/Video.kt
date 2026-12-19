@@ -16,6 +16,9 @@ interface VideoFrames {
      */
     suspend fun audioTrack(path: String, maxMs: Long): ByteArray? = null
 
+    /** Whether [audioTrack] can read sound here (false: a video's sound is left out). */
+    val readsSound: Boolean get() = false
+
     companion object {
         /** The moments to take: one every [everyMs], spread wider when that would exceed [maxFrames]. */
         fun times(durationMs: Long, everyMs: Long, maxFrames: Int): List<Long> {
@@ -30,10 +33,14 @@ interface VideoFrames {
 /**
  * A video as the chat sends it to a model: stills spread over it (images) and, for a model that
  * takes audio, its sound. Save the stills as the message's images and the sound as its audio.
+ * [note] says why the sound is missing when it was asked for, to show with the attachment.
  */
-class VideoForChat(val durationMs: Long, val frames: List<VideoFrame>, val audioWav: ByteArray?)
+class VideoForChat(val durationMs: Long, val frames: List<VideoFrame>, val audioWav: ByteArray?, val note: String? = null)
 
-/** At most [maxFrames] stills, one a second, of at most [maxSide] px; the first [maxAudioMs] of sound when [audio]. */
+/**
+ * At most [maxFrames] stills, one a second, of at most [maxSide] px; the first [maxAudioMs] of
+ * sound when [audio]. Null when the video cannot be read here; it never throws.
+ */
 suspend fun VideoFrames.forChat(
     path: String,
     audio: Boolean,
@@ -42,9 +49,24 @@ suspend fun VideoFrames.forChat(
     maxAudioMs: Long = 30_000,
     onFrame: (Int, Int) -> Unit = { _, _ -> },
 ): VideoForChat? {
-    val scan = scan(path, everyMs = 1_000, maxFrames = maxFrames, maxSide = maxSide, onFrame = onFrame) ?: return null
-    if (scan.frames.isEmpty()) return null
-    return VideoForChat(scan.durationMs, scan.frames, if (audio) audioTrack(path, maxAudioMs) else null)
+    val scan = attempt { scan(path, everyMs = 1_000, maxFrames = maxFrames, maxSide = maxSide, onFrame = onFrame) }
+    if (scan == null || scan.frames.isEmpty()) return null
+    if (!audio) return VideoForChat(scan.durationMs, scan.frames, null)
+    val sound = attempt { audioTrack(path, maxAudioMs) }
+    val note = when {
+        sound != null -> null
+        readsSound -> "This video has no sound."
+        else -> "The video's sound is not included: this computer cannot read it."
+    }
+    return VideoForChat(scan.durationMs, scan.frames, sound, note)
+}
+
+private suspend fun <T> attempt(block: suspend () -> T?): T? = try {
+    block()
+} catch (c: kotlinx.coroutines.CancellationException) {
+    throw c
+} catch (_: Throwable) {
+    null
 }
 
 object NoVideoFrames : VideoFrames {

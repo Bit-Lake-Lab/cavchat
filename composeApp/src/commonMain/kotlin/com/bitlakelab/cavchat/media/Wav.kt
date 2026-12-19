@@ -51,5 +51,30 @@ object Wav {
         return null
     }
 
+    /**
+     * [wav] (16-bit PCM, any header: extensible format, padding chunks) as a plain 44-byte-header
+     * WAV of its first [maxMs]; null when it is not 16-bit PCM or holds no samples.
+     */
+    fun plainPcm16(wav: ByteArray, maxMs: Long): ByteArray? {
+        val i = info(wav) ?: return null
+        if (i.bitsPerSample != 16 || i.channels <= 0 || i.sampleRate <= 0 || i.dataBytes <= 0) return null
+        val frame = 2 * i.channels
+        val start = dataStart(wav) ?: return null
+        val keep = minOf(i.dataBytes.toLong(), maxMs * i.sampleRate / 1000 * frame).toInt() / frame * frame
+        if (keep <= 0) return null
+        return wrapPcm16(wav.copyOfRange(start, start + keep), i.sampleRate, i.channels)
+    }
+
+    private fun dataStart(wav: ByteArray): Int? {
+        var p = 12
+        while (p + 8 <= wav.size) {
+            val len = (wav[p + 4].toInt() and 0xff) or ((wav[p + 5].toInt() and 0xff) shl 8) or
+                ((wav[p + 6].toInt() and 0xff) shl 16) or ((wav[p + 7].toInt() and 0xff) shl 24)
+            if (wav.decodeToString(p, p + 4) == "data") return p + 8
+            p += 8 + len + (len and 1)
+        }
+        return null
+    }
+
     fun silence(ms: Int, sampleRate: Int = 16000): ByteArray = encodePcm16(ShortArray(sampleRate * ms / 1000), sampleRate)
 }
