@@ -28,7 +28,8 @@ import kotlin.test.assertTrue
  * `CAVCHAT_TEST_HUB` the hub: starts serve in a folder of its own, downloads a small model, chats
  * with it, removes it and stops serve. `CAVCHAT_TEST_MODEL` picks the model (default
  * smollm2-135m-instruct). With `CAVCHAT_TEST_SPEECH=1` it also reads a sentence aloud with Kokoro
- * and transcribes it with Parakeet.
+ * and transcribes it with Parakeet; with `CAVCHAT_TEST_PARALLEL=1` it downloads Gemma 4 E4B and E2B
+ * at once (they share files) and removes them.
  */
 class RealServeTest {
     @Test
@@ -79,6 +80,18 @@ class RealServeTest {
                     assertTrue(heard.text.contains("Paris", ignoreCase = true))
                     client.remove("kokoro-82m")
                     client.remove("parakeet-tdt-0.6b-v3")
+                }
+
+                if (System.getenv("CAVCHAT_TEST_PARALLEL") == "1") {
+                    val both = listOf("gemma-4-e4b-it", "gemma-4-e2b-it")
+                    val started = kotlin.time.TimeSource.Monotonic.markNow()
+                    val ends = both.map { m -> async { withTimeout(1_200_000) { client.ensure(m).toList().last() } } }.map { it.await() }
+                    println("parallel pulls: ${ends.map { (it as EnsureEvent.Ready).model }} in ${started.elapsedNow()}")
+                    assertTrue(ends.all { it is EnsureEvent.Ready })
+                    val installed = client.installed().map { it.model }
+                    assertTrue(installed.containsAll(both), installed.toString())
+                    both.forEach { client.remove(it) }
+                    assertTrue(client.installed().none { it.model in both })
                 }
             }
         } finally {
