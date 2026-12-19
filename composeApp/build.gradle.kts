@@ -185,8 +185,17 @@ compose.desktop {
         mainClass = "com.bitlakelab.cavchat.MainKt"
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            // The sign-in's browser flow answers on a loopback server (com.sun.net.httpserver).
-            modules("jdk.httpserver")
+            // The packaged app carries its own Java runtime, made of only the modules listed here
+            // (`gradle run` uses the full JDK, so a missing one only shows in the packaged app).
+            // The list is what `./gradlew :composeApp:suggestRuntimeModules` reports, among them
+            // jdk.httpserver (the sign-in's browser flow answers on a loopback server) and
+            // jdk.management (the device's RAM, read at start-up), plus jdk.crypto.ec, which jdeps
+            // cannot see: Java 21 loads its elliptic-curve provider at run time, and TLS and the
+            // CavCode remote sessions' P-256 key exchange need it.
+            modules(
+                "java.compiler", "java.instrument", "java.naming", "java.net.http", "java.sql",
+                "jdk.httpserver", "jdk.management", "jdk.unsupported", "jdk.crypto.ec",
+            )
             packageName = "CavChat"
             packageVersion = appVersion
             vendor = "BitLake Lab"
