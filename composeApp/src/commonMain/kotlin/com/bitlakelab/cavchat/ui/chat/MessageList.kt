@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Check
@@ -206,8 +207,9 @@ private fun UserMessage(
             }
         }
         m.audio.forEach { p -> AudioClip(p, readMedia) }
-        if (m.videos.isNotEmpty() || m.files.isNotEmpty()) {
-            Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (m.videos.isNotEmpty() || m.files.isNotEmpty() || m.skill != null) {
+            Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                m.skill?.let { SkillTag(it) }
                 m.videos.forEach { v -> VideoThumb(v, readMedia) }
                 m.files.forEach { f -> FileChip(f.name) }
             }
@@ -264,6 +266,17 @@ private fun VideoThumb(v: com.bitlakelab.cavchat.feature.chat.VideoRecord, readM
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
+        }
+    }
+}
+
+/** The skill the user picked for the message. */
+@Composable
+private fun SkillTag(name: String) {
+    Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.testTag("message-skill")) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Outlined.Extension, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Text(name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
         }
     }
 }
@@ -337,7 +350,8 @@ private fun AssistantMessage(
         if (m.finishReason == "cancelled") Muted("Stopped")
         if (m.finishReason == "length") Muted("Reached the token limit")
         extra(m)
-        if (!streaming && (m.text.isNotEmpty() || m.stats != null)) {
+        // a step that only called tools has nothing to copy: its actions wait for the answer
+        if (!streaming && (m.text.isNotEmpty() || (m.stats != null && m.toolCalls.isEmpty()))) {
             Row(Modifier.padding(top = 0.dp).offset(x = (-8).dp), verticalAlignment = Alignment.CenterVertically) {
                 var copied by remember { mutableStateOf(false) }
                 LaunchedEffect(copied) { if (copied) { kotlinx.coroutines.delay(1500); copied = false } }

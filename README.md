@@ -27,13 +27,15 @@ the current interface are the `00-ui-*` files in [docs/screenshots](docs/screens
 |---|---|
 | Chat | streaming, stop, multi-turn sessions, history (search, pin, rename), regenerate, edit and resend, stats. The input bar shows what the model takes: images (or a photo), videos (sent as stills, with their sound for a model that hears), a voice message or an audio file, text files for any model, a Think toggle for a model that reasons, and dictation when something can listen; answers get read-aloud when a voice is available. Attachments a newly picked model does not take are greyed and not sent |
 | Models | one picker, opened from the chat's model name: search, filters by what a model does (text, images, video, audio, tools, reasoning, dictation, read aloud), favourites first, whether it fits this device, download with progress, cancel, update, remove (warning when CavCode shares it), dictation and read-aloud voices; per-model settings |
+| Skills | Settings › Skills: the built-in skills and added ones (a SKILL.md, a folder on a computer, a zip, a link), on or off, removed. A model that calls tools uses the enabled skills by itself (the tool loop); `/` in the chat, or the skills button, picks one for a message, with any model for a skill that is only instructions. Skills with scripts need a web view (Android, iOS) unless the app runs them itself |
+| Settings | account, appearance, the model new chats start with, skills, voice, storage (the models folder, shared with CavCode on a computer, and freeing the previous version's copies), about and the models' licences. The runtime is always CAVS Mesh: there is no engine to pick |
 | Voice | dictation into the chat and read-aloud of answers: the platform's engines (Android's recognizer and TextToSpeech, iOS's Speech framework and AVSpeechSynthesizer, macOS `say`) or the catalog's speech models |
 | CavCode | the account's computers running [CavCode](https://cavchat.bitlakelab.com) with remote on: their projects and sessions, followed live and steered from this device (prompts, permissions, questions, stop); end-to-end encrypted: [CavCode](#cavcode) |
 
 The tools ported from Google AI Edge Gallery (Prompt Lab, Ask Image, Audio Scribe, Agent Skills,
 Mobile Actions, Tiny Garden, Instant Media Search, Video Moment Finder, Decision Lab, Biosafety
 Docs, Scrapbook, the Benchmark screen) were removed in December 2026: what they did that a chat
-can do goes through the chat. Conversations kept from Ask Image, Audio Scribe, Agent Skills,
+can do goes through the chat, and Agent Skills became the chat's skills. Conversations kept from Ask Image, Audio Scribe, Agent Skills,
 Mobile Actions and Tiny Garden still show in the history and open in the chat.
 
 ## Layout
@@ -156,8 +158,8 @@ is downloaded or removed for both, and each app shows the other's downloads as t
 
 Phones keep the embedded runtime and their own store. Models come from a CAVS DB server
 (`cavsdb serve`). Defaults: `http://10.0.2.2:8787` on the Android emulator (the host's loopback),
-`http://127.0.0.1:8787` on the iOS simulator. Change it in Settings, with a token when the server
-asks for one. The catalog refreshes from the source, where it is the object
+`http://127.0.0.1:8787` on the iOS simulator. Set another with the `source` launch option (and
+`token` when the server asks for one); both are kept in the settings. The catalog refreshes from the source, where it is the object
 `cavchat/catalog.json` in namespace `files`
 (`<source>/v1/objects/data?ns=files&key=cavchat/catalog.json`), unless a catalog URL is set.
 

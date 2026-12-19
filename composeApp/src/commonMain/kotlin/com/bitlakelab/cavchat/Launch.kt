@@ -120,7 +120,7 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
 
 object Routes {
     /**
-     * `home`, `settings`, `cavcode[:<host>[:<session>]]`. `task:llm_chat[:<model>]` (the former
+     * `home`, `settings`, `skills`, `cavcode[:<host>[:<session>]]`. `task:llm_chat[:<model>]` (the former
      * feature routes, still used by scripts) opens the chat.
      */
     fun parse(name: String): Route? {
@@ -129,6 +129,7 @@ object Routes {
         return when (parts[0]) {
             "home", "task" -> Route.Home
             "settings" -> Route.Settings
+            "skills" -> Route.Skills
             "cavcode" -> when {
                 arg == null -> Route.CavCode
                 else -> parts.getOrNull(2)?.takeIf { it.isNotBlank() }?.let { Route.CavCodeSession(arg, it) } ?: Route.CavCodeHost(arg)
@@ -145,6 +146,7 @@ object Routes {
 
     fun backStack(route: Route?): List<Route> = when (route) {
         null, Route.Home -> listOf(Route.Home)
+        Route.Skills -> listOf(Route.Home, Route.Settings, route)
         is Route.CavCodeHost -> listOf(Route.Home, Route.CavCode, route)
         is Route.CavCodeSession -> listOf(Route.Home, Route.CavCode, Route.CavCodeHost(route.hostId), route)
         else -> listOf(Route.Home, route)

@@ -127,8 +127,9 @@ val appModule = module {
             getOrNull<com.bitlakelab.cavchat.models.PreviousStore>()?.migrate()
         }
     }
-    viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get()) }
-    viewModel { p -> ChatViewModel(p.get(), p.getOrNull(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), getOrNull()) }
+    viewModel { com.bitlakelab.cavchat.ui.settings.SkillsViewModel(get(), get()) }
+    viewModel { p -> ChatViewModel(p.get(), p.getOrNull(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
 }
 
 /** Starts Koin with the platform's module (which provides [com.bitlakelab.cavchat.platform.Platform]). */

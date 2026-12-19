@@ -123,6 +123,10 @@ fun Composer(
     working: String? = null,
     extraActions: @Composable RowScope.() -> Unit = {},
     trailingActions: @Composable RowScope.() -> Unit = {},
+    /** Chips before the attachments (the skill picked for the message). */
+    header: (@Composable RowScope.() -> Unit)? = null,
+    /** A panel just above the box (the skills matching a typed /). */
+    above: (@Composable () -> Unit)? = null,
 ) {
     val pickImage = rememberFilePicker(PickKind.Image) { f -> onAttach(f.asAttachment(PendingAttachment.Kind.Image)) }
     val camera = rememberCameraCapture { f -> onAttach(f.asAttachment(PendingAttachment.Kind.Image)) }
@@ -150,17 +154,21 @@ fun Composer(
         modifier.fillMaxWidth().imePadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (above != null) {
+            Box(Modifier.widthIn(max = ConversationMaxWidth).fillMaxWidth().padding(bottom = 6.dp)) { above() }
+        }
         Surface(
             shape = RoundedCornerShape(26.dp), color = colors.surfaceContainer,
             border = BorderStroke(1.dp, colors.outlineVariant),
             modifier = Modifier.widthIn(max = ConversationMaxWidth).fillMaxWidth().testTag("composer"),
         ) {
             Column(Modifier.padding(6.dp)) {
-                if (attachments.isNotEmpty() || working != null) {
+                if (attachments.isNotEmpty() || working != null || header != null) {
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()).padding(start = 6.dp, top = 6.dp, end = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        header?.invoke(this)
                         attachments.forEach { a -> AttachmentChip(a, supported = isSupported(a)) { onRemove(a) } }
                         if (working != null) WorkingChip(working)
                     }
@@ -190,7 +198,7 @@ fun Composer(
                     } else {
                         if (capabilities.images) {
                             if (camera != null) {
-                                MenuButton(Icons.Outlined.Image, "Add an image", "attach-image", attachEnabled) { close ->
+                                ComposerMenuButton(Icons.Outlined.Image, "Add an image", "attach-image", attachEnabled) { close ->
                                     DropdownMenuItem(text = { Text("Photo or image") }, leadingIcon = { Icon(Icons.Outlined.Image, null) }, onClick = { close(); pickImage() })
                                     DropdownMenuItem(text = { Text("Take a photo") }, leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null) }, onClick = { close(); camera() })
                                 }
@@ -202,7 +210,7 @@ fun Composer(
                             ComposerButton(Icons.Outlined.Movie, if (capabilities.audio) "Add a video (pictures and sound)" else "Add a video", "attach-video", attachEnabled, pickVideo)
                         }
                         if (capabilities.audio) {
-                            MenuButton(Icons.Outlined.GraphicEq, "Add audio", "attach-audio", attachEnabled) { close ->
+                            ComposerMenuButton(Icons.Outlined.GraphicEq, "Add audio", "attach-audio", attachEnabled) { close ->
                                 DropdownMenuItem(
                                     text = { Text("Record a voice message") }, leadingIcon = { Icon(Icons.Outlined.Mic, null) },
                                     onClick = { close(); askMic { granted -> if (granted && !recorder.start()) onError("The microphone is not available.") } },
@@ -260,7 +268,7 @@ fun ComposerButton(icon: ImageVector, label: String, tag: String, enabled: Boole
 
 /** A composer button that opens a short menu ([items] gets the function that closes it). */
 @Composable
-private fun MenuButton(icon: ImageVector, label: String, tag: String, enabled: Boolean, items: @Composable (close: () -> Unit) -> Unit) {
+fun ComposerMenuButton(icon: ImageVector, label: String, tag: String, enabled: Boolean, items: @Composable (close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         ComposerButton(icon, label, tag, enabled) { open = true }
@@ -305,6 +313,20 @@ private fun PickedFile.asAttachment(kind: PendingAttachment.Kind) = PendingAttac
 
 @Composable
 private fun AttachmentChip(a: PendingAttachment, supported: Boolean, onRemove: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AttachmentTile(a, supported, onRemove)
+        // what is missing from it (a video's sound), next to it
+        a.note?.let {
+            Text(
+                it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3, modifier = Modifier.widthIn(max = 180.dp).testTag("attachment-note"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AttachmentTile(a: PendingAttachment, supported: Boolean, onRemove: () -> Unit) {
     Box(Modifier.alpha(if (supported) 1f else 0.38f).testTag(if (supported) "attachment" else "attachment-unsupported")) {
         when (a.kind) {
             PendingAttachment.Kind.Image, PendingAttachment.Kind.Video -> {

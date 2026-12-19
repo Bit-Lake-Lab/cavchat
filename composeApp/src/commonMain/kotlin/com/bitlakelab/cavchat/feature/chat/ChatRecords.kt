@@ -74,6 +74,8 @@ data class ChatMessageRecord(
     val videos: List<VideoRecord> = emptyList(),
     /** Text files, given to the model as text. */
     val files: List<FileRecord> = emptyList(),
+    /** The skill the user picked for this message (typed /name): its instructions go with it. */
+    val skill: String? = null,
     val toolCalls: List<ToolCallRecord> = emptyList(),
     val toolCallId: String? = null,
     val toolName: String? = null,

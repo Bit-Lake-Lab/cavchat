@@ -31,6 +31,7 @@ import platform.UniformTypeIdentifiers.UTTypeAudio
 import platform.UniformTypeIdentifiers.UTTypeImage
 import platform.UniformTypeIdentifiers.UTTypeItem
 import platform.UniformTypeIdentifiers.UTTypeJSON
+import platform.UniformTypeIdentifiers.UTTypeZIP
 import platform.UniformTypeIdentifiers.UTTypeMovie
 import platform.UniformTypeIdentifiers.UTTypePDF
 import platform.UniformTypeIdentifiers.UTTypeText
@@ -124,6 +125,7 @@ actual fun rememberFilePicker(kind: PickKind, onPicked: (PickedFile) -> Unit): (
                     // plain text, source code and JSON all conform to public.text
                     PickKind.Text -> listOf(UTTypeText)
                     PickKind.Json -> listOf(UTTypeJSON, UTTypeText)
+                    PickKind.Zip -> listOf(UTTypeZIP)
                     else -> listOf(UTTypeItem)
                 }
                 val picker = UIDocumentPickerViewController(forOpeningContentTypes = types, asCopy = true)
@@ -151,3 +153,7 @@ actual fun rememberCameraCapture(onPicked: (PickedFile) -> Unit): (() -> Unit)? 
         }
     }
 }
+
+/** A skill comes as a zip or a SKILL.md on iOS. */
+@Composable
+actual fun rememberFolderPicker(maxFiles: Int, maxBytes: Long, onPicked: (PickedFolder) -> Unit): (() -> Unit)? = null
