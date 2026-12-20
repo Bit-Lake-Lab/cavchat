@@ -110,6 +110,10 @@ class Esp32Test {
         assertEquals(120000L, models.ramBudget)
         assertTrue(models.store.first().running)
         assertNull(models.store.last().version)
+        val rolled = Esp32Json.parse("""{"event":"done","tokens":96,"prompt_tokens":16,"tok_s":17.5,"context":28,"finish":"length","stopped":false,"rolled":4}""")
+        assertIs<Esp32Event.Done>(rolled)
+        assertEquals(4, rolled.ask?.rolled)
+        assertEquals(false, rolled.ask?.stopped)
         val stopped = Esp32Json.parse("""{"event":"done","tokens":7,"prompt_tokens":16,"tok_s":30.1,"heap":17000,"finish":"cancel","context":25}""")
         assertIs<Esp32Event.Done>(stopped)
         assertEquals(true, stopped.ask?.stopped)
@@ -134,10 +138,17 @@ class Esp32Test {
         assertIs<Esp32Event.Done>(joined)
         assertTrue(joined.wifi!!.onNetwork)
         assertEquals("192.168.0.66", joined.wifi.ip)
-        // a mode without a network's name is not on a network
+        assertFalse(joined.wifi.trying)
+        // a saved network without an address is one the board is still trying
+        val trying = Esp32Json.parse("""{"event":"status","status":{"wifi":{"mode":"sta+ap","ssid":"Guara","ip":null,"ap_on":true,"ap_ssid":"CavChat-ESP32-1100"}}}""")
+        assertIs<Esp32Event.Status>(trying)
+        assertFalse(trying.status.wifi!!.onNetwork)
+        assertTrue(trying.status.wifi.trying)
+        // a mode without a network's name is neither
         val odd = Esp32Json.parse("""{"event":"done","wifi":{"mode":"sta","ssid":null}}""")
         assertIs<Esp32Event.Done>(odd)
         assertFalse(odd.wifi!!.onNetwork)
+        assertFalse(odd.wifi.trying)
     }
 
     @Test
@@ -488,11 +499,22 @@ class Esp32Test {
         assertEquals(listOf("wrong password", "secret"), joins.map { it.second })
         board.calls.forEach { (args, _) -> assertFalse(args.any { "secret" in it || "wrong password" in it }, "a password in $args") }
 
-        // its own network on beside it: `sta+ap`
+        // its own network on beside it: `sta+ap`, still on Casa
         w.accessPoint(true)
         advanceUntilIdle()
         assertEquals(WifiMode.NetworkAndOwn, w.state.value.status?.wifi?.mode)
         assertTrue(w.state.value.status?.wifi?.onNetwork == true)
+
+        // Casa out of range: the board keeps trying it, its own network up meanwhile
+        board.networkInRange = false
+        w.probe()
+        advanceUntilIdle()
+        val away = w.state.value.status?.wifi!!
+        assertTrue(away.trying)
+        assertFalse(away.onNetwork)
+        assertNull(away.ip)
+        assertEquals(true, away.apOn)
+        board.networkInRange = true
 
         w.forgetWifi()
         advanceUntilIdle()

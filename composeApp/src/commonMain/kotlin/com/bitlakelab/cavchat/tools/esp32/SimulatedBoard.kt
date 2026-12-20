@@ -21,7 +21,7 @@ import kotlinx.serialization.json.put
 class SimulatedBoard(
     var plugged: Boolean = true,
     /** Our system's version on the board; null for a blank board (or one running something else). */
-    var system: String? = "0.2.0",
+    var system: String? = "0.2.1",
     var chip: String = "esp32",
     var flashSize: Long = 4L * 1024 * 1024,
     /** The models the store holds whole, by id. */
@@ -39,6 +39,8 @@ class SimulatedBoard(
     var pauseInstallAt: Float? = null,
     var pauseStoryAfter: Int? = null,
     var apPassword: String? = "cavchat-8421",
+    /** The joined network is in range: out of it, the board keeps trying (and, as after three tries, its own network comes up). */
+    var networkInRange: Boolean = true,
     /** The networks a scan misses, by the scan's number (1, 2 …): a real scan misses some. */
     var missedOnScan: (Int) -> Set<String> = { emptySet() },
 ) : Esp32Runner {
@@ -337,12 +339,15 @@ class SimulatedBoard(
 
     private fun wifiObject() = buildJsonObject {
         val j = joined
-        // the firmware's own words
-        put("mode", if (j != null) (if (apOn) "sta+ap" else "sta") else if (apOn) "ap" else "off")
+        val on = j != null && networkInRange
+        val ap = apOn || (j != null && !networkInRange)
+        // the firmware's own words: `sta`/`sta+ap` with a saved network, joined or not; the IP is
+        // the one that network gave (its own network's is not in `/status`)
+        put("mode", if (j != null) (if (ap) "sta+ap" else "sta") else if (ap) "ap" else "off")
         put("ssid", j)
-        put("ip", if (j != null) "192.168.1.37" else if (apOn) "192.168.4.1" else null)
-        if (j != null) put("rssi", -52)
-        put("ap_on", apOn)
+        put("ip", if (on) "192.168.1.37" else null)
+        if (on) put("rssi", -52)
+        put("ap_on", ap)
         put("ap_ssid", "CavChat-ESP32-1100")
         apPassword?.let { put("ap_password", it) }
         put("hostname", "cavchat-esp32")
@@ -381,7 +386,7 @@ class SimulatedBoard(
         buildJsonObject { put("event", event); body() }.toString()
 
     companion object {
-        const val FIRMWARE = "0.2.0"
+        const val FIRMWARE = "0.2.1"
 
         val defaultCatalog = listOf(
             CatalogEntry(

@@ -175,13 +175,13 @@ class Esp32RealBoardTest {
                 assertEquals(Esp32Step.Try, s.step)
                 assertEquals(RealEsp32.model, s.runningId)
 
-                // a story to its end: these models have a context of a few dozen tokens
+                // a story to its end: up to the most it writes (96 tokens on firmware 0.2.1), or the model's end
                 val prompt = s.runningModel?.samplePrompt ?: "Once upon a time"
                 t0 = System.nanoTime()
                 w.ask(prompt)
                 s = w.until("story") { it.task == null && it.story?.running == false }
                 say("ask: ${RealEsp32.ms(t0)} ms; \"${s.story?.text}\"; ${s.story?.stats}")
-                assertEquals("length", s.story?.stats?.finish)
+                assertContains(listOf("length", "stop"), s.story?.stats?.finish)
                 assertTrue((s.story?.stats?.tokensPerSecond ?: 0.0) > 0.0)
 
                 // and one stopped at its first word (a stop lands within a few tokens)

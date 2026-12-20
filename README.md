@@ -189,7 +189,7 @@ is downloaded or removed for both, and each app shows the other's downloads as t
 - Tools › ESP32 carries `iag-esp32`, the firmware it installs and the ESP32 models, pinned in
   `composeApp/esp32.json`; the build (`prepareEsp32Desktop`) takes them from
   `-Pcavchat.esp32.dist` (default `/Volumes/Data/cavcode-dist/esp32`, `<commit>/<file>`) and
-  checks their sha256 (pinned now: iag-esp32 0.2.0, `9ecc71d`, firmware 0.2.0). Under
+  checks their sha256 (pinned now: iag-esp32 0.2.1, `5905cf5`, firmware 0.2.1). Under
   `gradle run`, `CAVCHAT_ESP32_DIR` names a bundle or a dist folder. A real board: set
   `CAVCHAT_ESP32_PORT` and `CAVCHAT_ESP32_DIR` and run `Esp32RealBoardTest` (the wizard) or
   `Esp32RealUiTest` (the screens); `CAVCHAT_ESP32_BLANK=1` empties the board first. On a blank

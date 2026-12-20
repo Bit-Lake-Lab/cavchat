@@ -42,6 +42,7 @@ import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -91,10 +92,12 @@ class Esp32RealUiTest {
                         LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner, LocalDensity provides Density(1.5f),
                     ) { App() }
                 }
-                fun shot(name: String) {
+                // the window, or one node of it (a dialog is a root of its own, apart from the window's)
+                fun shot(name: String, tag: String? = null) {
                     val dir = shots ?: return
                     waitForIdle()
-                    ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(dir, "esp32-real-$name.png"))
+                    val node = if (tag == null) onRoot() else onNodeWithTag(tag)
+                    ImageIO.write(node.captureToImage().toAwtImage(), "png", File(dir, "esp32-real-$name.png"))
                     say("picture: $name")
                 }
                 fun waitState(what: String, timeoutMs: Long = 240_000, ok: (com.bitlakelab.cavchat.tools.esp32.Esp32State) -> Boolean) {
@@ -133,12 +136,13 @@ class Esp32RealUiTest {
                 waitUntil(timeoutMillis = 10_000) { has("esp32-write") }
                 shot("6-ready")
 
-                // a story to its end (a context of a few dozen tokens: under a second at 30 tokens/s)
+                // a story to its end: up to the most it writes (96 tokens on firmware 0.2.1, a few seconds)
                 onNodeWithTag("esp32-write").performScrollTo().performClick()
                 waitState("a story", 60_000) { it.task == null && it.story?.stats != null }
                 waitUntil(timeoutMillis = 10_000) { has("esp32-stats") }
                 say("story: ${wizard.state.value.story}")
-                assertEquals("length", wizard.state.value.story?.stats?.finish)
+                assertContains(listOf("length", "stop"), wizard.state.value.story?.stats?.finish)
+                onNodeWithTag("esp32-story").performScrollTo()
                 shot("7-story")
                 // and one stopped at its first word
                 onNodeWithTag("esp32-write").performScrollTo().performClick()
@@ -150,6 +154,9 @@ class Esp32RealUiTest {
                 shot("8-story-stopped")
 
                 onNodeWithTag("esp32-wifi").performScrollTo().performClick()
+                // the sheet while it looks: the networks around are not in the picture
+                waitUntil(timeoutMillis = 10_000) { wizard.state.value.wifi?.scanning == true }
+                shot("9-wifi-sheet", tag = "esp32-wifi-sheet")
                 waitState("wifi scan", 60_000) { it.wifi?.networks != null && it.task == null }
                 val networks = wizard.state.value.wifi?.networks.orEmpty()
                 say("networks: ${networks.size}")
@@ -172,7 +179,7 @@ class Esp32RealUiTest {
                         assertNotNull(before.ip)
                         waitUntil(timeoutMillis = 10_000) { has("esp32-details") }
                         onNodeWithText("On $ssid · ${before.ip}", substring = true).performScrollTo()
-                        shot("9-on-wifi")
+                        shot("10-on-wifi")
                     }
                     else -> {
                         val seen = networks.firstOrNull { it.ssid == ssid }
@@ -201,7 +208,7 @@ class Esp32RealUiTest {
                             assertEquals(ssid, now?.ssid)
                             assertNotNull(now?.ip)
                             onNodeWithText("On $ssid · ${now?.ip}", substring = true).performScrollTo()
-                            shot("9-on-wifi")
+                            shot("10-on-wifi")
                         } else {
                             onNodeWithTag("esp32-wifi-close").performClick()
                         }

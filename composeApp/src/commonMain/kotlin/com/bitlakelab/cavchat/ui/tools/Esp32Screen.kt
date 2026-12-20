@@ -589,8 +589,11 @@ private fun Details(s: Esp32State, w: Esp32Wizard, onErase: () -> Unit) {
                 st?.storeFree?.let { Fact("Model store", "${formatBytes(it)} free") }
                 st?.wifi?.let { wifi ->
                     val text = when {
-                        wifi.onNetwork -> "On ${wifi.ssid}" + (wifi.ip?.let { " · $it" } ?: "") +
-                            (if (wifi.mode == WifiMode.NetworkAndOwn && wifi.apSsid != null) ", and its own network ${wifi.apSsid}" else "")
+                        wifi.onNetwork -> "On ${wifi.ssid} · ${wifi.ip}" +
+                            (if (wifi.apOn == true && wifi.apSsid != null) ", and its own network ${wifi.apSsid}" else "")
+                        // saved but not joined: out of range, or its password changed
+                        wifi.trying -> "Trying to join ${wifi.ssid}" +
+                            (if (wifi.apOn == true && wifi.apSsid != null) ". Its own network, ${wifi.apSsid}, is on" else "")
                         wifi.apOn == true && wifi.apSsid != null -> "Its own network, ${wifi.apSsid}" + (wifi.ip?.let { " · $it" } ?: "")
                         else -> "Off"
                     }
@@ -671,7 +674,12 @@ private fun WifiDialog(s: Esp32State, w: Esp32Wizard) {
                 Text("Wi-Fi", style = MaterialTheme.typography.headlineSmall)
                 Text(
                     "On your Wi-Fi, phones and computers on it can reach the board. " +
-                        (if (wifi?.onNetwork == true) "It's on ${wifi.ssid} now." else "It's on its own network now."),
+                        when {
+                            wifi?.onNetwork == true -> "It's on ${wifi.ssid} now."
+                            wifi?.trying == true -> "It's trying to join ${wifi.ssid}" + (if (wifi.apOn == true) ", with its own network on meanwhile." else ".")
+                            wifi?.apOn == true -> "It's on its own network now."
+                            else -> "Its Wi-Fi is off now."
+                        },
                     style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
                 )
                 val joining = sheet.joining
@@ -691,10 +699,12 @@ private fun WifiDialog(s: Esp32State, w: Esp32Wizard) {
                     }
                     if (sheet.scanning) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
-                        // with its own network alone, the board turns it off for a moment to look
-                        if (wifi?.mode == WifiMode.Own) {
-                            Text("Looking restarts its own network for a second.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                        }
+                        // two passes, about 4 s; with its own network alone the board restarts it to look
+                        Text(
+                            if (wifi?.mode == WifiMode.Own) "Looking takes a few seconds and restarts its own network: phones on it join again."
+                            else "Looking takes a few seconds.",
+                            style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
+                        )
                     }
                     sheet.networks?.let { list ->
                         if (list.isEmpty()) Text("No networks found.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
@@ -741,7 +751,7 @@ private fun WifiDialog(s: Esp32State, w: Esp32Wizard) {
                     Switch(checked = wifi?.apOn == true, onCheckedChange = { w.accessPoint(it) }, enabled = !s.busy)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    if (wifi?.onNetwork == true) {
+                    if (wifi?.mode?.hasNetwork == true && wifi.ssid != null) {
                         TextButton(onClick = w::forgetWifi, enabled = !s.busy) { Text("Forget ${wifi.ssid}") }
                     }
                     Spacer(Modifier.weight(1f))

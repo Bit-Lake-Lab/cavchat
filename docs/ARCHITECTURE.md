@@ -239,7 +239,10 @@ NDJSON events on stdout (`Esp32Json`; unknown fields and events are ignored), st
   `ask -- <prompt>`; `wifi --scan|--ssid|--off|--ap`; `reboot`; `erase`. Error codes become a
   title and what to do (`Esp32Wizard.explain`), with hints for the computer's OS.
 - Wi-Fi: the firmware's `wifi.mode` (`sta`, `sta+ap`, `ap`, `off`; `station` read as `sta`) is
-  read into `WifiMode`, and `WifiInfo.onNetwork` is what the screen asks. A scan misses networks
+  read into `WifiMode`. `sta` and `sta+ap` mean a saved network, joined or still tried (`sta+ap`
+  once its own network came up after three failed tries): `WifiInfo.onNetwork` is a saved network
+  with an address (only that network gives one), `WifiInfo.trying` one without, and the screen
+  says which. A scan misses networks
   now and then, so the sheet gathers every look while it is open (`WifiSheet.merge`: nameless
   networks left out, one row a name at its strongest, the ones the last look missed kept and
   marked), and "Other network…" joins a name typed by hand.
@@ -251,7 +254,7 @@ NDJSON events on stdout (`Esp32Json`; unknown fields and events are ignored), st
   flash first (`erase-flash --yes`), `CAVCHAT_ESP32_SHOTS=<dir>` keeps a picture of each state, and
   `CAVCHAT_ESP32_WIFI_SSID` / `CAVCHAT_ESP32_WIFI_PASSWORD` make the UI test join that network
   through the Wi-Fi sheet.
-- Bundling: `composeApp/esp32.json` (iag-esp32 0.2.0, `9ecc71d`) pins the tool per target, the firmware files and the ESP32
+- Bundling: `composeApp/esp32.json` (iag-esp32 0.2.1, `5905cf5`) pins the tool per target, the firmware files and the ESP32
   hub's static copy, with sha256 and size (copied verbatim from `<dist>/<commit>/esp32.json`).
   `prepareEsp32Desktop` takes them from `-Pcavchat.esp32.dist` (default
   `/Volumes/Data/cavcode-dist/esp32`), checks them and lays them out in the app's resources as
