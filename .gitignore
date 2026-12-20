@@ -26,3 +26,17 @@ __pycache__/
 *.pyc
 # Kotlin SwiftPM import working files (Gradle writes them on iOS builds)
 .swiftpm-locks/
+# fastlane (shared lanes and the Apple account live in BitLake Lab's stores folder, not here)
+.bundle/
+vendor/bundle/
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/test_output/
+*.ipa
+*.dSYM.zip
+*.mobileprovision
+*.provisionprofile
+*.p8
+*.p12
+*.cer
+*.certSigningRequest

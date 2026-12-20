@@ -1,0 +1,2 @@
+# The team and the App Store Connect key come from BitLake Lab's stores (see fastlane/Fastfile).
+app_identifier("com.bitlakelab.cavchat")
