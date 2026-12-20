@@ -47,4 +47,5 @@ fun androidModule(context: Context) = module {
     single<VideoFrames> { AndroidVideoFrames() }
     single<com.bitlakelab.cavchat.media.AudioPlayer> { com.bitlakelab.cavchat.media.AndroidPlayer(context.cacheDir) }
     single<com.bitlakelab.cavchat.account.AccountPlatform> { com.bitlakelab.cavchat.account.AndroidAccountPlatform(context) }
+    single<NetworkMonitor> { AndroidNetworkMonitor(context) }
 }

@@ -49,6 +49,13 @@ data class AccountEndpoints(
     /** Where the user sees and manages their devices and sessions. */
     val manageUrl: String get() = web.trimEnd('/') + "/account"
 
+    /**
+     * A development or test environment: another account API than CavChat's, which only a
+     * debuggable build can be pointed at ([resolve]). Loopback direct connections (a phone over
+     * `adb reverse`, an emulator, a host on this computer) are allowed only here.
+     */
+    val isDevelopment: Boolean get() = api != API
+
     companion object {
         const val API = "https://cavchat-api.bitlakelab.com"
         const val WEB = "https://cavchat.bitlakelab.com"

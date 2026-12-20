@@ -105,6 +105,18 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, onOpenSkills: () -
             )
 
             Divider()
+            SectionHeader("CavCode")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Direct connections", modifier = Modifier.weight(1f))
+                Switch(
+                    checked = s.directConnections,
+                    onCheckedChange = { v -> vm.update { it.copy(directConnections = v) } },
+                    modifier = Modifier.testTag("settings-direct-connections"),
+                )
+            }
+            Note("Connect straight to your computer when it's on the same network. Always end-to-end encrypted.")
+
+            Divider()
             SectionHeader("Storage")
             Storage(vm)
 

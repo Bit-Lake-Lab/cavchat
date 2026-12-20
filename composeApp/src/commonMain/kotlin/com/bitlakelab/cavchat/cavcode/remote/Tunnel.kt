@@ -48,11 +48,17 @@ object Tunnel {
         is TunnelMessage.End -> buildJsonObject { put("t", "end"); put("id", m.id); m.reason?.let { put("reason", it) } }
         is TunnelMessage.Unsub -> buildJsonObject { put("t", "unsub"); put("id", m.id) }
         is TunnelMessage.Frag -> buildJsonObject { put("t", "frag"); put("more", m.more); put("data", m.data) }
+        is PathMessage -> PathMessage.encode(m)
     }.toString()
 
-    /** The message in [text]; null for a kind this client does not know (ignored, as the draft says). */
-    fun decode(text: String): TunnelMessage? {
-        val o = json.parseToJsonElement(text).jsonObject
+    /**
+     * The message in [text]; null for a kind this client does not know (ignored, as the draft says)
+     * and for a `path.*` message of another version.
+     */
+    fun decode(text: String): TunnelMessage? = decode(json.parseToJsonElement(text).jsonObject)
+
+    /** The message in [o], already parsed (a direct connection checks that a frame is an object). */
+    fun decode(o: JsonObject): TunnelMessage? {
         fun int(k: String) = o[k]?.jsonPrimitive?.intOrNull ?: error("tunnel message without $k")
         fun str(k: String) = (o[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
         fun query() = (o["query"] as? JsonObject)?.toMap().orEmpty()
@@ -64,7 +70,7 @@ object Tunnel {
             "end" -> TunnelMessage.End(int("id"), str("reason"))
             "unsub" -> TunnelMessage.Unsub(int("id"))
             "frag" -> TunnelMessage.Frag(o["more"]?.jsonPrimitive?.booleanOrNull ?: false, str("data").orEmpty())
-            else -> null
+            else -> if (PathMessage.isPathKind(str("t"))) PathMessage.decode(o) else null
         }
     }
 
@@ -153,6 +159,12 @@ object Fragments {
             parts.clear()
             size = 0
             return whole
+        }
+
+        /** Drops a message whose fragments stopped coming (the path they came on was lost). */
+        fun reset() {
+            parts.clear()
+            size = 0
         }
     }
 }

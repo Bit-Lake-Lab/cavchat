@@ -84,23 +84,30 @@ class RemoteKeyPair internal constructor(internal val privateKey: ECDH.PrivateKe
  * 8-byte big-endian counter; each direction counts from 0 and the counters are never sent, so a
  * lost, repeated or reordered frame does not open and ends the channel. (Explicit nonces are
  * what the library calls delicate: here each key is used once per counter value, by design.)
+ * The relay channel and every direct connection have their own (§3.4 of DIRECT.md).
  */
 @OptIn(DelicateCryptographyApi::class)
-class FrameCipher(private val sendKey: ByteArray, private val receiveKey: ByteArray) {
+class FrameCipher(sendKey: ByteArray, receiveKey: ByteArray) {
+    private val sendKey = sendKey.copyOf()
+    private val receiveKey = receiveKey.copyOf()
     private val lock = Mutex()
     private var sent = 0L
     private var received = 0L
+    private var sealer: AES.GCM.Key? = null
+    private var opener: AES.GCM.Key? = null
 
     /** Encrypts the next outgoing frame: ciphertext || 16-byte tag. */
     suspend fun seal(plaintext: ByteArray): ByteArray = lock.withLock {
-        val out = RemoteCrypto.aesKey(sendKey).cipher(RemoteCrypto.TAG).encryptWithIv(nonce(sent), plaintext, null)
+        val key = sealer ?: RemoteCrypto.aesKey(sendKey).also { sealer = it }
+        val out = key.cipher(RemoteCrypto.TAG).encryptWithIv(nonce(sent), plaintext, null)
         sent++
         out
     }
 
     /** Decrypts the next incoming frame; throws when it does not open with the expected counter. */
     suspend fun open(payload: ByteArray): ByteArray = lock.withLock {
-        val out = RemoteCrypto.aesKey(receiveKey).cipher(RemoteCrypto.TAG).decryptWithIv(nonce(received), payload, null)
+        val key = opener ?: RemoteCrypto.aesKey(receiveKey).also { opener = it }
+        val out = key.cipher(RemoteCrypto.TAG).decryptWithIv(nonce(received), payload, null)
         received++
         out
     }

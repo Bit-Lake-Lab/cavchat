@@ -152,6 +152,11 @@ class FakeCavCodeHost(private val scope: CoroutineScope, private val step: Long 
         val noContent = 204 to JsonNull
         fun notFound(tag: String) = 404 to buildJsonObject { put("_tag", tag); put("message", "not found") }
         return when {
+            // tests only: a body of `bytes` characters, fragmented on the way (512 KiB slices)
+            r.method == "GET" && r.path == "/api/test/large" -> {
+                val n = (r.query["bytes"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0
+                ok(buildJsonObject { put("data", "L".repeat(n)) })
+            }
             r.method == "GET" && r.path == "/api/info" -> ok(buildJsonObject { put("version", version); put("pid", 4242); putJsonObject("paths") { put("tmp", "/tmp") } })
             r.method == "GET" && r.path == "/api/project" -> ok(JsonArray(projects.map { json.encodeToJsonElement(com.bitlakelab.cavchat.cavcode.api.Project.serializer(), it) }))
             r.method == "GET" && r.path == "/api/session/active" -> {

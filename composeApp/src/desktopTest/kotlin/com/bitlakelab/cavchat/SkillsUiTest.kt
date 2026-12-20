@@ -15,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -95,7 +97,7 @@ class SkillsUiTest {
             File(d, "mesh/blobs").apply { mkdirs() }.resolve("a").writeBytes(ByteArray(3 * 1024 * 1024))
         }
         waitUntil(timeoutMillis = 15_000) { exists("settings-skills") && exists("licence-gemma-4-e2b-it") }
-        for (t in listOf("Account", "Appearance", "Default model", "Skills", "Voice", "Storage", "About", "Licences")) {
+        for (t in listOf("Account", "Appearance", "Default model", "Skills", "Voice", "CavCode", "Storage", "About", "Licences")) {
             onAllNodesWithText(t).onFirst().assertExists()
         }
         // nothing about the runtime or where models come from: it is always CAVS Mesh
@@ -110,6 +112,15 @@ class SkillsUiTest {
         onNodeWithTag("default-model-gemma-4-e2b-it").performClick()
         waitUntil(timeoutMillis = 5_000) { settings.settings.value.defaultModel == "gemma-4-e2b-it" }
         onNodeWithTag("default-model").assertTextContains("Gemma 4 E2B", substring = true)
+
+        // direct connections to CavCode: on by default, turned off and on again here
+        assertTrue(settings.settings.value.directConnections)
+        onNodeWithTag("settings-direct-connections").performScrollTo().assertIsOn()
+        shot("settings-direct-connections")
+        onNodeWithTag("settings-direct-connections").performClick()
+        waitUntil(timeoutMillis = 5_000) { !settings.settings.value.directConnections }
+        onNodeWithTag("settings-direct-connections").assertIsOff().performClick()
+        waitUntil(timeoutMillis = 5_000) { settings.settings.value.directConnections }
 
         // the previous version's space: offered, warned about by name, freed on confirmation
         waitUntil(timeoutMillis = 10_000) { exists("free-previous") }

@@ -161,7 +161,7 @@ class CavCodeUiTest {
         // the computer: its projects and sessions
         onNodeWithTag("cavcode-host").performClick()
         waitUntil(timeoutMillis = 10_000) { textExists("Fix the login redirect") }
-        onNodeWithText("Connected · CavCode 0.1.0").assertExists()
+        onNodeWithText("Through CavChat · CavCode 0.1.0").assertExists()
         onNode(hasContentDescription("New session")).assertExists()
         shot("cavcode-host")
 

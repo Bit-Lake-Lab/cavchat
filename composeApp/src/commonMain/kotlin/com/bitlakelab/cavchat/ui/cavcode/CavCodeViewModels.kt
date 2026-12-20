@@ -23,6 +23,7 @@ import com.bitlakelab.cavchat.cavcode.api.SessionReducer
 import com.bitlakelab.cavchat.cavcode.api.SessionView
 import com.bitlakelab.cavchat.cavcode.remote.B64Url
 import com.bitlakelab.cavchat.cavcode.remote.RemoteCrypto
+import com.bitlakelab.cavchat.cavcode.remote.ConnectionPath
 import com.bitlakelab.cavchat.cavcode.remote.RemoteState
 import com.bitlakelab.cavchat.cavcode.remote.RemoteUnavailable
 import kotlinx.coroutines.CancellationException
@@ -113,6 +114,11 @@ class CavCodeHostViewModel(val hostId: String, private val remote: CavCodeRemote
     val connection: StateFlow<RemoteState> = handle
         .flatMapLatest { it?.connection?.state ?: flowOf(RemoteState.Connecting) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, RemoteState.Connecting)
+
+    /** Which way the traffic goes: through CavChat, or directly (DIRECT.md §3.9). */
+    val path: StateFlow<ConnectionPath> = handle
+        .flatMapLatest { it?.connection?.path ?: flowOf(ConnectionPath.Relay) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ConnectionPath.Relay)
 
     init {
         viewModelScope.launch {

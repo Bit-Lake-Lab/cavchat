@@ -63,6 +63,8 @@ import com.bitlakelab.cavchat.account.AccountState
 import com.bitlakelab.cavchat.cavcode.RemoteHost
 import com.bitlakelab.cavchat.cavcode.api.Project
 import com.bitlakelab.cavchat.cavcode.api.SessionInfo
+import com.bitlakelab.cavchat.cavcode.remote.ConnectionPath
+import com.bitlakelab.cavchat.cavcode.remote.Reach
 import com.bitlakelab.cavchat.cavcode.remote.RemoteState
 import com.bitlakelab.cavchat.ui.account.SignInButtons
 import com.bitlakelab.cavchat.ui.chat.ConversationMaxWidth
@@ -240,7 +242,7 @@ private object Color {
 }
 
 @Composable
-internal fun HostDetailsDialog(h: RemoteHost, fingerprint: String?, version: String?, onDismiss: () -> Unit) {
+internal fun HostDetailsDialog(h: RemoteHost, fingerprint: String?, version: String?, onDismiss: () -> Unit, path: ConnectionPath? = null) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
@@ -252,6 +254,7 @@ internal fun HostDetailsDialog(h: RemoteHost, fingerprint: String?, version: Str
                 Detail("CavCode", version ?: h.appVersion ?: "—")
                 h.project?.takeIf { it.isNotBlank() }?.let { Detail("Last project", it) }
                 h.connectedSince?.let { Detail("Online for", onlineFor(it)) }
+                path?.let { Detail("Connection", pathLabel(it)) }
                 HorizontalDivider()
                 Text("Key fingerprint", style = MaterialTheme.typography.labelLarge)
                 SelectionContainer {
@@ -285,13 +288,14 @@ private fun Detail(label: String, value: String) {
 fun CavCodeHostScreen(vm: CavCodeHostViewModel, onOpenSession: (String) -> Unit, onBack: () -> Unit, onSignIn: () -> Unit = onBack) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val connection by vm.connection.collectAsStateWithLifecycle()
+    val path by vm.path.collectAsStateWithLifecycle()
     var details by remember { mutableStateOf(false) }
     val connected = connection is RemoteState.Connected
     Scaffold(
         topBar = {
             GalleryTopBar(
                 ui.host?.name?.ifBlank { null } ?: "Computer",
-                subtitle = statusLine(connection, ui.version),
+                subtitle = statusLine(connection, ui.version, path),
                 onBack = onBack,
                 actions = {
                     if (ui.host != null) IconButton(onClick = { details = true }, modifier = Modifier.testTag("cavcode-host-info")) { Icon(Icons.Outlined.Info, "Details") }
@@ -342,7 +346,7 @@ fun CavCodeHostScreen(vm: CavCodeHostViewModel, onOpenSession: (String) -> Unit,
             }
         }
     }
-    if (details) ui.host?.let { HostDetailsDialog(it, ui.fingerprint, ui.version, onDismiss = { details = false }) }
+    if (details) ui.host?.let { HostDetailsDialog(it, ui.fingerprint, ui.version, onDismiss = { details = false }, path = path.takeIf { connected }) }
 }
 
 @Composable
@@ -395,15 +399,24 @@ private fun SessionList(sessions: List<SessionInfo>, running: Set<String>, onOpe
 // Shared
 // ---------------------------------------------------------------------------------------------
 
-/** The top bar's second line: where the connection stands. */
+/** The top bar's second line: where the connection stands, and which way it goes once connected. */
 @Composable
-internal fun statusLine(s: RemoteState, version: String?): String = when (s) {
+internal fun statusLine(s: RemoteState, version: String?, path: ConnectionPath? = null): String = when (s) {
     RemoteState.Connecting -> "Connecting…"
-    is RemoteState.Connected -> listOfNotNull("Connected", version?.takeIf { it.isNotBlank() }?.let { "CavCode $it" }).joinToString(" · ")
+    is RemoteState.Connected -> listOfNotNull(
+        path?.let(::pathLabel) ?: "Connected",
+        version?.takeIf { it.isNotBlank() }?.let { "CavCode $it" },
+    ).joinToString(" · ")
     is RemoteState.Reconnecting -> "Reconnecting…"
     RemoteState.HostOffline -> "Offline"
     RemoteState.SignedOut -> "Signed out"
     RemoteState.Paused, RemoteState.Closed -> "Not connected"
+}
+
+/** How the app names a connection's path (cavchat-cloud docs/DIRECT.md §3.9). */
+internal fun pathLabel(p: ConnectionPath): String = when (p) {
+    ConnectionPath.Relay -> "Through CavChat"
+    is ConnectionPath.Direct -> if (p.reach == Reach.ThisNetwork) "Direct · this network" else "Direct · internet"
 }
 
 /** A strip under the top bar when the connection is not up, with what the user can do. */
