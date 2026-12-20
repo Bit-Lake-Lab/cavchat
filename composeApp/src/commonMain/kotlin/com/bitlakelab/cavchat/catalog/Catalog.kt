@@ -99,6 +99,8 @@ data class CatalogEntry(
     val catalogVersion: Int? = null,
     /** Catalog v5: the oldest runtime importer that can install this version. */
     val importerMin: Int? = null,
+    /** Catalog v5: what installing this version downloads from its publisher, 0 when unknown. */
+    val downloadBytes: Long = 0,
     /**
      * On this device, but no entry of the catalog the runtime reads now names it: installed from
      * an earlier catalog (v4's Pocket TTS `pocket-tts-en` is v5's `pocket-tts-100m`) or dropped
@@ -389,6 +391,7 @@ object UnifiedCatalog {
             // v5's `version` is the model's (an integer); older catalogs have none per model
             catalogVersion = (m["version"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull,
             importerMin = m.int("importer_min"),
+            downloadBytes = m.long("download_bytes") ?: 0L,
         )
     }
 
@@ -400,13 +403,21 @@ object UnifiedCatalog {
         (listOfNotNull(m.string("publisher")) + (m["sources"] as? JsonArray).orEmptyList().mapNotNull { (it as? JsonObject)?.string("kind") }).distinct()
 
     /** The ids the shared runtime's copy of the catalog marks `update_available`. */
-    fun updatesIn(text: String): Set<String> = runCatching {
+    fun updatesIn(text: String): Set<String> = updateBytesIn(text).keys
+
+    /**
+     * The ids the runtime's copy of the catalog marks `update_available`, each with what its
+     * update downloads (`update_bytes`, SOURCES.md §9), or null when the runtime does not say
+     * (offline, or a runtime before 0.9.2).
+     */
+    fun updateBytesIn(text: String): Map<String, Long?> = runCatching {
         val root = CatalogJson.parseToJsonElement(text).jsonObject
         (root["models"] as? JsonArray).orEmptyList().mapNotNull { m ->
             val o = m as? JsonObject ?: return@mapNotNull null
-            o.string("id")?.takeIf { (o["update_available"] as? JsonPrimitive)?.booleanOrNull == true }
-        }.toSet()
-    }.getOrDefault(emptySet())
+            val id = o.string("id")?.takeIf { (o["update_available"] as? JsonPrimitive)?.booleanOrNull == true }
+            id?.let { it to o.long("update_bytes") }
+        }.toMap()
+    }.getOrDefault(emptyMap())
 
     /** The version a reference names: `gemma-4-e4b-it@v2#gguf` -> `v2`; null when it names none. */
     fun versionOf(ref: String): String? =

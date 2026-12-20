@@ -54,6 +54,12 @@
   app started and that had not ended is resumed when the app starts again
   (`AppSettings.pendingInstalls`, `ModelManager.resumeInstalls`): the runtime goes on from the
   partial download it kept.
+- **Updates.** An installed model is loaded at its version; the runtime's catalog marks one the
+  catalog has moved on from (`update_available`) and says what the update downloads
+  (`update_bytes`, SOURCES.md §9: with an index, only the files and tensors the device lacks).
+  The picker shows "Update · downloads <size>" beside its Update button, falling back to the
+  version's `download_bytes` when the runtime does not count it (offline, or a runtime before
+  CAVS Mesh 0.9.2).
 - **Capabilities gate features.** A catalog entry lists `tasks` and `capabilities` (`text`,
   `image`, `audio`, `tools`, `thinking`, `embed`, `embed_image`, `transcribe`, `speak`,
   `segment`). A feature shows its full UI and says "not supported by this model yet" until a

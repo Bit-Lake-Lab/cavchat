@@ -112,6 +112,37 @@ class SourcesPickerUiTest {
             .fetchSemanticsNodes().isNotEmpty()
 
     @Test
+    fun anUpdateSaysWhatItDownloads() = runComposeUiTest {
+        val dir = Files.createTempDirectory("cavchat-update-size").toString()
+        System.setProperty("cavchat.dataDir", dir)
+        // the runtime's catalog: Qwen at version 2, version 1 here, the update counted by the runtime
+        val v2 = SOURCES_CATALOG.replaceFirst("\"version\": 1, \"retired\": false", "\"version\": 2, \"retired\": false")
+            .replaceFirst("\"installed\": false, \"update_available\": false", "\"installed\": true, \"installed_version\": 1, \"update_available\": true, \"update_bytes\": 641300000")
+        val here = SourcesUiRuntime().apply { installedNow += InstalledModel("qwen3-0.6b", "1", 600_000_000, false) }
+        val runtime = object : MeshClient by here {
+            override suspend fun hubCatalog() = v2
+        }
+        initKoin(desktopModule, LaunchOptions(), fakeEngine(runtime))
+        val manager = KoinPlatform.getKoin().get<ModelManager>()
+        val owner = object : ViewModelStoreOwner, LifecycleOwner {
+            override val viewModelStore = ViewModelStore()
+            val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+            override val lifecycle: Lifecycle get() = registry
+        }
+        setContent {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner) { App() }
+        }
+        waitUntil(timeoutMillis = 10_000) { exists("model-selector") }
+        waitUntil(timeoutMillis = 10_000) { "qwen3-0.6b" in manager.updates.value }
+        onNodeWithTag("model-selector").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("update-size-qwen3-0.6b") }
+        // 641,300,000 bytes, in the units the app shows sizes in
+        assertTrue(textIn("update-size-qwen3-0.6b", "Update · downloads 611.6 MB"))
+        assertTrue(exists("update-qwen3-0.6b"))
+        shot("sources-update-size")
+    }
+
+    @Test
     fun modelsFromPublishersInThePicker() = runComposeUiTest {
         val dir = Files.createTempDirectory("cavchat-sources-picker").toString()
         System.setProperty("cavchat.dataDir", dir)

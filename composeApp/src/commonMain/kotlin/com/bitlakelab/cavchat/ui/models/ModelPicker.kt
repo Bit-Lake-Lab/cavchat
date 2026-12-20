@@ -133,6 +133,7 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
     val settings by settingsRepo.settings.collectAsStateWithLifecycle()
     val selected by host.selected.collectAsStateWithLifecycle()
     val updates by manager.updates.collectAsStateWithLifecycle()
+    val updateSizes by catalogRepo.updateBytes.collectAsStateWithLifecycle()
     val engines = koinInject<EngineManager>()
     val engine by engines.state.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
@@ -275,6 +276,7 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
                             items(list, key = { "$title-${it.id}" }) { e ->
                                 ModelRow(
                                     e, statusOf(e), inUse = inUse(e), favourite = e.id in favourites, update = e.id in updates,
+                                    updateBytes = if (e.id in updates) manager.updateBytes(e, updateSizes) else 0L,
                                     fit = manager.fit(e), runtimeTooOld = e.needsNewerImporter(runtime.importer),
                                     onClick = {
                                         when (statusOf(e)) {
@@ -367,6 +369,8 @@ private fun ModelRow(
     inUse: Boolean,
     favourite: Boolean,
     update: Boolean,
+    /** What the update downloads, 0 when unknown. */
+    updateBytes: Long,
     fit: DeviceFit.Result,
     /** The runtime is too old to install it: only a newer CavChat can. */
     runtimeTooOld: Boolean,
@@ -402,7 +406,12 @@ private fun ModelRow(
                 Text(e.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (e.recommendedFor(Product.CHAT) != null && chat) Tag("Recommended", strong = true)
                 if (e.sharedWithCode) Tag("Also in CavCode")
-                if (update && status is ModelStatus.Installed) Tag("Update available", strong = true)
+                if (update && status is ModelStatus.Installed) {
+                    Tag(
+                        if (updateBytes > 0) "Update · downloads ${formatBytes(updateBytes)}" else "Update available", strong = true,
+                        modifier = Modifier.testTag("update-size-${e.id}"),
+                    )
+                }
                 if (e.retired) Tag("No longer offered")
             }
             if (e.description.isNotBlank()) {
@@ -458,7 +467,12 @@ private fun ModelRow(
                 is ModelStatus.Downloading -> IconButton(onClick = onCancel, modifier = Modifier.testTag("cancel-${e.id}")) { Icon(Icons.Outlined.Close, "Cancel the download of ${e.displayName}") }
                 is ModelStatus.Installed -> {
                     if (update && !runtimeTooOld) {
-                        TextButton(onClick = onUpdate, modifier = Modifier.testTag("update-${e.id}")) { Text("Update") }
+                        TextButton(
+                            onClick = onUpdate,
+                            modifier = Modifier.testTag("update-${e.id}").semantics {
+                                contentDescription = "Update ${e.displayName}" + if (updateBytes > 0) ", downloads ${formatBytes(updateBytes)}" else ""
+                            },
+                        ) { Text("Update") }
                     }
                     if (e.leftover) {
                         TextButton(onClick = onRemove, modifier = Modifier.testTag("remove-leftover-${e.id}")) {
@@ -556,8 +570,9 @@ private fun TraitIcon(t: ModelTrait) {
 }
 
 @Composable
-private fun Tag(text: String, strong: Boolean = false) {
+private fun Tag(text: String, strong: Boolean = false, modifier: Modifier = Modifier) {
     Surface(
+        modifier = modifier,
         shape = RoundedCornerShape(6.dp),
         color = if (strong) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
         contentColor = if (strong) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
