@@ -45,6 +45,13 @@ class FakeDirectHost(private val host: FakeCavCodeHost, private val scope: Corou
     /** Answers `path.resume` with ok:false whatever the proof. */
     var refuseResume = false
 
+    /**
+     * After a planned switch back the host closes the connection this long after its own
+     * `path.switch`; a client that closes it first is taken for a loss (`path.lost`, streams end),
+     * as the real host does while its switch is still being written.
+     */
+    var closeAfterSwitchBack: Long = 0
+
     /** How long the host takes to answer a LAN connection's `path.auth`. */
     var authDelay: Long = 0
 
@@ -53,6 +60,7 @@ class FakeDirectHost(private val host: FakeCavCodeHost, private val scope: Corou
 
     val hellos = mutableListOf<PathMessage.Hello>()
     val lostFromClient = mutableListOf<PathMessage.Lost>()
+    val lostToClient = mutableListOf<String>()
     val resumes = mutableListOf<Boolean>()
     val tunnels = mutableListOf<HostTunnel>()
 
@@ -177,15 +185,27 @@ class FakeDirectHost(private val host: FakeCavCodeHost, private val scope: Corou
             }
             val m = Tunnel.decode(text)
             if (m is PathMessage.Switch && m.path == PathKind.Relay) {
-                // the client came back to the relay, planned: follow, then close
+                // the client came back to the relay, planned: follow (unless this host started it), then close
                 readingDirect = null
+                val l = link
                 out.withLock {
-                    link?.let { l -> runCatching { l.frames.write(Tunnel.encode(PathMessage.Switch(PathKind.Relay))) } }
+                    if (writingDirect) l?.let { runCatching { it.frames.write(Tunnel.encode(PathMessage.Switch(PathKind.Relay))) } }
                     writingDirect = false
                 }
-                link?.stream?.close()
-                link = null
                 flush(direct = false)
+                if (l == null) return
+                if (closeAfterSwitchBack > 0) {
+                    scope.launch {
+                        delay(closeAfterSwitchBack)
+                        if (link === l) {
+                            link = null
+                            l.stream.close()
+                        }
+                    }
+                } else {
+                    link = null
+                    l.stream.close()
+                }
                 return
             }
             if (swallowDirectRequests && m is com.bitlakelab.cavchat.cavcode.remote.TunnelMessage.Req) return
@@ -245,10 +265,22 @@ class FakeDirectHost(private val host: FakeCavCodeHost, private val scope: Corou
             out.withLock { writingDirect = false }
             readingDirect = null
             if (!relayAlive) return
-            if (tellClient) relay(Tunnel.encode(PathMessage.Lost(l.conn, "closed")))
+            if (tellClient) {
+                lostToClient += l.conn
+                relay(Tunnel.encode(PathMessage.Lost(l.conn, "closed")))
+            }
             channel.closed()
             flush(direct = false)
             held.clear()
+        }
+
+        /** Direct connections turned off on the computer: back to the relay, planned (§3.6). */
+        suspend fun switchBack() {
+            val l = link ?: return
+            out.withLock {
+                runCatching { l.frames.write(Tunnel.encode(PathMessage.Switch(PathKind.Relay))) }
+                writingDirect = false
+            }
         }
 
         /** Writes [text] on the relay whatever the switch state (a misbehaving host). */
