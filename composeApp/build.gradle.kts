@@ -68,9 +68,17 @@ val hostTarget: Pair<String, String> = run {
     "$pinOs-$arch" to "$composeOs-$arch"
 }
 
-/** `composeApp/p2p.json`: the cavchat-p2p engine this app carries (version, commit, files and their sha256). */
+/**
+ * A pin file read while the build is configured, through `providers.fileContents` so that the
+ * configuration cache sees it change (what JsonSlurper reads by itself is not tracked, and a cached
+ * build would keep the old sha256s); null when there is no such file.
+ */
 @Suppress("UNCHECKED_CAST")
-val p2pPin = groovy.json.JsonSlurper().parse(file("p2p.json")) as Map<String, Any?>
+fun readPin(name: String): Map<String, Any?>? =
+    providers.fileContents(layout.projectDirectory.file(name)).asText.orNull?.let { groovy.json.JsonSlurper().parseText(it) as Map<String, Any?> }
+
+/** `composeApp/p2p.json`: the cavchat-p2p engine this app carries (version, commit, files and their sha256). */
+val p2pPin: Map<String, Any?> = readPin("p2p.json") ?: throw GradleException("composeApp/p2p.json is missing")
 val p2pDist = providers.gradleProperty("cavchat.p2p.dist").orElse("/Volumes/Data/cavcode-dist/p2p")
 
 /**
@@ -78,8 +86,7 @@ val p2pDist = providers.gradleProperty("cavchat.p2p.dist").orElse("/Volumes/Data
  * carries (iagallery-esp32 docs/APP.md), copied verbatim from `<cavchat.esp32.dist>/<commit>/esp32.json`.
  * Without it the build carries no ESP32 tool and the app says so on the tool's card.
  */
-@Suppress("UNCHECKED_CAST")
-val esp32Pin: Map<String, Any?>? = file("esp32.json").takeIf { it.isFile }?.let { groovy.json.JsonSlurper().parse(it) as Map<String, Any?> }
+val esp32Pin: Map<String, Any?>? = readPin("esp32.json")
 val esp32Dist = providers.gradleProperty("cavchat.esp32.dist").orElse("/Volumes/Data/cavcode-dist/esp32")
 @Suppress("UNCHECKED_CAST")
 val pinnedEsp32Sha256: String = ((esp32Pin?.get("targets") as Map<String, Map<String, Any?>>?)?.get(hostTarget.first)?.get("sha256") as String?).orEmpty()
