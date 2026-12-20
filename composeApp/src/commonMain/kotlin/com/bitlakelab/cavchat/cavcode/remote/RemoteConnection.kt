@@ -87,6 +87,8 @@ class RemoteConnection(
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val eventTypes: List<String> = SESSION_EVENT_TYPES,
     private val direct: DirectConfig = DirectConfig.off(),
+    /** Local sessions with the computer when the relay is out of reach (DIRECT.md §5.5); null: none. */
+    private val local: LocalDialer? = null,
 ) {
     private val _host = MutableStateFlow(initial)
     val host: StateFlow<RemoteHost> = _host.asStateFlow()
@@ -109,6 +111,7 @@ class RemoteConnection(
     private val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     private val paused = MutableStateFlow(false)
     private val socket = AtomicReference<RelaySocket?>(null)
+    private val localChannel = AtomicReference<LocalChannel?>(null)
     private var loop: Job? = null
 
     fun start() {
@@ -126,6 +129,7 @@ class RemoteConnection(
         if (paused.value) return
         paused.value = true
         socket.load()?.let { s -> scope.launch { s.close(1000, "background") } }
+        localChannel.load()?.let { c -> scope.launch { c.close() } }
     }
 
     /** Back in the foreground: reconnects when paused, and asks for a direct path again (§3.7). */
@@ -147,6 +151,7 @@ class RemoteConnection(
         loop = null
         endSession()
         socket.load()?.let { s -> scope.launch { s.close(1000, "closed") } }
+        localChannel.load()?.let { c -> scope.launch { c.close() } }
         _state.value = reason
     }
 
@@ -242,6 +247,13 @@ class RemoteConnection(
 
     private suspend fun connectOnce(detached: TunnelSession?): End {
         val host = _host.value
+        // a computer found only on this network: a local session, or the account's list once online
+        if (host.publicKey.isEmpty() && host.deviceId.isNotEmpty()) {
+            connectLocal(host)?.let { return it }
+            // still found here: a dial that failed is tried again, the account's list is not asked
+            if (local?.isNearby(host.deviceId) == true) return End.Lost("Couldn't reach your computer on this network.", wasOpen = false)
+            return refreshHost("Your computer is not on this network.")
+        }
         val hostKey = try {
             B64Url.decode(host.publicKey).also { require(it.size == 65) }
         } catch (e: Exception) {
@@ -252,6 +264,8 @@ class RemoteConnection(
         } catch (e: CancellationException) {
             throw e
         } catch (e: RelayRefused) {
+            // the relay out of reach (no status: a network error or a timeout), not a refusal (§5.5)
+            if (e.status == null && detached == null) connectLocal(host)?.let { return it }
             return when (e.status) {
                 404 -> End.HostGone
                 409 -> End.Lost("Too many devices are connected to this computer.", wasOpen = false)
@@ -260,6 +274,7 @@ class RemoteConnection(
                 else -> refreshHost(if (e.status == null) "No connection." else "The connection was refused (${e.status}).")
             }
         } catch (e: Exception) {
+            if (detached == null) connectLocal(host)?.let { return it }
             return End.Lost("No connection.", wasOpen = false)
         }
         socket.store(relay)
@@ -352,6 +367,46 @@ class RemoteConnection(
         if (!session.compareAndSet(s, null)) return
         s.close(error)
         _path.value = ConnectionPath.Relay
+    }
+
+    /**
+     * A local session with [host] on this network (DIRECT.md §5.4, §5.5 step 2) and a new tunnel
+     * session on it, until it ends; null when none could be opened. The host offers no direct
+     * paths there: the session is already direct.
+     */
+    private suspend fun connectLocal(host: RemoteHost): End? {
+        val opened = local?.open(host.deviceId) ?: return null
+        val channel = opened.channel
+        localChannel.store(channel)
+        try {
+            endSession()
+            val created = TunnelSession(
+                parent = scope,
+                relay = channel,
+                direct = DirectConfig.off(),
+                ids = ids,
+                eventTypes = eventTypes,
+                onEvent = { _events.emit(it) },
+                onPath = {},
+                onEnded = ::onSessionEnded,
+            )
+            session.value = created
+            created.start(fresh = true)
+            _path.value = ConnectionPath.Local
+            _state.value = RemoteState.Connected(channel.id)
+            if (paused.value) channel.close()
+            channel.pump(scope) { m, size -> created.fromRelay(channel, m, size) }
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { channel.close() }
+            throw e
+        } catch (_: Exception) {
+            channel.close()
+        } finally {
+            localChannel.compareAndSet(channel, null)
+        }
+        endSession()
+        if (paused.value) return End.Paused
+        return End.Lost("The connection on this network ended.", wasOpen = true)
     }
 
     /** After a refusal: is the host still listed (and under which id)? */
