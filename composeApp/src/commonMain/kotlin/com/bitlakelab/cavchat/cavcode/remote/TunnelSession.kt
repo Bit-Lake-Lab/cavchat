@@ -91,6 +91,13 @@ internal class TunnelSession(
     private var retryTimer: Job? = null
     private var switchBackTimer: Job? = null
     private var graceTimer: Job? = null
+
+    // A connection both sides switched away from, open until the host closes it (read by close()).
+    @Volatile private var retiring: DirectLink? = null
+    private var retireTimer: Job? = null
+
+    // Connections this client retired, to recognise the host's `path.lost` for one of them.
+    private val retired = ArrayDeque<String>()
     private var path: ConnectionPath = ConnectionPath.Relay
 
     /** The relay socket in use (read by the connection to pause or close it). */
@@ -110,6 +117,7 @@ internal class TunnelSession(
         data object Resubscribe : Input
         data object SwitchBackTimeout : Input
         data object GraceOver : Input
+        class RetireTimeout(val link: DirectLink) : Input
         class RelayLost(val reply: CompletableDeferred<Boolean>) : Input
         class ResumeWith(val channel: String, val reply: CompletableDeferred<PathMessage.Resume?>) : Input
         class RelayBack(val channel: RelayChannel) : Input
@@ -195,6 +203,8 @@ internal class TunnelSession(
         // inputs still queued are discarded: a connection made meanwhile closes
         inputs.cancel()
         link?.close("closed")
+        retiring?.close("closed")
+        retiring = null
         link = null
         for (id in pending.keys()) pending.take(id)?.completeExceptionally(error)
     }
@@ -249,7 +259,12 @@ internal class TunnelSession(
                 val outcome = inbox.accept(Leg.Direct(l.conn), input.message, input.size)
                 if (outcome is OrderedInbox.Outcome.Overflow) lose(l.conn, "overflow", tellHost = true) else deliver(outcome)
             }
-            is Input.LinkEnded -> if (input.link === link) lose(input.link.conn, input.reason, tellHost = true)
+            is Input.LinkEnded -> when {
+                input.link === link -> lose(input.link.conn, input.reason, tellHost = true)
+                // the host closed the connection after the switch back, as planned
+                input.link === retiring -> endRetiring()
+            }
+            is Input.RetireTimeout -> if (input.link === retiring) endRetiring()
             is Input.Connected -> onConnected(input.made, input.offer)
             Input.ConnectFailed -> {
                 connecting = null
@@ -427,13 +442,13 @@ internal class TunnelSession(
     /** The host's `path.switch` was read (reading already moved). */
     private suspend fun onSwitched(m: PathMessage.Switch) {
         if (m.path == PathKind.Relay) {
-            // back to the relay, planned: follow (if the host started it), then close once both are back
+            // back to the relay, planned: follow (if the host started it); both are back, so the
+            // host closes the connection
             val l = link ?: return
             if (outbound.writing != Leg.Relay) runCatching { outbound.toRelay(planned = true) }
             switchBackTimer?.cancel()
             switchBackTimer = null
-            link = null
-            l.close("switched back")
+            retire(l)
             updatePath()
             scheduleRetry()
             return
@@ -456,8 +471,8 @@ internal class TunnelSession(
         val l = link ?: return
         runCatching { outbound.toRelay(planned = true) }
         if (inbox.reading == Leg.Relay) {
-            link = null
-            l.close("switched back")
+            // the host was not writing on it: it closes the connection once it reads this switch
+            retire(l)
         } else {
             switchBackTimer?.cancel()
             switchBackTimer = timer(timings.switchBackWait, Input.SwitchBackTimeout)
@@ -470,7 +485,50 @@ internal class TunnelSession(
     // -----------------------------------------------------------------------------------------
 
     private suspend fun onPeerLost(m: PathMessage.Lost) {
-        if (link?.conn == m.conn || inbox.reading == Leg.Direct(m.conn)) lose(m.conn, m.reason, tellHost = false)
+        when {
+            link?.conn == m.conn || inbox.reading == Leg.Direct(m.conn) -> lose(m.conn, m.reason, tellHost = false)
+            m.conn in retired -> hostReset(m.conn)
+        }
+    }
+
+    /**
+     * After a planned switch back (§3.6) the host closes the connection once both directions are
+     * back. Closing it here first can reach the host before it counts its own switch as written,
+     * and the host then takes it for a loss (and resets the tunnel), so the client waits for the
+     * host's close, and closes it itself only after [DirectTimings.switchBackWait].
+     */
+    private fun retire(l: DirectLink) {
+        if (link === l) link = null
+        retiring?.takeIf { it !== l }?.close("switched back")
+        retiring = l
+        retired.remove(l.conn)
+        retired.addLast(l.conn)
+        while (retired.size > RETIRED_KEPT) retired.removeFirst()
+        retireTimer?.cancel()
+        retireTimer = timer(timings.switchBackWait, Input.RetireTimeout(l))
+    }
+
+    private fun endRetiring() {
+        val l = retiring ?: return
+        retiring = null
+        retireTimer?.cancel()
+        retireTimer = null
+        l.close("switched back")
+    }
+
+    /**
+     * The host reported a connection this client had already switched away from as lost: it saw
+     * the connection end before the switch back was over, so it reset the tunnel. Its streams ended
+     * without `end` and what was in flight gets no answer: requests fail (retryable) and the event
+     * stream starts again, as after a loss on the client's side (§3.7).
+     */
+    private suspend fun hostReset(conn: String) {
+        if (retiring?.conn == conn) endRetiring()
+        retired.remove(conn)
+        val stale = pending.keys()
+        frags.reset()
+        for (id in stale) pending.take(id)?.completeExceptionally(RemoteUnavailable(CHANGED, retryable = true))
+        subscribe()
     }
 
     /**
@@ -543,6 +601,10 @@ internal class TunnelSession(
 
     companion object {
         private const val INPUT_CAPACITY = 64
+
+        /** Retired connections remembered for a late `path.lost`. */
+        private const val RETIRED_KEPT = 8
+
         const val LOST = "The connection to your computer was lost."
         const val CHANGED = "The connection to your computer changed. Try again."
     }

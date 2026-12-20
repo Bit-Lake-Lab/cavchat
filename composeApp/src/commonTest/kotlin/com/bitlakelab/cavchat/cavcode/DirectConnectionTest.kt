@@ -338,6 +338,61 @@ class DirectConnectionTest {
     }
 
     @Test
+    fun afterASwitchBackTheHostClosesTheConnection() = runTest {
+        // the host counts its own switch as written a moment after it sends it; closing first
+        // would look like a loss to it, so the client waits for the host's close
+        val r = rig { closeAfterSwitchBack = 300 }
+        r.connected()
+        r.onDirect()
+        val tunnel = r.direct.tunnels.single()
+        r.enabled.value = false
+        r.onRelay()
+        delay(200)
+        assertFalse(r.lan.pipes.single().closed, "still open: the host closes it")
+        until { tunnel.link == null }
+        until { r.lan.pipes.single().closed }
+        assertEquals(emptyList(), r.direct.lostToClient, "no loss on the host")
+        assertEquals(1, r.connects, "the same event stream")
+        assertEquals("0.1.0", r.api.info().version)
+    }
+
+    @Test
+    fun aSwitchBackTheHostStartsIsFollowedAndClosedByTheHost() = runTest {
+        val r = rig { closeAfterSwitchBack = 300 }
+        r.connected()
+        r.onDirect()
+        val tunnel = r.direct.tunnels.single()
+        tunnel.switchBack()
+        r.onRelay()
+        delay(200)
+        assertFalse(r.lan.pipes.single().closed, "still open: the host closes it")
+        until { tunnel.link == null }
+        until { r.lan.pipes.single().closed }
+        assertEquals(emptyList(), r.direct.lostToClient)
+        assertEquals(1, r.connects)
+        assertEquals("0.1.0", r.api.info().version)
+    }
+
+    @Test
+    fun aHostThatTookTheSwitchBackForALossIsSubscribedToAgain() = runTest {
+        // the host never closes: the client does after switchBackWait, the host takes that for a
+        // loss and resets its tunnel; its path.lost names a connection the client retired
+        val r = rig { closeAfterSwitchBack = 60_000 }
+        r.connected()
+        r.onDirect()
+        r.enabled.value = false
+        r.onRelay()
+        delay(DirectTimings().switchBackWait + 1_000)
+        until { r.direct.lostToClient.isNotEmpty() }
+        until { r.connects == 2 }
+        assertIs<ConnectionPath.Relay>(r.connection.path.value)
+        assertEquals("0.1.0", r.api.info().version)
+        // and direct comes back when it is turned on again
+        r.enabled.value = true
+        r.onDirect()
+    }
+
+    @Test
     fun turningDirectOffSwitchesBackAndOnAgainReturns() = runTest {
         val r = rig()
         r.connected()
