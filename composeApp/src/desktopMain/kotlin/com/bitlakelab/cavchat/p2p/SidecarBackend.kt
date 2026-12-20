@@ -16,6 +16,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import java.io.BufferedReader
 import java.io.IOException
+import java.io.Reader
 import java.io.Writer
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
@@ -27,8 +28,8 @@ import kotlin.concurrent.thread
  * The engine as the `cavchat-p2p` sidecar process (ENGINE_API.md "Sidecar"): one JSON object per
  * line on its stdin and stdout. Replies carry the command's `id`; every other line is an event,
  * the `stream_data` bytes decoded from base64. One thread reads stdout; when it ends (the process
- * exited) every waiting command fails and the next event poll throws, so [P2pEngine] treats the
- * engine as gone.
+ * exited, or wrote a line longer than [MAX_LINE]) every waiting command fails and the next event
+ * poll throws, so [P2pEngine] treats the engine as gone.
  */
 class SidecarBackend internal constructor(private val process: Process) : P2pBackend {
     private val stdin: Writer = process.outputStream.bufferedWriter(Charsets.UTF_8)
@@ -40,7 +41,7 @@ class SidecarBackend internal constructor(private val process: Process) : P2pBac
     @Volatile private var dead: IOException? = null
 
     private val reader = thread(name = "cavchat-p2p-stdout", isDaemon = true) {
-        val failure = runCatching { read(process.inputStream.bufferedReader(Charsets.UTF_8)) }.exceptionOrNull()
+        val failure = runCatching { read(BoundedLines(process.inputStream.reader(Charsets.UTF_8), MAX_LINE)) }.exceptionOrNull()
         val gone = IOException("the cavchat-p2p sidecar stopped", failure)
         dead = gone
         pending.values.forEach { it.completeExceptionally(gone) }
@@ -48,9 +49,9 @@ class SidecarBackend internal constructor(private val process: Process) : P2pBac
         events.close(gone)
     }
 
-    private fun read(input: BufferedReader) {
+    private fun read(input: BoundedLines) {
         while (true) {
-            val line = input.readLine() ?: return
+            val line = input.next() ?: return
             val o = runCatching { Json.parseToJsonElement(line).jsonObject }.getOrNull() ?: continue
             val id = o["id"]
             if (id != null) {
@@ -145,11 +146,50 @@ class SidecarBackend internal constructor(private val process: Process) : P2pBac
     }
 
     companion object {
+        /**
+         * The longest line read from the sidecar, in characters (its JSON is ASCII): a write's 2 MiB
+         * in base64 is under 3 MiB. A longer line is a broken sidecar, not one to buffer without end.
+         */
+        const val MAX_LINE = 4 * 1024 * 1024
+
         private const val EVENT_QUEUE = 256
         private const val BUSY_RETRIES = 200
         private const val BUSY_WAIT_MS = 10L
 
         /** The sidecar shuts its engine down within 4 s of stdin closing. */
         private const val EXIT_WAIT_S = 6L
+    }
+}
+
+/**
+ * Lines of [input] without their `\n` (or `\r\n`), like [BufferedReader.readLine], but none
+ * longer than [maxChars]: past that [next] throws instead of growing a buffer without end.
+ */
+internal class BoundedLines(private val input: Reader, private val maxChars: Int) {
+    private val buf = CharArray(64 * 1024)
+    private var pos = 0
+    private var end = 0
+
+    /** The next line, or null at the end of the input. */
+    fun next(): String? {
+        val line = StringBuilder()
+        while (true) {
+            if (pos == end) {
+                val n = input.read(buf)
+                if (n < 0) return if (line.isEmpty()) null else line.toString()
+                pos = 0
+                end = n
+            }
+            var i = pos
+            while (i < end && buf[i] != '\n') i++
+            if (line.length + (i - pos) > maxChars) throw IOException("a cavchat-p2p line longer than $maxChars characters")
+            line.appendRange(buf, pos, i)
+            if (i < end) {
+                pos = i + 1
+                if (line.endsWith('\r')) line.setLength(line.length - 1)
+                return line.toString()
+            }
+            pos = end
+        }
     }
 }

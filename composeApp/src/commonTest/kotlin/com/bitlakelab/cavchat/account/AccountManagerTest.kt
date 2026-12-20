@@ -382,5 +382,18 @@ class AccountManagerTest {
         assertEquals("http://127.0.0.1:9000", e.identityToolkit)
         assertEquals("http://127.0.0.1:9000", e.secureToken)
         assertEquals("https://cavchat.bitlakelab.com/account", e.manageUrl)
+        assertTrue(e.isDevelopment)
+    }
+
+    @Test
+    fun cavChatsOwnApiWrittenAnotherWayIsNotADevelopmentOne() {
+        for (written in listOf("https://cavchat-api.bitlakelab.com/", " https://CAVCHAT-API.bitlakelab.com// ", "HTTPS://cavchat-api.bitlakelab.com")) {
+            val e = AccountEndpoints.resolve(true, mapOf("account-api" to written))
+            assertEquals(AccountEndpoints.API, e.api, written)
+            assertFalse(e.isDevelopment, written)
+            assertFalse(AccountEndpoints(api = written).isDevelopment, written)
+        }
+        assertEquals("http://127.0.0.1:9000/Base", AccountEndpoints.normalized("HTTP://127.0.0.1:9000/Base/"))
+        assertTrue(AccountEndpoints(api = "https://cavchat-api.bitlakelab.com.evil.example").isDevelopment)
     }
 }

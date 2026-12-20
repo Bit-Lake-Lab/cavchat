@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -43,14 +44,38 @@ data class LocalTiming(
     val renewRetryMax: Long = 6L * HOUR,
     /** The least time between two certificate requests (the API takes 10 an hour per session). */
     val renewMinInterval: Long = MINUTE,
-    /** How long a dial waits for a fresh revocation list before it uses the last one (offline). */
+    /** How long a dial to a listed computer waits for a fresh revocation list before it uses the last one (offline). */
     val revocationsBeforeDial: Long = 2_000,
+    /** The same for a computer the account does not list (found only here), which needs a fresh list while online. */
+    val revocationsBeforeUnlistedDial: Long = 8_000,
+    /** A list fetched this recently counts as fresh for a dial. */
+    val revocationsFresh: Long = MINUTE,
 ) {
     companion object {
         const val MINUTE = 60_000L
         const val HOUR = 60L * MINUTE
         const val DAY = 24L * HOUR
     }
+}
+
+/** How fetching the revocation list went. */
+enum class RevocationFetch {
+    Fetched,
+
+    /** No answer from the account API: a network error, or none in time (offline). */
+    Unreachable,
+
+    /** The account API answered with an error: the network is up, but there is no list. */
+    Refused,
+}
+
+/** The revocation list a local dial goes ahead with (DIRECT.md §5.2). */
+sealed interface RevocationCheck {
+    /** Fetched for this dial, or within [LocalTiming.revocationsFresh]. */
+    data object Fresh : RevocationCheck
+
+    /** Not fresh: the last list, fetched at [fetchedAt] (Unix milliseconds; null: never), and why. */
+    data class Stale(val fetchedAt: Long?, val why: RevocationFetch) : RevocationCheck
 }
 
 /** The identity the engine holds for local sessions, from its verified certificate (times in Unix seconds). */
@@ -73,7 +98,7 @@ class LocalIdentity(
     /** The account session the certificate is for; null when signed out. */
     private val sessionId: () -> String?,
     /** Unix milliseconds. */
-    private val now: () -> Long,
+    internal val now: () -> Long,
     private val timing: LocalTiming = LocalTiming(),
 ) {
     private val lock = Mutex()
@@ -83,6 +108,9 @@ class LocalIdentity(
     val identity: StateFlow<LocalIdentityInfo?> = _identity.asStateFlow()
 
     private var revoked: List<String> = emptyList()
+
+    /** When [revoked] was fetched (Unix milliseconds), null when never. */
+    private var revokedAt: Long? = null
     private var failures = 0
     private var notBefore = 0L
 
@@ -99,7 +127,11 @@ class LocalIdentity(
             val stored = runCatching { store.read() }.getOrNull()
                 ?.let { StoredCertificate.decode(it, endpoint, now()) }
             if (stored != null) {
-                revoked = stored.revoked
+                // a list fetched since (this run) is newer than the stored one
+                if (revokedAt == null || stored.revokedAt > revokedAt!!) {
+                    revoked = stored.revoked
+                    revokedAt = stored.revokedAt.takeIf { it > 0 }
+                }
                 // a certificate the engine no longer takes (another authority, a revoked session) is dropped
                 if (configure(stored.certificate, stored.discoveryKey) == null) runCatching { store.clear() }
             }
@@ -113,24 +145,41 @@ class LocalIdentity(
 
     /**
      * Fetches the revocation list and gives it to the engine, which closes local sessions with a
-     * listed host. False when it could not be fetched (the last list stays).
+     * listed host. When it cannot be fetched the last list stays.
      */
-    suspend fun refreshRevocations(): Boolean {
+    suspend fun refreshRevocations(): RevocationFetch {
         val list = try {
             api.revocations()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: CloudApiException) {
+            return RevocationFetch.Refused
         } catch (_: Exception) {
-            return false
+            return RevocationFetch.Unreachable
         }
         lock.withLock {
+            val at = now()
             revoked = list
+            revokedAt = at
             if (_identity.value != null) runCatching { engine.call("set_revoked", buildJsonObject { putStrings("revoked", list) }) }
             val endpoint = engine.endpointId ?: return@withLock
             val stored = runCatching { store.read() }.getOrNull()?.let { StoredCertificate.decode(it, endpoint, now()) } ?: return@withLock
-            runCatching { store.write(stored.copy(revoked = list).encode()) }
+            runCatching { store.write(stored.copy(revoked = list, revokedAt = at).encode()) }
         }
-        return true
+        return RevocationFetch.Fetched
+    }
+
+    /**
+     * The revocation list for a dial: fresh when it was fetched within [LocalTiming.revocationsFresh],
+     * else fetched now, waiting at most [wait]; otherwise the last one, and why there is no newer.
+     */
+    suspend fun checkRevocations(wait: Long): RevocationCheck {
+        val last = lock.withLock { revokedAt }
+        if (last != null && now() - last in 0 until timing.revocationsFresh) return RevocationCheck.Fresh
+        return when (val fetch = withTimeoutOrNull(wait) { refreshRevocations() } ?: RevocationFetch.Unreachable) {
+            RevocationFetch.Fetched -> RevocationCheck.Fresh
+            else -> RevocationCheck.Stale(lock.withLock { revokedAt }, fetch)
+        }
     }
 
     /** Sign-out (§5.1, §5.2): the engine forgets the certificate and closes local sessions; the store is cleared. */
@@ -139,6 +188,7 @@ class LocalIdentity(
         runCatching { store.clear() }
         _identity.value = null
         revoked = emptyList()
+        revokedAt = null
         failures = 0
         notBefore = 0L
     }
@@ -196,7 +246,11 @@ class LocalIdentity(
         notBefore = t + timing.renewMinInterval
         try {
             val proof = engine.call("cert_proof", buildJsonObject { put("session_id", session) })
-            val issued = api.issue(proof.toString())
+            // the body is the proof alone (DIRECT.md §5.2), not the rest of the engine's reply
+            val body = buildJsonObject {
+                for (field in PROOF_FIELDS) put(field, proof.text(field) ?: throw P2pException("INTERNAL", "cert_proof gave no $field"))
+            }
+            val issued = api.issue(body.toString())
             val info = configure(issued.certificate, issued.discoveryKey)
                 ?: throw P2pException("CERT_INVALID", "the engine refused the certificate")
             val stored = StoredCertificate(
@@ -205,6 +259,7 @@ class LocalIdentity(
                 expiresAt = info.exp * 1000,
                 discoveryKey = issued.discoveryKey,
                 revoked = revoked,
+                revokedAt = revokedAt ?: 0,
             )
             runCatching { store.write(stored.encode()) }
             failures = 0
@@ -216,6 +271,11 @@ class LocalIdentity(
             val asked = ((e as? CloudApiException)?.retryAfterSeconds ?: 0L) * 1000
             notBefore = now() + maxOf(backoff, asked, timing.renewMinInterval)
         }
+    }
+
+    private companion object {
+        /** What `POST /v1/remote/certificate` takes (DIRECT.md §5.2). */
+        val PROOF_FIELDS = listOf("public_key", "role", "proof")
     }
 
     private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull

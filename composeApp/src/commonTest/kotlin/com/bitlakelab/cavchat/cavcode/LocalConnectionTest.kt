@@ -2,6 +2,7 @@ package com.bitlakelab.cavchat.cavcode
 
 import com.bitlakelab.cavchat.account.AccountProfile
 import com.bitlakelab.cavchat.account.AccountState
+import com.bitlakelab.cavchat.account.CloudApiException
 import com.bitlakelab.cavchat.account.IssuedCertificate
 import com.bitlakelab.cavchat.cavcode.api.CavCodeApi
 import com.bitlakelab.cavchat.cavcode.api.RemoteCaller
@@ -9,6 +10,7 @@ import com.bitlakelab.cavchat.cavcode.local.CertificateApi
 import com.bitlakelab.cavchat.cavcode.local.EngineBrowser
 import com.bitlakelab.cavchat.cavcode.local.LocalIdentity
 import com.bitlakelab.cavchat.cavcode.local.LocalNetwork
+import com.bitlakelab.cavchat.cavcode.local.RevocationFetch
 import com.bitlakelab.cavchat.cavcode.local.TrustAnchors
 import com.bitlakelab.cavchat.cavcode.remote.B64Url
 import com.bitlakelab.cavchat.cavcode.remote.ConnectionPath
@@ -59,7 +61,7 @@ class LocalConnectionTest {
         }
     }
 
-    private suspend fun TestScope.rig(): Rig {
+    private suspend fun TestScope.rig(revocations: suspend () -> List<String> = { emptyList() }): Rig {
         val bg = backgroundScope
         val keys = RemoteCrypto.generateKeyPair()
         val host = FakeCavCodeHost(bg)
@@ -69,7 +71,7 @@ class LocalConnectionTest {
         val engine = P2pEngine(P2pBackendFactory { backend }, MemoryStore(), bg, StandardTestDispatcher(testScheduler))
         val api = object : CertificateApi {
             override suspend fun issue(proof: String) = IssuedCertificate(testCertificate(), "2026-12-26T00:00:00Z", "disc-key")
-            override suspend fun revocations() = emptyList<String>()
+            override suspend fun revocations() = revocations()
         }
         val identity = LocalIdentity(engine, api, MemoryStore(), TrustAnchors.PRODUCTION, { "ses_phone" }, { 1_766_100_000_000 + testScheduler.currentTime })
         val network = LocalNetwork(
@@ -145,6 +147,29 @@ class LocalConnectionTest {
         assertEquals(ConnectionPath.Local, r.connection.path.value)
         assertEquals("0.1.0", r.api.info().version)
         assertEquals(0, r.relay.connects)
+    }
+
+    @Test
+    fun aComputerFoundOnlyHereIsNotOpenedWhileTheAccountAnswersWithoutARevocationList() = runTest {
+        val r = rig(revocations = { throw CloudApiException(503, "unavailable", "try later") })
+        r.found()
+        val nearby = RemoteHost(LOCAL_ID_PREFIX + "dev_1", name = "MacBook", deviceId = "dev_1", nearby = true)
+        r.connect(nearby) { HostLookup.Failed("offline") }
+        val state = withTimeout(30.seconds) { r.connection.state.first { it is RemoteState.Reconnecting } } as RemoteState.Reconnecting
+        assertEquals("Couldn't check this computer with your account.", state.reason)
+        assertTrue(r.backend.calls("dial_local").isEmpty())
+        assertEquals(0, r.relay.connects)
+    }
+
+    @Test
+    fun offlineAComputerFoundOnlyHereStillConnects() = runTest {
+        val r = rig(revocations = { throw IllegalStateException("Unable to resolve host") })
+        r.found()
+        val nearby = RemoteHost(LOCAL_ID_PREFIX + "dev_1", name = "MacBook", deviceId = "dev_1", nearby = true)
+        r.connect(nearby) { HostLookup.Failed("offline") }
+        r.connected()
+        assertEquals(ConnectionPath.Local, r.connection.path.value)
+        assertEquals(RevocationFetch.Unreachable, r.network.staleDials.value.single().why)
     }
 
     @Test

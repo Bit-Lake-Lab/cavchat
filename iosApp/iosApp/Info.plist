@@ -50,5 +50,7 @@
 			</array>
 		</dict>
 	</array>
+	<key>CavChatTestOverrides</key>
+	<string>$(CAVCHAT_TEST_OVERRIDES)</string>
 </dict>
 </plist>

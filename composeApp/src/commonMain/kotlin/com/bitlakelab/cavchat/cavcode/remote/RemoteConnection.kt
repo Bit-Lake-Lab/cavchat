@@ -249,7 +249,7 @@ class RemoteConnection(
         val host = _host.value
         // a computer found only on this network: a local session, or the account's list once online
         if (host.publicKey.isEmpty() && host.deviceId.isNotEmpty()) {
-            connectLocal(host)?.let { return it }
+            connectLocal(host, listed = false)?.let { return it }
             // still found here: a dial that failed is tried again, the account's list is not asked
             if (local?.isNearby(host.deviceId) == true) return End.Lost("Couldn't reach your computer on this network.", wasOpen = false)
             return refreshHost("Your computer is not on this network.")
@@ -265,7 +265,7 @@ class RemoteConnection(
             throw e
         } catch (e: RelayRefused) {
             // the relay out of reach (no status: a network error or a timeout), not a refusal (§5.5)
-            if (e.status == null && detached == null) connectLocal(host)?.let { return it }
+            if (e.status == null && detached == null) connectLocal(host, listed = true)?.let { return it }
             return when (e.status) {
                 404 -> End.HostGone
                 409 -> End.Lost("Too many devices are connected to this computer.", wasOpen = false)
@@ -274,7 +274,7 @@ class RemoteConnection(
                 else -> refreshHost(if (e.status == null) "No connection." else "The connection was refused (${e.status}).")
             }
         } catch (e: Exception) {
-            if (detached == null) connectLocal(host)?.let { return it }
+            if (detached == null) connectLocal(host, listed = true)?.let { return it }
             return End.Lost("No connection.", wasOpen = false)
         }
         socket.store(relay)
@@ -372,10 +372,14 @@ class RemoteConnection(
     /**
      * A local session with [host] on this network (DIRECT.md §5.4, §5.5 step 2) and a new tunnel
      * session on it, until it ends; null when none could be opened. The host offers no direct
-     * paths there: the session is already direct.
+     * paths there: the session is already direct. [listed]: the account lists [host].
      */
-    private suspend fun connectLocal(host: RemoteHost): End? {
-        val opened = local?.open(host.deviceId) ?: return null
+    private suspend fun connectLocal(host: RemoteHost, listed: Boolean): End? {
+        val opened = when (val dial = local?.open(host.deviceId, listed) ?: return null) {
+            is LocalDial.Opened -> dial.session
+            LocalDial.Failed -> return null
+            LocalDial.Unchecked -> return End.Lost("Couldn't check this computer with your account.", wasOpen = false)
+        }
         val channel = opened.channel
         localChannel.store(channel)
         try {

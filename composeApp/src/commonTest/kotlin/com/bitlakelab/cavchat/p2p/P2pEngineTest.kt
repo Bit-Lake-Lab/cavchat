@@ -28,30 +28,37 @@ class P2pEngineTest {
         val backend get() = backends.last()
     }
 
-    private fun TestScope.rig(store: MemoryStore = MemoryStore(), noEngine: Boolean = false, setup: FakeEngineBackend.() -> Unit = {}): Rig {
+    private fun TestScope.rig(
+        store: MemoryStore = MemoryStore(),
+        noEngine: Boolean = false,
+        allowHttpRelays: Boolean = false,
+        setup: FakeEngineBackend.() -> Unit = {},
+    ): Rig {
         val backends = mutableListOf<FakeEngineBackend>()
         val factory = P2pBackendFactory {
             if (noEngine) null else FakeEngineBackend(backgroundScope).apply(setup).also(backends::add)
         }
-        val engine = P2pEngine(factory, store, backgroundScope, StandardTestDispatcher(testScheduler))
+        val engine = P2pEngine(factory, store, backgroundScope, StandardTestDispatcher(testScheduler), allowHttpRelays)
         return Rig(engine, store, backends)
     }
+
+    private fun FakeEngineBackend.relaysOfStart(): List<String>? =
+        calls("start").last()["relays"]?.jsonArray?.map { it.jsonPrimitive.content }
+
+    private fun FakeEngineBackend.startedWithoutRelays(): Boolean =
+        calls("start").last()["no_relays"]?.jsonPrimitive?.content == "true"
 
     private suspend fun until(check: () -> Boolean) = withTimeout(10.seconds) { while (!check()) delay(5) }
 
     @Test
     fun theKeyTheEngineMakesIsKeptAndUsedAgain() = runTest {
         val r = rig()
-        assertEquals("c".repeat(64), r.engine.start(listOf("https://relay.example.com")))
+        assertEquals("c".repeat(64), r.engine.startWithRelays(listOf("https://relay.example.com")))
         val first = r.backend.calls("start").single()
         assertNull(first["secret_key"], "no key yet: the engine makes one")
         assertEquals("client", first["role"]!!.jsonPrimitive.content)
-        assertEquals(listOf("https://relay.example.com"), first["relays"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(listOf("https://relay.example.com"), r.backend.relaysOfStart())
         assertEquals(r.backend.madeKey, r.store.value)
-
-        // running already: the same engine, whatever relays a later channel names
-        assertEquals("c".repeat(64), r.engine.start(listOf("https://other.example.com")))
-        assertEquals(1, r.backends.size)
 
         r.engine.stop(forgetKey = false)
         assertTrue(r.backends.single().closed)
@@ -60,11 +67,131 @@ class P2pEngineTest {
     }
 
     @Test
-    fun aKeyTheEngineRefusesIsReplaced() = runTest {
-        val r = rig(MemoryStore("broken")) { refusedKeys = setOf("broken") }
+    fun aMalformedStoredKeyIsReplacedWithoutAskingTheEngine() = runTest {
+        val r = rig(MemoryStore("broken"))
+        assertEquals("c".repeat(64), r.engine.start())
+        assertNull(r.backend.calls("start").single()["secret_key"])
+        assertEquals(1, r.store.clears)
+        assertEquals(r.backend.madeKey, r.store.value)
+    }
+
+    @Test
+    fun aKeyTheEngineRefusesByNameIsReplaced() = runTest {
+        val stored = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+        val r = rig(MemoryStore(stored)) { refusedKeys = setOf(stored) }
         assertEquals("c".repeat(64), r.engine.start())
         assertEquals(1, r.store.clears)
         assertEquals(r.backend.madeKey, r.store.value)
+    }
+
+    @Test
+    fun aRelayListTheEngineRefusesCostsTheRelaysNotTheKey() = runTest {
+        val stored = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+        val odd = "https://relay.example.com:443/odd"
+        val r = rig(MemoryStore(stored)) { refusedRelays = setOf(odd) }
+        assertEquals("c".repeat(64), r.engine.startWithRelays(listOf(odd)))
+        assertEquals(0, r.store.clears, "the key stays")
+        assertEquals(stored, r.store.value)
+        assertTrue(r.backend.startedWithoutRelays(), "the engine runs without relays")
+        assertEquals(RelayMode.None, r.engine.relays)
+        assertEquals(stored, r.backend.calls("start").last()["secret_key"]!!.jsonPrimitive.content)
+
+        // the relay naming the same list again does not start the engine over
+        r.engine.startWithRelays(listOf(odd))
+        assertEquals(1, r.backends.size)
+        // another list is tried, on a new engine while nothing is open
+        r.engine.startWithRelays(listOf("https://relay.example.net"))
+        assertEquals(2, r.backends.size)
+        assertEquals(listOf("https://relay.example.net"), r.backend.relaysOfStart())
+    }
+
+    @Test
+    fun onlyUsableRelaysReachTheEngine() = runTest {
+        val r = rig()
+        val listed = listOf(
+            "http://relay.example.com", "https://user:pw@relay.example.com", "ftp://relay.example.com",
+            "https://", "https://relay example.com", "not a url",
+        ) + (1..10).map { "https://r$it.example.com" } + "https://r1.example.com"
+        r.engine.startWithRelays(listed)
+        assertEquals((1..8).map { "https://r$it.example.com" }, r.backend.relaysOfStart())
+        assertEquals(0, r.store.clears)
+    }
+
+    @Test
+    fun aListWithNothingUsableRunsWithoutRelaysNotIrohs() = runTest {
+        val r = rig()
+        r.engine.startWithRelays(listOf("http://relay.example.com", "https://a@b"))
+        assertTrue(r.backend.startedWithoutRelays())
+        // an empty list means iroh's own relays (DIRECT.md §2.1)
+        val s = rig()
+        s.engine.startWithRelays(emptyList())
+        assertNull(s.backend.relaysOfStart())
+        assertFalse(s.backend.startedWithoutRelays())
+        assertEquals(RelayMode.Listed(emptyList()), s.engine.relays)
+    }
+
+    @Test
+    fun httpRelaysOnlyWhereAllowed() = runTest {
+        val r = rig(allowHttpRelays = true)
+        // a release engine refuses http://: the engine runs without relays and keeps its key
+        r.engine.startWithRelays(listOf("http://127.0.0.1:3340"))
+        assertEquals(listOf("http://127.0.0.1:3340"), r.backend.calls("start").first()["relays"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertTrue(r.backend.startedWithoutRelays())
+        assertEquals(0, r.store.clears)
+    }
+
+    @Test
+    fun localSessionsAloneUseNoRelayAndTheIrohPathStartsTheEngineAgainWithItsOwn() = runTest {
+        val r = rig { onDial = { FakeEngineBackend.Answer { } } }
+        r.engine.start()
+        assertTrue(r.backend.startedWithoutRelays())
+        assertEquals(1, r.engine.starts.value)
+
+        // nothing open: the engine starts again with the relay's relays
+        r.engine.startWithRelays(listOf("https://relay.example.com"))
+        assertEquals(2, r.backends.size)
+        assertTrue(r.backends.first().closed)
+        assertEquals(listOf("https://relay.example.com"), r.backend.relaysOfStart())
+        assertEquals(2, r.engine.starts.value)
+        // local sessions use the engine as it runs
+        r.engine.start()
+        assertEquals(2, r.backends.size)
+
+        // with a stream open the engine keeps its relays
+        val s = r.engine.dialPath("d".repeat(64), null, listOf("192.168.0.62:51820"), 10_000)
+        r.engine.startWithRelays(listOf("https://other.example.com"))
+        assertEquals(2, r.backends.size)
+        assertFalse(s.ended.isCompleted)
+        assertEquals(RelayMode.Listed(listOf("https://relay.example.com")), r.engine.relays)
+    }
+
+    @Test
+    fun relayUrlsAreCheckedLikeTheEngineDoes() {
+        assertTrue(IrohRelays.isUsable("https://relay.example.com"))
+        assertTrue(IrohRelays.isUsable("https://relay.example.com:8443/path?q=1"))
+        assertTrue(IrohRelays.isUsable("https://[2001:db8::1]:443"))
+        assertTrue(IrohRelays.isUsable("https://192.168.0.2"))
+        assertFalse(IrohRelays.isUsable("HTTPS://relay.example.com"), "the engine wants https:// as written")
+        assertFalse(IrohRelays.isUsable("http://relay.example.com"))
+        assertTrue(IrohRelays.isUsable("http://relay.example.com", allowHttp = true))
+        assertFalse(IrohRelays.isUsable("https://user@relay.example.com"))
+        assertFalse(IrohRelays.isUsable("https://relay.example.com:0"))
+        assertFalse(IrohRelays.isUsable("https://relay.example.com:99999"))
+        assertFalse(IrohRelays.isUsable("https://relay.example.com:"))
+        assertFalse(IrohRelays.isUsable("https://[zz::1]"))
+        assertFalse(IrohRelays.isUsable("https://relay.example.com/\u0000"))
+        assertFalse(IrohRelays.isUsable("https://relayé.example.com"))
+        assertFalse(IrohRelays.isUsable("https://" + "a".repeat(IrohRelays.MAX_URL)))
+    }
+
+    @Test
+    fun deviceKeysAre32BytesOfBase64() {
+        assertTrue(P2pEngine.isDeviceKey("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"))
+        assertTrue(P2pEngine.isDeviceKey("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="))
+        assertTrue(P2pEngine.isDeviceKey("-_-_AwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"))
+        assertFalse(P2pEngine.isDeviceKey("broken"))
+        assertFalse(P2pEngine.isDeviceKey("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8AA"))
+        assertFalse(P2pEngine.isDeviceKey("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh!"))
     }
 
     @Test

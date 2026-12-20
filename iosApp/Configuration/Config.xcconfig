@@ -7,3 +7,9 @@ PRODUCT_BUNDLE_IDENTIFIER=com.bitlakelab.cavchat
 
 CURRENT_PROJECT_VERSION=1
 MARKETING_VERSION=0.1.0
+
+// Test overrides (other servers, a test token and the contract's test authority from the launch
+// arguments, cavchat-cloud docs/DIRECT.md §5.2) only in the Debug configuration: archives and
+// TestFlight builds use Release, where the app ignores them whatever its Kotlin framework is.
+CAVCHAT_TEST_OVERRIDES = NO
+CAVCHAT_TEST_OVERRIDES[config=Debug] = YES

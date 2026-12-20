@@ -1,7 +1,9 @@
 package com.bitlakelab.cavchat.p2p
 
+import com.bitlakelab.cavchat.cavcode.local.FeedRecords
 import com.bitlakelab.cavchat.cavcode.local.LocalBrowser
 import com.bitlakelab.cavchat.cavcode.local.PrivateAddresses
+import com.bitlakelab.cavchat.cavcode.remote.monotonicMillis
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.toKString
@@ -10,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -41,15 +44,16 @@ import platform.darwin.dispatch_get_main_queue
  * browses `_cavcode._udp` (listed in `NSBonjourServices`) with its TXT records, the system's
  * DNS-SD resolves each record to an IPv4 address and port ([DnsSdResolver]), and the engine gets
  * it with `discovery_feed`; a record that goes away, with `discovery_lost`. The engine opens the
- * records and keeps only this account's. Network.framework and DNS-SD answer on the main queue,
- * and every field here is used there.
+ * records and keeps only this account's; [FeedRecords] counts only those toward the 32 a client
+ * takes and keeps the others from being resolved again for a while. Network.framework and DNS-SD
+ * answer on the main queue, and every field here is used there.
  */
 @OptIn(ExperimentalForeignApi::class)
 class BonjourFeedBrowser(private val scope: CoroutineScope) : LocalBrowser {
     private var browser: NSObject? = null
     private var engine: P2pEngine? = null
     private val resolving = HashMap<String, () -> Unit>()
-    private val fed = HashSet<String>()
+    private val records = FeedRecords(monotonicMillis())
 
     override suspend fun start(engine: P2pEngine): Unit = withContext(Dispatchers.Main) {
         if (browser != null) return@withContext
@@ -73,8 +77,7 @@ class BonjourFeedBrowser(private val scope: CoroutineScope) : LocalBrowser {
         browser = null
         resolving.values.forEach { cancel -> cancel() }
         resolving.clear()
-        val gone = fed.toList()
-        fed.clear()
+        val gone = records.clear()
         this@BonjourFeedBrowser.engine = null
         if (engine.isRunning) for (instance in gone) runCatching { engine.call("discovery_lost", buildJsonObject { put("instance", instance) }) }
     }
@@ -93,6 +96,9 @@ class BonjourFeedBrowser(private val scope: CoroutineScope) : LocalBrowser {
     private fun resolve(result: NSObject) {
         val endpoint = nw_browse_result_copy_endpoint(result) ?: return
         val instance = nw_endpoint_get_bonjour_service_name(endpoint)?.toKString() ?: return
+        // a record the engine refused a moment ago, or no room for another: not resolved
+        if (!records.wanted(instance)) return
+        if (instance !in resolving && resolving.size >= FeedRecords.MAX_RESOLVING) return
         val txt = HashMap<String, String>()
         nw_browse_result_copy_txt_record_object(result)?.let { record ->
             nw_txt_record_apply(record) { key, _, value, length ->
@@ -105,7 +111,7 @@ class BonjourFeedBrowser(private val scope: CoroutineScope) : LocalBrowser {
         var cancel: (() -> Unit)? = null
         cancel = DnsSdResolver.resolve(instance, SERVICE, DOMAIN) { address, port ->
             if (resolving[instance] === cancel) resolving.remove(instance)
-            if (PrivateAddresses.isPrivate(address)) feed(instance, txt, address, port)
+            if (PrivateAddresses.isPrivate(address)) feed(instance, txt, address, port) else records.judged(instance, found = false)
         }
         resolving[instance] = cancel
         // a record that never resolves stops trying
@@ -118,31 +124,40 @@ class BonjourFeedBrowser(private val scope: CoroutineScope) : LocalBrowser {
     private fun lost(result: NSObject) {
         val instance = nw_browse_result_copy_endpoint(result)?.let { nw_endpoint_get_bonjour_service_name(it)?.toKString() } ?: return
         resolving.remove(instance)?.invoke()
-        if (!fed.remove(instance)) return
+        if (!records.lost(instance)) return
         val e = engine ?: return
+        sendLost(e, instance)
+    }
+
+    private fun sendLost(e: P2pEngine, instance: String) {
         scope.launch { runCatching { e.call("discovery_lost", buildJsonObject { put("instance", instance) }) } }
     }
 
+    /** Hands a resolved record to the engine; its `found` says whether it opened, which [records] keeps. */
     private fun feed(instance: String, txt: Map<String, String>, address: String, port: Int) {
         val e = engine ?: return
-        if (fed.size >= MAX_RECORDS && instance !in fed) return
-        fed += instance
+        if (!records.feeding(instance)) return
         val params = buildJsonObject {
             put("instance", instance)
             put("txt", buildJsonObject { txt.forEach { (k, v) -> put(k, v) } })
             put("addrs", buildJsonArray { add(JsonPrimitive(address)) })
             put("port", port)
         }
-        scope.launch { runCatching { e.call("discovery_feed", params) } }
+        scope.launch {
+            val reply = runCatching { e.call("discovery_feed", params) }.getOrNull()
+            val found = reply?.get("found")?.let { it !is JsonNull } == true
+            withContext(Dispatchers.Main) {
+                // browsing stopped (or moved to another engine) meanwhile: nothing to keep
+                if (engine !== e) return@withContext
+                if (records.judged(instance, found)) sendLost(e, instance)
+            }
+        }
     }
 
     companion object {
         const val SERVICE = "_cavcode._udp"
         const val DOMAIN = "local."
         const val RESOLVE_TIMEOUT = 10_000L
-
-        /** The records a client takes (§5.3). */
-        const val MAX_RECORDS = 32
 
         /** `v`, `n` and its three continuations, with room for unknown keys. */
         private const val MAX_TXT_KEYS = 16

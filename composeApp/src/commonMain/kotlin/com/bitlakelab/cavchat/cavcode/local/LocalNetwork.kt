@@ -4,6 +4,7 @@ import com.bitlakelab.cavchat.account.AccountState
 import com.bitlakelab.cavchat.cavcode.remote.DirectTimings
 import com.bitlakelab.cavchat.cavcode.remote.LocalChannel
 import com.bitlakelab.cavchat.cavcode.remote.LocalClientInfo
+import com.bitlakelab.cavchat.cavcode.remote.LocalDial
 import com.bitlakelab.cavchat.cavcode.remote.LocalDialer
 import com.bitlakelab.cavchat.cavcode.remote.LocalSession
 import com.bitlakelab.cavchat.cavcode.remote.asDuplex
@@ -30,7 +31,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -45,6 +45,13 @@ data class FoundComputer(
     /** `ip:port`, private only. */
     val addrs: List<String>,
 )
+
+/**
+ * A local session that went ahead without a fresh revocation list (offline, or a listed computer
+ * while the account answered with an error): which computer, when (Unix milliseconds), and the
+ * list it used. Kept for diagnostics.
+ */
+data class StaleDial(val deviceId: String, val at: Long, val listFetchedAt: Long?, val why: RevocationFetch, val listed: Boolean)
 
 /** How the app browses `_cavcode._udp` (§5.3): in the engine, or with the system's browser feeding the engine (iOS). */
 interface LocalBrowser {
@@ -110,6 +117,11 @@ class LocalNetwork(
     private val sessions = Mutex()
     private val open = mutableListOf<LocalChannel>()
 
+    private val _staleDials = MutableStateFlow<List<StaleDial>>(emptyList())
+
+    /** The last [MAX_STALE_DIALS] local sessions opened with a revocation list that was not fresh. */
+    val staleDials: StateFlow<List<StaleDial>> = _staleDials
+
     /** The account's computers found on this network, one per device. */
     val computers: StateFlow<List<FoundComputer>> = found
         .map { byEndpoint -> byEndpoint.values.associateBy { it.deviceId }.values.toList() }
@@ -163,25 +175,39 @@ class LocalNetwork(
     override fun isNearby(deviceId: String): Boolean =
         enabled.value && signedIn.value && computers.value.any { it.deviceId == deviceId }
 
-    override suspend fun open(deviceId: String): LocalSession? {
-        if (!enabled.value || !signedIn.value || deviceId.isEmpty()) return null
-        val target = computers.value.firstOrNull { it.deviceId == deviceId } ?: return null
-        val addrs = PrivateAddresses.forDial(target.addrs).ifEmpty { return null }
+    /**
+     * A local session with the computer of [deviceId] found here. Before the dial the revocation
+     * list is fetched (§5.2): for a [listed] computer (the relay is out of reach, so the account
+     * API may be too) briefly, then the last list does; a computer the account does not list needs
+     * a fresh one whenever the account API answers, and gets [LocalDial.Unchecked] when it answers
+     * without one. A dial with a list that is not fresh is recorded in [staleDials].
+     */
+    override suspend fun open(deviceId: String, listed: Boolean): LocalDial {
+        if (!enabled.value || !signedIn.value || deviceId.isEmpty()) return LocalDial.Failed
+        val target = computers.value.firstOrNull { it.deviceId == deviceId } ?: return LocalDial.Failed
+        val addrs = PrivateAddresses.forDial(target.addrs).ifEmpty { return LocalDial.Failed }
         // the stored certificate is enough: the relay is out of reach, so the account API may be too
-        if (!identity.ensure(request = false)) return null
-        withTimeoutOrNull(timing.revocationsBeforeDial) { identity.refreshRevocations() }
+        if (!identity.ensure(request = false)) return LocalDial.Failed
+        val mine = identity.identity.value ?: return LocalDial.Failed
+        val check = identity.checkRevocations(if (listed) timing.revocationsBeforeDial else timing.revocationsBeforeUnlistedDial)
+        if (check is RevocationCheck.Stale && check.why == RevocationFetch.Refused && !listed) return LocalDial.Unchecked
         val stream = try {
             engine.dialLocal(target.endpointId, addrs, DIAL_TIMEOUT)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            return null
+            return LocalDial.Failed
         }
-        // who answered is its certificate, which the engine checked: a host of this account, the computer asked for
+        // who answered is its certificate, which the engine checked: a host of this account (checked
+        // again here), the computer asked for
         val peer = stream.peer
-        if (peer?.text("role") != "host" || peer.text("dev") != deviceId) {
+        if (peer?.text("role") != "host" || peer.text("dev") != deviceId || peer.text("acct") != mine.acct) {
             stream.close(CLOSE_CERTIFICATE)
-            return null
+            return LocalDial.Failed
+        }
+        if (check is RevocationCheck.Stale) {
+            val dial = StaleDial(deviceId, identity.now(), check.fetchedAt, check.why, listed)
+            _staleDials.update { (it + dial).takeLast(MAX_STALE_DIALS) }
         }
         return try {
             val channel = LocalChannel.open(stream.asDuplex(), "local:${stream.id}", info(), timings, now)
@@ -191,11 +217,11 @@ class LocalNetwork(
             }
             // the setting may have turned off meanwhile
             if (!enabled.value) closeSessions()
-            LocalSession(channel)
+            LocalDial.Opened(LocalSession(channel))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            null
+            LocalDial.Failed
         }
     }
 
@@ -215,7 +241,19 @@ class LocalNetwork(
         }
         // browsing needs the discovery key, which comes with the certificate
         identity.identity.first { it != null }
+        var engineRun = engine.starts.value
         startBrowsing()
+        // an engine that started again (with other relays, or after its process stopped) holds no
+        // certificate and does not browse: both are set up again on it
+        launch {
+            engine.starts.collect { n ->
+                if (n == engineRun) return@collect
+                engineRun = n
+                identity.ensure(request = false)
+                stopBrowsing()
+                startBrowsing()
+            }
+        }
         try {
             awaitCancellation()
         } finally {
@@ -239,18 +277,26 @@ class LocalNetwork(
         found.value = emptyMap()
     }
 
+    /**
+     * `peer_found` and `peer_lost`. What a record carries is checked before it is used in ids and
+     * routes (`local-<dev>`), even though only this account's records open.
+     */
     private fun onControl(event: JsonObject) {
         when (event.text("type")) {
             "peer_found" -> {
-                val endpoint = event.text("endpoint_id") ?: return
-                val dev = event.text("dev") ?: return
-                val addrs = (event["addrs"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-                val computer = FoundComputer(endpoint, event.text("name")?.takeIf { it.isNotBlank() } ?: "Computer", dev, addrs)
-                found.update { it + (endpoint to computer) }
+                val endpoint = event.text("endpoint_id")?.takeIf(ENDPOINT_ID::matches) ?: return
+                val dev = event.text("dev")?.takeIf(DEVICE_ID::matches) ?: return
+                val addrs = (event["addrs"] as? JsonArray).orEmpty().take(MAX_ADDRS).mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                val computer = FoundComputer(endpoint, displayName(event.text("name")), dev, addrs)
+                found.update { if (endpoint in it || it.size < MAX_FOUND) it + (endpoint to computer) else it }
             }
             "peer_lost" -> event.text("endpoint_id")?.let { endpoint -> found.update { it - endpoint } }
         }
     }
+
+    /** A computer's name as shown: without control characters, at most [MAX_NAME] characters. */
+    private fun displayName(name: String?): String =
+        name?.filterNot { it.isISOControl() }?.trim()?.take(MAX_NAME)?.takeIf { it.isNotBlank() } ?: "Computer"
 
     private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
@@ -260,5 +306,18 @@ class LocalNetwork(
 
         /** The close code of a certificate the client does not accept (the engine's code 2). */
         const val CLOSE_CERTIFICATE = 2L
+
+        const val MAX_STALE_DIALS = 16
+
+        /** The computers kept from `peer_found` (the engine reads at most 32 records, §5.3). */
+        const val MAX_FOUND = 32
+        const val MAX_ADDRS = 16
+        const val MAX_NAME = 64
+
+        /** A local endpoint id, as iroh prints it. */
+        val ENDPOINT_ID = Regex("^[0-9a-f]{64}$")
+
+        /** A device id as the account API makes them (`dev_…`); it ends up in ids and routes. */
+        val DEVICE_ID = Regex("^[A-Za-z0-9_-]{1,64}$")
     }
 }
