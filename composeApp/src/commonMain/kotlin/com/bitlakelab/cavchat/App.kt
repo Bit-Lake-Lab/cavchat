@@ -123,5 +123,18 @@ private fun Screen(route: Route, nav: Navigator) {
             onBack = nav::back,
             onSignIn = { nav.showRoot(Route.CavCode) },
         )
+        // the tools live as long as the app (a conversion goes on elsewhere): no view models
+        Route.Tools -> com.bitlakelab.cavchat.ui.tools.ToolsScreen(
+            support = org.koin.mp.KoinPlatform.getKoin().getOrNull<com.bitlakelab.cavchat.tools.ToolsSupport>(),
+            onOpenConverter = { nav.go(Route.Converter) },
+            onBack = nav::back,
+        )
+        Route.Converter -> {
+            val support = org.koin.mp.KoinPlatform.getKoin().getOrNull<com.bitlakelab.cavchat.tools.ToolsSupport>()
+            val converter = support?.converter
+            // without a converter (a phone, a build without CAVS Mesh) the Tools page says why
+            if (converter != null) com.bitlakelab.cavchat.ui.tools.ConverterScreen(converter, onBack = nav::back)
+            else com.bitlakelab.cavchat.ui.tools.ToolsScreen(support, onOpenConverter = {}, onBack = nav::back)
+        }
     }
 }

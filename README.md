@@ -11,9 +11,10 @@ Status: in development. The plan, the feature map and the comparison method are 
 
 ## Interface
 
-Chat is the home screen, as in the big chat apps: there are no separate tools. A sidebar (a
-drawer on phones) holds new chat, search, CavCode, the chat history grouped by date with pin,
-rename and delete, and the account at its foot: signed out, "Sign in" opens a menu with sign in
+Chat is the home screen, as in the big chat apps: the chat has no separate tools (no
+Prompt Lab or Ask Image beside it). On a computer a Tools section sits beside it for what is not a
+chat: converting a model. A sidebar (a drawer on phones) holds new chat, search, CavCode, Tools
+(desktop), the chat history grouped by date with pin, rename and delete, and the account at its foot: signed out, "Sign in" opens a menu with sign in
 (Google or Apple) and Settings; signed in, the user's picture (or initial) and name open a menu
 with Settings, the account's devices and sign out. The model's name in the top bar opens the
 model picker. Answers render Markdown (code with a copy button, tables, lists) with copy, regenerate,
@@ -31,6 +32,8 @@ the current interface are the `00-ui-*` files in [docs/screenshots](docs/screens
 | Settings | account, appearance, the model new chats start with, skills, voice, storage (the models folder, shared with CavCode on a computer, and freeing the previous version's copies), about and the models' licences. The runtime is always CAVS Mesh: there is no engine to pick |
 | Voice | dictation into the chat and read-aloud of answers: the platform's engines (Android's recognizer and TextToSpeech, iOS's Speech framework and AVSpeechSynthesizer, macOS `say`) or the catalog's speech models |
 | CavCode | the account's computers running [CavCode](https://cavchat.bitlakelab.com) with remote on: their projects and sessions, followed live and steered from this device (prompts, permissions, questions, stop); end-to-end encrypted: [CavCode](#cavcode) |
+| Tools (desktop) | a page of tools beside the chat, one card each; not on phones |
+| Model converter | Tools › Model converter: a Hugging Face or MLX folder, a GGUF, a PyTorch folder, a nanoGPT `ckpt.pt` or a llama2.c `.bin` (picked or dropped) made a CAVS DB model by the `cavs-mesh` the app ships: what it is at a glance (format, size, architecture, precision), a name, the precision in plain words (same, 4-bit, 8-bit, 16-bit, or any llama.cpp type), where to keep it (a CAVS DB repository, `Documents/CavChat/Converted` by default, remembered), progress by phase with cancel, then the size before and after, where it is and the command that runs it |
 
 The tools ported from Google AI Edge Gallery (Prompt Lab, Ask Image, Audio Scribe, Agent Skills,
 Mobile Actions, Tiny Garden, Instant Media Search, Video Moment Finder, Decision Lab, Biosafety
@@ -73,6 +76,8 @@ fails, the old folder stays in use.
 Desktop screens can be rendered without a window:
 `CAVCHAT_DATA_DIR=/tmp/cavchat ./gradlew :composeApp:snapshot --args="/tmp/shots 1100x820 home settings"`
 (`--open=<conversation id>` opens a saved chat; below 1260 px wide, 840 dp at the tool's density of 1.5, it renders the phone layout).
+A Tools route takes a scene after `@`, the tool on a stand-in stopped in that state:
+`tools@home`, `tools:converter@empty|options|progress|result|error`.
 With launch options and `--wait=<seconds>` it runs the chat first, with the real runtime:
 
 ```sh
@@ -111,7 +116,7 @@ the same everywhere:
 
 | key | value |
 |---|---|
-| `route` | `home` (the chat), `settings`, `cavcode[:<host>[:<session>]]`; `task:llm_chat[:<model>]`, the former feature route, opens the chat with that model |
+| `route` | `home` (the chat), `settings`, `cavcode[:<host>[:<session>]]`, `tools[:converter]` (desktop); `task:llm_chat[:<model>]`, the former feature route, opens the chat with that model |
 | `model` | the chat's model (a catalog id) |
 | `prompt` | sent once to the chat, when its model is ready |
 | `download` | `1`: download the chat's model first |

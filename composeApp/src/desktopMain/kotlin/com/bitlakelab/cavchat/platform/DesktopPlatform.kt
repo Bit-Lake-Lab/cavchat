@@ -51,6 +51,18 @@ val desktopModule = module {
     single<com.bitlakelab.cavchat.p2p.P2pBackendFactory> {
         com.bitlakelab.cavchat.p2p.BundledP2p.factory(spare = { java.io.File(com.bitlakelab.cavchat.engine.serve.SharedRuntime.folder(), "bin") })
     }
+    // Tools: the model converter on the cavs-mesh binary the app carries
+    single {
+        val scope = get<kotlinx.coroutines.CoroutineScope>(com.bitlakelab.cavchat.di.APP_SCOPE)
+        val mesh = com.bitlakelab.cavchat.engine.serve.BundledMesh.find()
+        com.bitlakelab.cavchat.tools.ToolsSupport(
+            converter = mesh?.let { m ->
+                com.bitlakelab.cavchat.tools.converter.ModelConverter(
+                    com.bitlakelab.cavchat.tools.converter.DesktopConverter({ m.file }, get<Platform>().dataDir), scope,
+                )
+            },
+        )
+    }
 }
 
 /** Whether a previous version of the app still running has its model store open (`cache/in-use` names its process). */

@@ -185,9 +185,41 @@ chat screen puts a dictation button in the composer, a read-aloud action under e
 and reads a finished answer when "Read answers aloud" is on. Markdown is stripped before
 speaking. `--cavchat-dictate=<wav>` feeds a file to the dictation button for scripts.
 
+### Tools (desktop)
+
+`Route.Tools` is a page of cards, one per tool (`ui/tools/ToolsScreen.kt`), with room for more.
+Only the desktop module provides `tools/ToolsSupport`; without it (Android, iOS) the sidebar has
+no Tools and the routes say the tools are on the computer. The tools live as long as the app,
+not as long as a screen: a conversion goes on while the user is in the chat.
+
+**Model converter** (`tools/converter`). `ModelConverter` is the state machine (pick → look →
+options → convert → result or error) over a `ConverterBackend`; `DesktopConverter` is the
+computer's side:
+
+- *What it is*: `ModelInspector` looks without loading: a folder's `config.json` and weights
+  (Hugging Face, MLX when it has `quantization`, PyTorch), a file's first bytes (GGUF, with the
+  architecture and `general.file_type` read from its header; a PyTorch zip, nanoGPT when its
+  pickle has `model_args`; llama2.c by its header and size). A `.safetensors` file means its
+  folder; a folder around one model file means that file. nanoGPT and llama2.c take a tokenizer
+  (`tokenizer.bin` beside a llama2.c model is offered; nanoGPT needs none with a `meta.pkl`).
+- *Converting*: `cavs-mesh import <input> --into <repository> --name <name> --type <type>
+  [--tokenizer <file>]`, from the binary the app ships (`BundledMesh`). `import` writes phases on
+  stderr and the command that runs the model on stdout; its percentage only goes to a terminal,
+  so progress is measured: the GGUF it writes in `.cavs-mesh-import-*` beside the repository
+  against the size it announced, then the repository growing by that much. Cancel stops the
+  process tree (`tools/process/LineProcess`: SIGTERM, then forced) and removes this run's
+  scratch folder, and the repository when this run made it.
+- *Where*: a CAVS DB repository, `~/Documents/CavChat/Converted` unless the user picked another
+  folder (kept in `<data>/tools.json`). A picked folder that holds other files gets a
+  `CAVS DB models` repository inside it, since `import` would otherwise make the folder itself a
+  repository among the user's files.
+- Names are what CAVS DB takes (ASCII letters, digits, `. _ - +`); errors are put in plain words
+  (`ImportCommand.explain`) with `import`'s stderr behind "Show details". Converted models are
+  not added to the chat's model list.
+
 ### Launch options
 
-`Launch.kt`: `--cavchat-route`, `--cavchat-model`, `--cavchat-prompt`, `--cavchat-download`,
+`Launch.kt`: `--cavchat-route` (`tools`, `tools:converter` among the routes), `--cavchat-model`, `--cavchat-prompt`, `--cavchat-download`,
 `--cavchat-source` as launch arguments (desktop, iOS) or intent extras / `cavchat://open?...`
 (Android). They set the first back stack and hand the prompt, once, to the chat. With
 `--cavchat-catalog`, a launch download waits until that catalog is loaded

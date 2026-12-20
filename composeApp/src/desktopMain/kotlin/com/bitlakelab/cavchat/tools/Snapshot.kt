@@ -34,6 +34,8 @@ import java.io.File
  * `--wait=<seconds>` keeps each screen running that long before the picture (a download, an
  * answer): `... task:llm_chat:gemma-3-1b-it --cavchat-download=1 --cavchat-prompt=Hi --wait=120`.
  * `--open=<conversation id>` opens a saved conversation in its chat screen (home, for AI Chat).
+ * A Tools route takes a scene after `@` (`tools:converter@progress`): the tool on a stand-in, stopped
+ * in that state (see [SnapshotScenes]).
  */
 fun main(args: Array<String>) {
     val out = File(args.getOrElse(0) { "snapshots" }).apply { mkdirs() }
@@ -59,7 +61,8 @@ private suspend fun render(out: File, w: Int, h: Int, routes: List<String>, wait
     }
     val openId = openArg
     for (name in routes) {
-        val route = parse(name)
+        val route = parse(name.substringBefore('@'))
+        SnapshotScenes.apply(name.substringBefore('@'), name.substringAfter('@', "").ifEmpty { null })
         openId?.let { id ->
             val store = org.koin.mp.KoinPlatform.getKoin().get<com.bitlakelab.cavchat.feature.chat.ConversationStore>()
             store.listAll().firstOrNull { it.id == id }?.let { c ->
@@ -86,7 +89,7 @@ private suspend fun render(out: File, w: Int, h: Int, routes: List<String>, wait
             t += 100_000_000L
         }
         val image = scene.render(t)
-        val file = File(out, name.replace(':', '-') + ".png")
+        val file = File(out, name.replace(':', '-').replace('@', '-') + ".png")
         file.writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
         println("wrote $file")
         scene.close()

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.PushPin
@@ -103,6 +104,7 @@ fun rememberChatHistory(store: ConversationStore): State<List<ConversationSummar
 fun Sidebar(nav: Navigator, shell: ShellController, modifier: Modifier = Modifier) {
     val store = koinInject<ConversationStore>()
     val touch = koinInject<Platform>().os != Os.Desktop
+    val tools = remember { org.koin.mp.KoinPlatform.getKoin().getOrNull<com.bitlakelab.cavchat.tools.ToolsSupport>() != null }
     val history by rememberChatHistory(store)
     val current by store.sessions.current.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
@@ -141,6 +143,14 @@ fun Sidebar(nav: Navigator, shell: ShellController, modifier: Modifier = Modifie
             selected = top == Route.CavCode || top is Route.CavCodeHost || top is Route.CavCodeSession,
             onClick = { go(Route.CavCode) }, modifier = Modifier.testTag("nav-cavcode"),
         )
+        // Tools: the model converter, on a computer only
+        if (tools) {
+            SidebarRow(
+                "Tools", Icons.Outlined.Handyman,
+                selected = top == Route.Tools || top == Route.Converter,
+                onClick = { go(Route.Tools) }, modifier = Modifier.testTag("nav-tools"),
+            )
+        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("chat-history"), contentPadding = PaddingValues(bottom = 8.dp)) {
             if (query.isBlank()) {
                 val groups = HistoryGroups.group(history, nowMs())
