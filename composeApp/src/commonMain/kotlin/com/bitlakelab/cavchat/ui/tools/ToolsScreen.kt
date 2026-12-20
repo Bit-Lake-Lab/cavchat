@@ -46,7 +46,7 @@ class ToolCard(
 
 /** Tools: one card per tool. On phones (no [support]) a note that they are on the computer. */
 @Composable
-fun ToolsScreen(support: ToolsSupport?, onOpenConverter: () -> Unit, onBack: () -> Unit) {
+fun ToolsScreen(support: ToolsSupport?, onOpenConverter: () -> Unit, onOpenEsp32: () -> Unit, onBack: () -> Unit) {
     Scaffold(topBar = { GalleryTopBar("Tools", onBack = onBack) }) { padding ->
         if (support == null) {
             EmptyState(
@@ -64,6 +64,13 @@ fun ToolsScreen(support: ToolsSupport?, onOpenConverter: () -> Unit, onBack: () 
                 unavailable = if (support.converter == null) "CAVS Mesh isn't in this build." else null,
                 onOpen = onOpenConverter,
             ) { ConverterArt(it) },
+            ToolCard(
+                "esp32", "ESP32 board",
+                "Put CavChat's system and a tiny model on an ESP32 over USB, then watch it write.",
+                "Set up a board",
+                unavailable = if (support.esp32 == null) "The ESP32 tool isn't in this build." else null,
+                onOpen = onOpenEsp32,
+            ) { Esp32CardArt(it) },
         )
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             Column(Modifier.centeredContent(920.dp).padding(horizontal = 24.dp, vertical = 8.dp)) {

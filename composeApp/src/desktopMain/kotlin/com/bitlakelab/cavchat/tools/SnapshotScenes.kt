@@ -10,6 +10,11 @@ import com.bitlakelab.cavchat.tools.converter.ConverterStage
 import com.bitlakelab.cavchat.tools.converter.ModelConverter
 import com.bitlakelab.cavchat.tools.converter.ModelFormat
 import com.bitlakelab.cavchat.tools.converter.ModelSource
+import com.bitlakelab.cavchat.tools.esp32.BundledEsp32
+import com.bitlakelab.cavchat.tools.esp32.Esp32Bundle
+import com.bitlakelab.cavchat.tools.esp32.Esp32Task
+import com.bitlakelab.cavchat.tools.esp32.Esp32Wizard
+import com.bitlakelab.cavchat.tools.esp32.SimulatedBoard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,7 +39,12 @@ internal object SnapshotScenes {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val backend = SceneConverterBackend(scene)
         val converter = ModelConverter(backend, scope, now = { System.currentTimeMillis() - if (scene == "progress") 12_000 else 0 })
-        loadKoinModules(module { single { ToolsSupport(converter) } })
+        if (route == "tools:esp32") {
+            esp32(scene, converter, scope)
+            return
+        }
+        val board = Esp32Wizard(Esp32Bundle(SimulatedBoard(), "/esp32/firmware", "/esp32/models", SimulatedBoard.FIRMWARE, BundledEsp32.host()), scope)
+        loadKoinModules(module { single { ToolsSupport(converter, board) } })
         when (scene) {
             "empty", "home" -> Unit
             "options", "progress", "result", "error" -> {
@@ -51,6 +61,58 @@ internal object SnapshotScenes {
                 }
             }
             else -> error("unknown scene $scene")
+        }
+    }
+
+    /**
+     * Tools › ESP32 on a simulated board: `noboard`, `busy` (another program has the port),
+     * `blank` (no system), `flashing`, `models` (add a model), `installing`, `story` (a story being
+     * written), `wifi` (the Wi-Fi sheet).
+     */
+    private suspend fun esp32(scene: String, converter: ModelConverter, scope: CoroutineScope) {
+        val board = when (scene) {
+            "noboard" -> SimulatedBoard(plugged = false)
+            "busy" -> SimulatedBoard(portBusy = true)
+            "blank" -> SimulatedBoard(system = null)
+            "flashing" -> SimulatedBoard(system = null, pauseFlashAt = 0.62f)
+            "models" -> SimulatedBoard()
+            "installing" -> SimulatedBoard(pauseInstallAt = 0.4f)
+            "story" -> SimulatedBoard(store = mutableSetOf("quijote-260k", "stories260K"), running = "stories260K", pauseStoryAfter = 21)
+            "wifi" -> SimulatedBoard(store = mutableSetOf("quijote-260k"), running = "quijote-260k")
+            else -> error("unknown scene $scene")
+        }
+        val wizard = Esp32Wizard(
+            Esp32Bundle(board, "/esp32/firmware", "/esp32/models", SimulatedBoard.FIRMWARE, BundledEsp32.host()), scope,
+        )
+        loadKoinModules(module { single { ToolsSupport(converter, wizard) } })
+        wizard.lookAtPorts()
+        withTimeout(8_000) {
+            wizard.state.first { s ->
+                when (scene) {
+                    "noboard" -> s.searched
+                    "busy" -> s.problem != null
+                    else -> s.board != null && s.task == null
+                }
+            }
+            when (scene) {
+                "flashing" -> {
+                    wizard.installSystem()
+                    wizard.state.first { ((it.task as? Esp32Task.Flashing)?.fraction ?: 0f) >= 0.6f }
+                }
+                "installing" -> {
+                    wizard.select("stories260K")
+                    wizard.installModel()
+                    wizard.state.first { ((it.task as? Esp32Task.Installing)?.fraction ?: 0f) >= 0.4f }
+                }
+                "story" -> {
+                    wizard.ask("Once upon a time")
+                    wizard.state.first { it.story?.text?.endsWith("day, ") == true || it.story?.running == false }
+                }
+                "wifi" -> {
+                    wizard.openWifi()
+                    wizard.state.first { it.wifi?.networks != null && it.task == null }
+                }
+            }
         }
     }
 

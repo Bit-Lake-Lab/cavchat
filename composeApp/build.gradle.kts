@@ -72,12 +72,25 @@ val hostTarget: Pair<String, String> = run {
 val p2pPin = groovy.json.JsonSlurper().parse(file("p2p.json")) as Map<String, Any?>
 val p2pDist = providers.gradleProperty("cavchat.p2p.dist").orElse("/Volumes/Data/cavcode-dist/p2p")
 
+/**
+ * `composeApp/esp32.json`, when there is one: the ESP32 tool, firmware and models Tools › ESP32
+ * carries (iagallery-esp32 docs/APP.md), copied verbatim from `<cavchat.esp32.dist>/<commit>/esp32.json`.
+ * Without it the build carries no ESP32 tool and the app says so on the tool's card.
+ */
+@Suppress("UNCHECKED_CAST")
+val esp32Pin: Map<String, Any?>? = file("esp32.json").takeIf { it.isFile }?.let { groovy.json.JsonSlurper().parse(it) as Map<String, Any?> }
+val esp32Dist = providers.gradleProperty("cavchat.esp32.dist").orElse("/Volumes/Data/cavcode-dist/esp32")
+@Suppress("UNCHECKED_CAST")
+val pinnedEsp32Sha256: String = ((esp32Pin?.get("targets") as Map<String, Map<String, Any?>>?)?.get(hostTarget.first)?.get("sha256") as String?).orEmpty()
+
 val generateBuildConfig = tasks.register<GenerateBuildConfig>("generateBuildConfig") {
     values.put("APP_VERSION", appVersion)
     // the desktop sidecar's version and the sha256 every start checks it against (BundledP2p)
     values.put("P2P_VERSION", p2pPin["version"] as String)
     @Suppress("UNCHECKED_CAST")
     values.put("P2P_SHA256", ((p2pPin["targets"] as Map<String, Map<String, Any?>>)[hostTarget.first]?.get("sha256") as String?).orEmpty())
+    // the ESP32 tool's sha256 for this OS, which every first run checks its copy against (BundledEsp32); empty without esp32.json
+    values.put("ESP32_SHA256", pinnedEsp32Sha256)
     values.put("SUPPORT_URL", providers.gradleProperty("cavchat.support.url").orElse(""))
     values.put("SUPPORT_KEY", providers.gradleProperty("cavchat.support.key").orElse(""))
     output.set(layout.buildDirectory.dir("generated/buildConfig/commonMain/kotlin"))
@@ -396,10 +409,75 @@ val prepareP2pIos = tasks.register<PrepareP2pIos>("prepareP2pIos") {
 }
 tasks.matching { it.name.startsWith("cinteropCcp") }.configureEach { dependsOn(prepareP2pIos) }
 
-// The desktop app's resources: the model runtime's binary and the p2p sidecar for this OS.
+/**
+ * Tools › ESP32's files (iagallery-esp32 docs/APP.md "What the app ships"), pinned in `esp32.json`:
+ * the tool for this OS, the firmware and the ESP32 models, each from `<cavchat.esp32.dist>/<commit>/<file>`
+ * and checked against its sha256 and size, into `<os-arch>/esp32/`. Without a pin it leaves its
+ * output empty.
+ */
+abstract class PrepareEsp32Desktop : DefaultTask() {
+    @get:Optional @get:InputFile abstract val pin: RegularFileProperty
+    @get:Input abstract val dist: Property<String>
+    @get:Input abstract val target: Property<String>
+    @get:Input abstract val resourceDir: Property<String>
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun prepare() {
+        val out = output.get().asFile.apply { deleteRecursively(); mkdirs() }
+        val pinFile = pin.orNull?.asFile?.takeIf { it.isFile } ?: return
+        @Suppress("UNCHECKED_CAST")
+        val json = groovy.json.JsonSlurper().parse(pinFile) as Map<String, Any?>
+        val commit = json["commit"] as String
+        val dir = File(out, "${resourceDir.get()}/esp32")
+        fun copy(entry: Map<String, Any?>, dest: File) {
+            val file = entry["file"] as String
+            if (file.startsWith("/") || file.split('/').any { it == ".." }) throw GradleException("esp32.json: $file leaves the dist")
+            val src = File(dist.get(), "$commit/$file")
+            if (!src.isFile) throw GradleException("iag-esp32 $commit: $file is not in ${dist.get()} (set -Pcavchat.esp32.dist)")
+            val size = (entry["size"] as Number?)?.toLong()
+            if (size != null && src.length() != size) throw GradleException("$src: ${src.length()} bytes, esp32.json pins $size")
+            val digest = MessageDigest.getInstance("SHA-256")
+            src.inputStream().use { input ->
+                val buf = ByteArray(1 shl 20)
+                while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
+            }
+            val sha = digest.digest().joinToString("") { "%02x".format(it) }
+            if (sha != entry["sha256"]) throw GradleException("$src: sha256 $sha, esp32.json pins ${entry["sha256"]}")
+            dest.parentFile.mkdirs()
+            src.copyTo(dest, overwrite = true)
+        }
+        @Suppress("UNCHECKED_CAST")
+        val tool = (json["targets"] as Map<String, Map<String, Any?>>)[target.get()]
+            ?: throw GradleException("esp32.json pins no iag-esp32 for ${target.get()}")
+        val toolDest = File(dir, File(tool["file"] as String).name)
+        copy(tool, toolDest)
+        toolDest.setExecutable(true, false)
+        @Suppress("UNCHECKED_CAST")
+        for (group in listOf("firmware", "models")) {
+            val files = (json[group] as Map<String, Any?>?)?.get("files") as List<Map<String, Any?>>?
+                ?: throw GradleException("esp32.json lists no $group files")
+            files.forEach { copy(it, File(dir, it["file"] as String)) }
+        }
+        if (!File(dir, "firmware/firmware.json").isFile || !File(dir, "models/esp32/v1/catalog.json").isFile) {
+            throw GradleException("esp32.json: the bundle lacks firmware/firmware.json or models/esp32/v1/catalog.json")
+        }
+    }
+}
+
+val prepareEsp32Desktop = tasks.register<PrepareEsp32Desktop>("prepareEsp32Desktop") {
+    file("esp32.json").takeIf { it.isFile }?.let { pin.set(it) }
+    dist.set(esp32Dist)
+    target.set(hostTarget.first)
+    resourceDir.set(hostTarget.second)
+    output.set(layout.buildDirectory.dir("esp32/desktop"))
+}
+
+// The desktop app's resources: the model runtime's binary, the p2p sidecar and the ESP32 tool for this OS.
 val desktopAppResources = tasks.register<Sync>("desktopAppResources") {
     from(prepareMeshBinary.flatMap { it.output })
     from(prepareP2pDesktop.flatMap { it.output })
+    from(prepareEsp32Desktop.flatMap { it.output })
     into(layout.buildDirectory.dir("desktopAppResources"))
 }
 
@@ -466,7 +544,7 @@ compose.desktop {
                 "java.compiler", "java.instrument", "java.naming", "java.net.http", "java.sql",
                 "jdk.httpserver", "jdk.management", "jdk.unsupported", "jdk.crypto.ec",
             )
-            // the shared model runtime's binary and the p2p sidecar for this OS (desktopAppResources)
+            // the shared model runtime's binary, the p2p sidecar and the ESP32 tool for this OS (desktopAppResources)
             appResourcesRootDir.set(layout.dir(desktopAppResources.map { it.destinationDir }))
             packageName = "CavChat"
             packageVersion = appVersion
@@ -518,20 +596,34 @@ afterEvaluate {
     tasks.matching { it.name.matches(Regex("create(Release)?Distributable(Impl)?")) }.configureEach {
         inputs.files(prepareMeshBinary.flatMap { it.output }).withPropertyName("meshBinary")
         inputs.files(prepareP2pDesktop.flatMap { it.output }).withPropertyName("p2pBinary")
+        inputs.files(prepareEsp32Desktop.flatMap { it.output }).withPropertyName("esp32Bundle")
         val expectedP2pSha256 = pinnedP2pSha256
+        val expectedEsp32Sha256 = pinnedEsp32Sha256
         doLast {
-            outputs.files.asFileTree
-                .matching { include("**/resources/cavs-mesh", "**/resources/cavs-mesh.exe", "**/resources/cavchat-p2p", "**/resources/cavchat-p2p.exe") }
-                .forEach { it.setExecutable(true, false) }
-            outputs.files.asFileTree.matching { include("**/resources/cavchat-p2p", "**/resources/cavchat-p2p.exe") }.forEach { f ->
+            fun sha256(f: File): String {
                 val digest = MessageDigest.getInstance("SHA-256")
                 f.inputStream().use { input ->
                     val buf = ByteArray(1 shl 20)
                     while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
                 }
-                val sha = digest.digest().joinToString("") { "%02x".format(it) }
+                return digest.digest().joinToString("") { "%02x".format(it) }
+            }
+            outputs.files.asFileTree
+                .matching {
+                    include("**/resources/cavs-mesh", "**/resources/cavs-mesh.exe", "**/resources/cavchat-p2p", "**/resources/cavchat-p2p.exe")
+                    include("**/resources/esp32/iag-esp32", "**/resources/esp32/iag-esp32.exe")
+                }
+                .forEach { it.setExecutable(true, false) }
+            outputs.files.asFileTree.matching { include("**/resources/cavchat-p2p", "**/resources/cavchat-p2p.exe") }.forEach { f ->
+                val sha = sha256(f)
                 if (sha != expectedP2pSha256) {
                     throw GradleException("packaging changed $f (sha256 $sha, p2p.json pins $expectedP2pSha256): the app would refuse to run it")
+                }
+            }
+            outputs.files.asFileTree.matching { include("**/resources/esp32/iag-esp32", "**/resources/esp32/iag-esp32.exe") }.forEach { f ->
+                val sha = sha256(f)
+                if (sha != expectedEsp32Sha256) {
+                    throw GradleException("packaging changed $f (sha256 $sha, esp32.json pins $expectedEsp32Sha256): the app would refuse to run it")
                 }
             }
         }

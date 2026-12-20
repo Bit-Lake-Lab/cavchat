@@ -51,14 +51,21 @@ val desktopModule = module {
     single<com.bitlakelab.cavchat.p2p.P2pBackendFactory> {
         com.bitlakelab.cavchat.p2p.BundledP2p.factory(spare = { java.io.File(com.bitlakelab.cavchat.engine.serve.SharedRuntime.folder(), "bin") })
     }
-    // Tools: the model converter on the cavs-mesh binary the app carries
+    // Tools: the model converter on the cavs-mesh binary the app carries, and the ESP32 tool when
+    // the build carries it (its checked copy runs from the app's own data folder)
     single {
         val scope = get<kotlinx.coroutines.CoroutineScope>(com.bitlakelab.cavchat.di.APP_SCOPE)
         val mesh = com.bitlakelab.cavchat.engine.serve.BundledMesh.find()
+        val data = get<Platform>().dataDir
         com.bitlakelab.cavchat.tools.ToolsSupport(
             converter = mesh?.let { m ->
                 com.bitlakelab.cavchat.tools.converter.ModelConverter(
-                    com.bitlakelab.cavchat.tools.converter.DesktopConverter({ m.file }, get<Platform>().dataDir), scope,
+                    com.bitlakelab.cavchat.tools.converter.DesktopConverter({ m.file }, data), scope,
+                )
+            },
+            esp32 = com.bitlakelab.cavchat.tools.esp32.BundledEsp32.locate()?.let { located ->
+                com.bitlakelab.cavchat.tools.esp32.Esp32Wizard(
+                    com.bitlakelab.cavchat.tools.esp32.BundledEsp32.bundle(located, spare = { File(data, "bin") }), scope,
                 )
             },
         )
