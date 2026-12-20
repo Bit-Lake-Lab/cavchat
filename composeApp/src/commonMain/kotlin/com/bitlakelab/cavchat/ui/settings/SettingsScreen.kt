@@ -310,16 +310,22 @@ private fun About(vm: SettingsViewModel, actions: PlatformActions = koinInject()
     Text("Licences", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
     Note("CavChat is built on open-source software. Features and assets are ported from Google AI Edge Gallery (Apache License 2.0). Models run on CAVS Mesh.")
     if (installed.isNotEmpty()) {
+        val models = koinInject<com.bitlakelab.cavchat.models.ModelManager>()
+        var reading by remember { mutableStateOf<CatalogEntry?>(null) }
         Note("Each model carries its own licence:")
-        installed.forEach { (e, _) -> LicenceRow(e) { url -> actions.openUrl(url) } }
+        installed.forEach { (e, _) ->
+            // a model from a publisher: the licence text it ships; else the catalog's link
+            LicenceRow(e) { if (e.sourceName != null) reading = e else e.license?.url?.let(actions::openUrl) }
+        }
+        reading?.let { e -> com.bitlakelab.cavchat.ui.models.LicenseDialog(e, models::licenseText) { reading = null } }
     }
 }
 
 @Composable
-private fun LicenceRow(e: CatalogEntry, open: (String) -> Unit) {
-    val url = e.license?.url
+private fun LicenceRow(e: CatalogEntry, open: () -> Unit) {
+    val url = e.license?.url ?: e.sourceName
     Row(
-        Modifier.fillMaxWidth().let { if (url != null) it.clickable { open(url) } else it }.padding(vertical = 4.dp).testTag("licence-${e.id}"),
+        Modifier.fillMaxWidth().let { if (url != null) it.clickable { open() } else it }.padding(vertical = 4.dp).testTag("licence-${e.id}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(e.displayName, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))

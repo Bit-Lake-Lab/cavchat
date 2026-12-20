@@ -124,6 +124,7 @@ class SourcesInstallTest {
         assertEquals("This model does not run on this device: MXFP4 tensors.",
             InstallErrors.describe(CavsMeshException("MESH-E-INTERNAL", "MESH-E-UNSUPPORTED: MXFP4 tensors"), qwen).text)
         assertEquals(InstallErrors.SOURCE_GONE, InstallErrors.codeOf("internal_error", "MESH-E-SOURCE-GONE: 404 on sha256:ab"))
+        assertEquals(InstallErrors.Action.None, InstallErrors.describe(InstallErrors.MODEL_RETIRED, "retired", qwen).action)
         // a code the app does not know keeps the runtime's words
         assertEquals("it broke (MESH-E-NEW)", InstallErrors.describe("MESH-E-NEW", "it broke", qwen).text)
         assertEquals("Could not reach the model source. Check the connection and try again: the download goes on from where it stopped.",

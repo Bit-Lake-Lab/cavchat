@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runComposeUiTest
@@ -114,7 +115,8 @@ class SourcesPickerUiTest {
     fun modelsFromPublishersInThePicker() = runComposeUiTest {
         val dir = Files.createTempDirectory("cavchat-sources-picker").toString()
         System.setProperty("cavchat.dataDir", dir)
-        val catalogFile = File(dir, "test-catalog.json").apply { writeText(SOURCES_CATALOG) }
+        // the runtime serves the last good copy it kept
+        val catalogFile = File(dir, "test-catalog.json").apply { writeText(SOURCES_CATALOG.replace("\"serial\": 42", "\"serial\": 42, \"offline\": true")) }
         File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.absolutePath}"}""")
         val runtime = SourcesUiRuntime()
         initKoin(desktopModule, LaunchOptions(), fakeEngine(runtime))
@@ -132,6 +134,7 @@ class SourcesPickerUiTest {
         onNodeWithTag("model-selector").performClick()
         waitUntil(timeoutMillis = 5_000) { exists("model-qwen3-0.6b") }
 
+        assertTrue(exists("picker-catalog-offline"))
         // where the bytes come from, and the licence by its name
         assertTrue(textIn("facts-qwen3-0.6b", "From Ollama"))
         assertTrue(textIn("facts-gemma-3-4b-it", "From Hugging Face"))
@@ -179,7 +182,9 @@ class SourcesPickerUiTest {
         shot("sources-no-space")
 
         // removing the retired model says it cannot come back
+        onNodeWithTag("model-list").performScrollToNode(hasTestTag("model-llama3.2-1b"))
         onNodeWithTag("more-llama3.2-1b").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("remove-llama3.2-1b") }
         onNodeWithTag("remove-llama3.2-1b").performClick()
         waitUntil(timeoutMillis = 5_000) { exists("remove-confirm") }
         assertTrue(textShown("cannot be downloaded again", substring = true))

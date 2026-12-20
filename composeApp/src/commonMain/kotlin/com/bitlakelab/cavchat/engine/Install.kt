@@ -98,6 +98,8 @@ object InstallErrors {
     const val FORMAT_NEWER = "MESH-E-FORMAT-NEWER"
     const val ENGINE_TOO_OLD = "MESH-E-ENGINE-TOO-OLD"
     const val UNSUPPORTED = "MESH-E-UNSUPPORTED"
+    /** serve: a pull of a retired model that is not installed. */
+    const val MODEL_RETIRED = "model_retired"
 
     enum class Action {
         /** Try the install again (it goes on from what is on the device). */
@@ -166,6 +168,7 @@ object InstallErrors {
                 Action.None,
             )
             "model_not_found" -> Problem("The catalog no longer has this model.", Action.None)
+            MODEL_RETIRED -> Problem("This model is no longer offered, so it cannot be installed.", Action.None)
             else -> Problem(message + (code?.let { " ($it)" } ?: ""), Action.Retry)
         }
     }
