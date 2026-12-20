@@ -229,8 +229,9 @@ NDJSON events on stdout (`Esp32Json`; unknown fields and events are ignored), st
   from a history. One command at a time runs on the port (a mutex); only `ports --json`, which
   opens nothing, runs beside it, every 1.5 s while the screen is shown. A port missing from two
   looks in a row is an unplugged board: the command that ran is stopped and the wizard waits for
-  it. Every command can be cancelled; a story is stopped with a `stop` line on stdin, as the
-  contract asks. A Wi-Fi password is the first line of `wifi --ssid … --password-stdin`'s stdin,
+  it. Every command can be cancelled; a story and an install are asked to stop with a `stop` line
+  on stdin, as the contract asks (an install ends between two pieces, the board back on its old
+  model, and is stopped as any other command when it has not ended 20 s later). A Wi-Fi password is the first line of `wifi --ssid … --password-stdin`'s stdin,
   never an argument.
 - Commands: `probe`; `flash --firmware <bundle> [--erase-all]` (all of it erased when the board
   ran something else, an update otherwise); `models --hub <bundle>`; `install <id> --hub <bundle>
@@ -239,9 +240,13 @@ NDJSON events on stdout (`Esp32Json`; unknown fields and events are ignored), st
   title and what to do (`Esp32Wizard.explain`), with hints for the computer's OS.
 - `SimulatedBoard` answers as the tool and a board do; the wizard's tests (fresh board, update,
   no board, port busy, unplugged mid-flash, cancel, a story and its stop, Wi-Fi) and the snapshot
-  scenes run on it. `Esp32ProcessTest` runs the process side on a stand-in script, and
-  `Esp32RealBoardTest` a real board (`CAVCHAT_ESP32_PORT`, `CAVCHAT_ESP32_DIR`).
-- Bundling: `composeApp/esp32.json` pins the tool per target, the firmware files and the ESP32
+  scenes run on it. `Esp32ProcessTest` runs the process side on a stand-in script.
+  `Esp32RealBoardTest` (the wizard and the runner) and `Esp32RealUiTest` (the screens) run a real
+  board with `CAVCHAT_ESP32_PORT` and `CAVCHAT_ESP32_DIR`; `CAVCHAT_ESP32_BLANK=1` empties its
+  flash first (`erase-flash --yes`), `CAVCHAT_ESP32_SHOTS=<dir>` keeps a picture of each state, and
+  `CAVCHAT_ESP32_WIFI_SSID` / `CAVCHAT_ESP32_WIFI_PASSWORD` make the UI test join that network
+  through the Wi-Fi sheet.
+- Bundling: `composeApp/esp32.json` (iag-esp32 0.2.0, `9ecc71d`) pins the tool per target, the firmware files and the ESP32
   hub's static copy, with sha256 and size (copied verbatim from `<dist>/<commit>/esp32.json`).
   `prepareEsp32Desktop` takes them from `-Pcavchat.esp32.dist` (default
   `/Volumes/Data/cavcode-dist/esp32`), checks them and lays them out in the app's resources as

@@ -100,6 +100,27 @@ class Esp32Test {
     }
 
     @Test
+    fun parsesWhatContractOneAddedLater() {
+        val models = Esp32Json.parse(
+            """{"event":"models","running":"ade1","store_free":1478464,"ram_budget":120000,"store":[{"id":"quijote-260k","name":"quijote-260k","version":2,"manifest":"ade1","bytes":329952,"whole":true,"running":true},{"id":"old","name":"old","version":null,"manifest":"x","bytes":1,"whole":true,"running":false}],"catalog":[]}""",
+        )
+        assertIs<Esp32Event.Models>(models)
+        assertEquals(1478464L, models.storeFree)
+        assertEquals(120000L, models.ramBudget)
+        assertTrue(models.store.first().running)
+        assertNull(models.store.last().version)
+        val stopped = Esp32Json.parse("""{"event":"done","tokens":7,"prompt_tokens":16,"tok_s":30.1,"heap":17000,"finish":"cancel","context":25}""")
+        assertIs<Esp32Event.Done>(stopped)
+        assertEquals(true, stopped.ask?.stopped)
+        assertEquals(16, stopped.ask?.promptTokens)
+        assertEquals("cancel", stopped.ask?.finish)
+        val flashed = Esp32Json.parse("""{"event":"done","system":{"name":"CavChat","firmware":"0.2.0"},"seconds":35.2,"status":{"firmware":"0.2.0"}}""")
+        assertIs<Esp32Event.Done>(flashed)
+        assertEquals(35.2, flashed.seconds)
+        assertNull(flashed.ask)
+    }
+
+    @Test
     fun unknownFieldsEventsAndLinesAreIgnored() {
         assertEquals(Esp32Event.Phase("erase"), Esp32Json.parse("""{"event":"phase","phase":"erase","new_field":{"a":[1,2]},"n":1.5}"""))
         assertNull(Esp32Json.parse("""{"event":"log","text":"hello"}"""))
@@ -339,6 +360,8 @@ class Esp32Test {
         assertTrue((installing.fraction ?: 0f) >= 0.5f)
         w.cancel()
         advanceUntilIdle()
+        // asked with a `stop` line: the tool ends between two pieces, the board on its old model
+        assertEquals(1, board.stopLines)
         assertNull(w.state.value.task)
         assertNull(w.state.value.problem)
         assertEquals(Esp32Step.Model, w.state.value.step)
@@ -355,7 +378,8 @@ class Esp32Test {
         advanceUntilIdle()
         val writing = w.state.value
         assertEquals(Esp32Task.Writing, writing.task)
-        assertEquals("Once upon a time, there was ", writing.story?.text)
+        // what follows the prompt, as the board sends it
+        assertEquals(", there was a little girl ", writing.story?.text)
         assertTrue(writing.story?.running == true)
         // the story is stopped with a line on stdin, not a signal
         w.cancel()
@@ -379,6 +403,37 @@ class Esp32Test {
     }
 
     @Test
+    fun aStopAskedBeforeTheToolHasStartedIsNotLost() = runTest {
+        val board = SimulatedBoard(store = mutableSetOf("stories260K"), running = "stories260K")
+        val w = wizard(board)
+        w.lookAtPorts()
+        advanceUntilIdle()
+        // stop pressed before the tool's process is there: the line goes as it starts
+        w.ask("Once upon a time")
+        w.stopStory()
+        advanceUntilIdle()
+        assertEquals(1, board.stopLines)
+        val story = w.state.value.story!!
+        assertEquals(true, story.stats?.stopped)
+        assertFalse(story.text.endsWith("big red ball."))
+
+        // the same for Cancel just after "Install": the tool is stopped as it starts
+        val fresh = SimulatedBoard(system = null, stepMs = 50)
+        val w2 = wizard(fresh)
+        w2.lookAtPorts()
+        advanceUntilIdle()
+        w2.installSystem()
+        w2.cancel()
+        advanceUntilIdle()
+        assertNull(w2.state.value.task)
+        assertNull(w2.state.value.problem)
+        assertNull(fresh.system)
+        assertEquals(Esp32Step.System, w2.state.value.step)
+        // the flash stopped at its start, then the board was looked at again
+        assertEquals(listOf("flash", "probe"), fresh.commands().takeLast(2))
+    }
+
+    @Test
     fun wifiPasswordsGoToStdinOnly() = runTest {
         val board = SimulatedBoard(store = mutableSetOf("quijote-260k"), running = "quijote-260k")
         val w = wizard(board)
@@ -388,7 +443,7 @@ class Esp32Test {
 
         w.openWifi()
         advanceUntilIdle()
-        assertEquals(listOf("Casa", "Casa-5G", "Cafe libre"), w.state.value.wifi?.networks?.map { it.ssid })
+        assertEquals(listOf("Casa", "Casa invitados", "Cafe libre"), w.state.value.wifi?.networks?.map { it.ssid })
 
         w.joinWifi("Casa", "wrong password")
         advanceUntilIdle()

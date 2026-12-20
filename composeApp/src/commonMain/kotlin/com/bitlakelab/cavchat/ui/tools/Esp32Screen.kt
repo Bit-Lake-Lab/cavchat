@@ -291,9 +291,11 @@ private fun ConnectStep(s: Esp32State, w: Esp32Wizard) {
                     Spacer(Modifier.width(10.dp))
                     Text("Looking for it…", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 }
-                if (s.ports.isNotEmpty()) {
+                // USB ports only: a computer has serial ports of its own (Bluetooth, a debug console)
+                val usb = s.ports.filter { it.usb != null || it.likely }
+                if (usb.isNotEmpty()) {
                     Text("Is it one of these?", style = MaterialTheme.typography.titleSmall)
-                    s.ports.forEach { p ->
+                    usb.forEach { p ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.Usb, null, tint = c.onSurfaceVariant)
                             Spacer(Modifier.width(10.dp))
@@ -311,7 +313,7 @@ private fun ConnectStep(s: Esp32State, w: Esp32Wizard) {
             else -> Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(10.dp))
-                Text("Looking at the board…", style = MaterialTheme.typography.bodyMedium)
+                Text("Looking at the board… A new board takes about 15 seconds.", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -485,9 +487,9 @@ private fun TryStep(s: Esp32State, w: Esp32Wizard) {
                 SelectionContainer(Modifier.heightIn(min = 96.dp, max = 320.dp).verticalScroll(rememberScrollState())) {
                     Text(
                         buildAnnotatedString {
-                            val rest = story.text.removePrefix(story.prompt)
-                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(if (rest.length < story.text.length) story.prompt else "") }
-                            append(rest)
+                            // the board sends what follows the prompt: the prompt, then the story
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(story.prompt) }
+                            append(story.text)
                             if (story.running) withStyle(SpanStyle(color = c.primary)) { append(" ▍") }
                         },
                         style = MaterialTheme.typography.bodyLarge,
@@ -497,8 +499,8 @@ private fun TryStep(s: Esp32State, w: Esp32Wizard) {
             }
             story.stats?.let { st ->
                 val parts = listOfNotNull(
-                    st.tokens?.let { "$it tokens" },
-                    st.tokensPerSecond?.let { "${(it * 10).toInt() / 10.0} tokens/s" },
+                    st.tokens?.let { if (it == 1) "1 token" else "$it tokens" },
+                    st.tokensPerSecond?.takeIf { it > 0 }?.let { "${(it * 10).toInt() / 10.0} tokens/s" },
                     st.context?.let { "context $it" },
                     if (st.stopped) "stopped" else null,
                 )
@@ -666,10 +668,16 @@ private fun WifiDialog(s: Esp32State, w: Esp32Wizard) {
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Networks nearby", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text("Networks nearby", style = MaterialTheme.typography.titleSmall)
+                            Text("The board only uses 2.4 GHz networks.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                        }
                         IconButton(onClick = w::scanWifi, enabled = !s.busy) { Icon(Icons.Outlined.Refresh, "Look again") }
                     }
-                    if (sheet.scanning) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (sheet.scanning) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text("Looking restarts its own network for a second.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    }
                     sheet.networks?.let { list ->
                         if (list.isEmpty()) Text("No networks found.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                         list.forEach { n ->
