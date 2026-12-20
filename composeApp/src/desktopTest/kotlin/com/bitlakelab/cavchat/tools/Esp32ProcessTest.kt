@@ -21,6 +21,7 @@ import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -31,10 +32,15 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.Assume
 
 /** The process side of Tools › ESP32, on a small shell script that answers as `iag-esp32 --json` does. */
 class Esp32ProcessTest {
     private val dir: File = Files.createTempDirectory("esp32-tool").toFile()
+
+    // the fake tools are shell scripts: Windows runs none of them
+    @BeforeTest
+    fun posixOnly() = Assume.assumeFalse("shell scripts", System.getProperty("os.name").startsWith("Windows"))
 
     @AfterTest
     fun cleanUp() {

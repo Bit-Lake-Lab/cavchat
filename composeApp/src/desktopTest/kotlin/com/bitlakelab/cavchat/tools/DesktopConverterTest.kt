@@ -19,14 +19,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import org.junit.Assume
 
 /** The converter's process side on stand-in `cavs-mesh` scripts that write what `import` writes. */
 class DesktopConverterTest {
     private val dir = Files.createTempDirectory("cavchat-convert").toFile().apply { deleteOnExit() }
     private val source = ModelSource("/m/tiny", "tiny", true, ModelFormat.HuggingFace, 4L shl 20, precision = "BF16")
 
+    // the fake converters are shell scripts: Windows runs none of them
     private fun script(name: String, body: String): File =
-        File(dir, name).apply { writeText("#!/bin/sh\nrepo=\"\$4\"; name=\"\$6\"; parent=\$(dirname \"\$repo\")\n$body\n"); setExecutable(true) }
+        File(dir, name).also { Assume.assumeFalse("shell scripts", System.getProperty("os.name").startsWith("Windows")) }.apply { writeText("#!/bin/sh\nrepo=\"\$4\"; name=\"\$6\"; parent=\$(dirname \"\$repo\")\n$body\n"); setExecutable(true) }
 
     @Test
     fun convertsWithProgressAndAResult() = runBlocking {
@@ -108,7 +110,7 @@ class DesktopConverterTest {
     @Test
     fun theFolderIsRememberedAndAFolderWithOtherFilesGetsOneInside() {
         val converter = DesktopConverter({ null }, File(dir, "data").path, home = "/Users/you")
-        assertEquals("/Users/you/Documents/CavChat/Converted", converter.destination())
+        assertEquals(File("/Users/you", "Documents/CavChat/Converted").path, converter.destination())
         converter.rememberDestination("/Volumes/Models")
         assertEquals("/Volumes/Models", DesktopConverter({ null }, File(dir, "data").path).destination())
 
