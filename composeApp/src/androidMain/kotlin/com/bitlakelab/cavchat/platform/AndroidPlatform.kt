@@ -49,4 +49,8 @@ fun androidModule(context: Context) = module {
     single<com.bitlakelab.cavchat.account.AccountPlatform> { com.bitlakelab.cavchat.account.AndroidAccountPlatform(context) }
     single<NetworkMonitor> { AndroidNetworkMonitor(context) }
     single<com.bitlakelab.cavchat.p2p.P2pBackendFactory> { com.bitlakelab.cavchat.p2p.JniBackend.factory }
+    // the engine browses for CavCode on this network, under a multicast lock (DIRECT.md §5.3)
+    single<com.bitlakelab.cavchat.cavcode.local.LocalBrowser> {
+        com.bitlakelab.cavchat.cavcode.local.EngineBrowser(com.bitlakelab.cavchat.p2p.AndroidMulticastGuard(context))
+    }
 }

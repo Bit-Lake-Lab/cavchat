@@ -17,7 +17,12 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>CavChat connects to CavCode on your computer and downloads models from a CAVS DB server on your network.</string>
+	<string>CavChat finds and connects to CavCode on your computers on this network, and downloads models from a CAVS DB server on your network.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<!-- CavCode advertises local sessions for this account's devices (DIRECT.md §5.3). -->
+		<string>_cavcode._udp</string>
+	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>CavChat records voice messages and dictation for the chat; they are processed on this device.</string>
 	<key>NSCameraUsageDescription</key>
