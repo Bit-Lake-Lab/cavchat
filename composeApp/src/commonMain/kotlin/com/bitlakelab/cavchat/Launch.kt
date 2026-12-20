@@ -91,6 +91,12 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
     val autoDownload: Boolean get() = flag("download")
 
     /**
+     * `--cavchat-update=1`: update the model the launch opened when its catalog has a newer version
+     * (what the picker's Update does), then send the prompt to that version.
+     */
+    val autoUpdate: Boolean get() = flag("update")
+
+    /**
      * `--cavchat-accept-license=1`: whoever runs the script accepts the licence of the model it opens
      * (Gemma's terms); without it a model that asks for acceptance is not downloaded.
      */
