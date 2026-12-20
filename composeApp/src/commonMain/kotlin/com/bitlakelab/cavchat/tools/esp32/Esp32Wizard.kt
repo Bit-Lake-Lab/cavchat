@@ -51,8 +51,32 @@ sealed interface Esp32Task {
 /** A story the board is writing, or wrote. */
 data class Story(val prompt: String, val text: String = "", val running: Boolean = true, val stats: AskStats? = null)
 
-/** The Wi-Fi sheet: networks in range, one being joined, what went wrong. */
-data class WifiSheet(val scanning: Boolean = false, val networks: List<WifiNetwork>? = null, val joining: String? = null, val error: String? = null)
+/**
+ * The Wi-Fi sheet: networks in range, one being joined, what went wrong. A scan misses networks
+ * now and then, so [networks] gathers every look since the sheet opened: [missed] are the ones
+ * the last look did not see.
+ */
+data class WifiSheet(
+    val scanning: Boolean = false,
+    val networks: List<WifiNetwork>? = null,
+    val missed: Set<String> = emptySet(),
+    val joining: String? = null,
+    val error: String? = null,
+) {
+    companion object {
+        /**
+         * [seen] (the last look) strongest first, a network on several access points once and
+         * nameless (hidden) ones left out, then those of [before] it missed, in their order.
+         */
+        fun merge(before: List<WifiNetwork>?, seen: List<WifiNetwork>): Pair<List<WifiNetwork>, Set<String>> {
+            val fresh = seen.filter { it.ssid.isNotBlank() }
+                .groupBy { it.ssid }.values.map { same -> same.maxBy { it.rssi ?: -200 } }
+                .sortedByDescending { it.rssi ?: -200 }
+            val kept = before.orEmpty().filter { b -> fresh.none { it.ssid == b.ssid } }
+            return (fresh + kept) to kept.mapTo(mutableSetOf()) { it.ssid }
+        }
+    }
+}
 
 data class Esp32State(
     /** The firmware version this app installs. */
@@ -433,7 +457,9 @@ class Esp32Wizard(
             _state.update { it.copy(wifi = (it.wifi ?: WifiSheet()).copy(scanning = true, error = null)) }
             val o = run(Esp32Commands.wifiScan(port)) { e ->
                 if (e is Esp32Event.Networks) {
-                    _state.update { s -> s.copy(wifi = s.wifi?.copy(networks = e.networks.sortedByDescending { it.rssi ?: -200 })) }
+                    _state.update { s ->
+                        s.copy(wifi = s.wifi?.let { sheet -> WifiSheet.merge(sheet.networks, e.networks).let { (all, missed) -> sheet.copy(networks = all, missed = missed) } })
+                    }
                 }
             }
             _state.update { s -> s.copy(wifi = s.wifi?.copy(scanning = false, error = if (o.failed && !o.cancelled) explain(o).let { "${it.title}. ${it.hint}" } else null)) }
@@ -450,7 +476,7 @@ class Esp32Wizard(
             when {
                 o.cancelled -> _state.update { s -> s.copy(wifi = s.wifi?.copy(joining = null)) }
                 o.failed -> {
-                    val msg = if (o.error?.code == "wifi_failed") "Couldn't join $ssid. Check the password, and that it's a 2.4 GHz network: the board is back on its own network."
+                    val msg = if (o.error?.code == "wifi_failed") "Couldn't join $ssid. Check its name and password, and that it's a 2.4 GHz network: the board is back on its own network."
                     else explain(o).let { "${it.title}. ${it.hint}" }
                     _state.update { s -> s.copy(wifi = s.wifi?.copy(joining = null, error = msg)) }
                     refreshStatus(port)
@@ -617,7 +643,7 @@ class Esp32Wizard(
             "flash_failed" -> Esp32Problem(e.code, "Installing the system failed", "Try again. If it keeps failing, hold BOOT while you plug the board in, or try another cable.", details)
             "install_failed" -> Esp32Problem(e.code, "Installing the model failed", "Try again: it goes on from what already arrived.", details)
             "timeout" -> Esp32Problem(e.code, "The board took too long to answer", "Try again. If it keeps happening, unplug it and plug it back in.", details)
-            "wifi_failed" -> Esp32Problem(e.code, "Couldn't join the network", "Check the password, and that it's a 2.4 GHz network. The board is back on its own network.", details)
+            "wifi_failed" -> Esp32Problem(e.code, "Couldn't join the network", "Check its name and password, and that it's a 2.4 GHz network. The board is back on its own network.", details)
             "wifi_off" -> Esp32Problem(e.code, "The board's Wi-Fi is off", "Turn its own network on to look for networks.", details)
             "no_model" -> Esp32Problem(e.code, "No model runs on the board", "Add a model first.", details)
             "not_in_store" -> Esp32Problem(e.code, "That model isn't on the board", "Add it to the board first.", details)

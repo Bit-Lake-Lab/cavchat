@@ -39,12 +39,15 @@ class SimulatedBoard(
     var pauseInstallAt: Float? = null,
     var pauseStoryAfter: Int? = null,
     var apPassword: String? = "cavchat-8421",
+    /** The networks a scan misses, by the scan's number (1, 2 …): a real scan misses some. */
+    var missedOnScan: (Int) -> Set<String> = { emptySet() },
 ) : Esp32Runner {
     data class CatalogEntry(val id: String, val name: String, val language: String, val prompt: String, val bytes: Long, val story: String, val description: String)
 
     /** Every command started, with what went to its stdin (for a Wi-Fi password: never in args). */
     val calls = mutableListOf<Pair<List<String>, String?>>()
     var joined: String? = null
+    private var scans = 0
     /** `stop` lines the app wrote (a story's or an install's stop). */
     var stopLines = 0
     var apOn = true
@@ -251,26 +254,42 @@ class SimulatedBoard(
             }
             out.emit(done {
                 put("tokens", n); put("prompt_tokens", 5); put("first_ms", 470); put("ms", 2093); put("tok_s", 29.6); put("context", 25)
-                put("heap", 17_392); put("stopped", stopped); put("finish", if (stopped) "cancel" else "length")
+                put("heap", 17_392); put("stopped", stopped); put("finish", if (stopped) "cancel" else "stop")
             })
         }
 
         private suspend fun wifi(out: FlowCollector<String>) {
             when {
-                "--scan" in args -> out.emit(json("networks") {
-                    put("networks", buildJsonArray {
-                        add(net("Casa", -48, true)); add(net("Casa invitados", -61, true)); add(net("Cafe libre", -77, false))
+                "--scan" in args -> {
+                    val missed = missedOnScan(++scans)
+                    out.emit(json("networks") {
+                        put("networks", buildJsonArray {
+                            // as a real scan: a hidden network has no name, and a network on two access points shows twice
+                            listOf(net("Casa", -48, true), net("Casa invitados", -61, true), net("", -70, true), net("Cafe libre", -77, false), net("Casa", -83, true))
+                                .filter { it["ssid"].toString().trim('"') !in missed }
+                                .forEach { add(it) }
+                        })
                     })
-                })
+                }
                 "--ssid" in args -> {
                     val ssid = opt("--ssid")!!
+                    out.emit(phase("join"))
                     step()
-                    if (input != wifiPassword) throw Stop("wifi_failed", "the board could not join $ssid")
+                    if (input != wifiPassword) {
+                        // as the firmware: it forgets the network and turns its own network on
+                        joined = null
+                        apOn = true
+                        throw Stop("wifi_failed", "the board could not join $ssid")
+                    }
+                    // it restarts into the network, its own network off
                     joined = ssid
+                    apOn = false
                     out.emit(done { put("wifi", wifiObject()) })
                 }
                 "--off" in args -> {
+                    // forgets the network: back on its own network
                     joined = null
+                    apOn = true
                     out.emit(done { put("wifi", wifiObject()); put("status", status()) })
                 }
                 "--ap" in args -> {
@@ -318,7 +337,8 @@ class SimulatedBoard(
 
     private fun wifiObject() = buildJsonObject {
         val j = joined
-        put("mode", if (j != null) "station" else if (apOn) "ap" else "off")
+        // the firmware's own words
+        put("mode", if (j != null) (if (apOn) "sta+ap" else "sta") else if (apOn) "ap" else "off")
         put("ssid", j)
         put("ip", if (j != null) "192.168.1.37" else if (apOn) "192.168.4.1" else null)
         if (j != null) put("rssi", -52)

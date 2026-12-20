@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Lock
@@ -82,6 +83,7 @@ import com.bitlakelab.cavchat.tools.esp32.Esp32Task
 import com.bitlakelab.cavchat.tools.esp32.Esp32Wizard
 import com.bitlakelab.cavchat.tools.esp32.HostOs
 import com.bitlakelab.cavchat.tools.esp32.SystemState
+import com.bitlakelab.cavchat.tools.esp32.WifiMode
 import com.bitlakelab.cavchat.tools.esp32.WifiNetwork
 import com.bitlakelab.cavchat.ui.common.Banner
 import com.bitlakelab.cavchat.ui.common.GalleryTopBar
@@ -502,7 +504,12 @@ private fun TryStep(s: Esp32State, w: Esp32Wizard) {
                     st.tokens?.let { if (it == 1) "1 token" else "$it tokens" },
                     st.tokensPerSecond?.takeIf { it > 0 }?.let { "${(it * 10).toInt() / 10.0} tokens/s" },
                     st.context?.let { "context $it" },
-                    if (st.stopped) "stopped" else null,
+                    // how it ended: stopped, or the model's own end (`length` is just the most it writes)
+                    when {
+                        st.stopped -> "stopped"
+                        st.finish == "stop" -> "the end"
+                        else -> null
+                    },
                 )
                 Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.testTag("esp32-stats"))
             }
@@ -582,7 +589,8 @@ private fun Details(s: Esp32State, w: Esp32Wizard, onErase: () -> Unit) {
                 st?.storeFree?.let { Fact("Model store", "${formatBytes(it)} free") }
                 st?.wifi?.let { wifi ->
                     val text = when {
-                        wifi.mode == "station" && wifi.ssid != null -> "On ${wifi.ssid}" + (wifi.ip?.let { " · $it" } ?: "")
+                        wifi.onNetwork -> "On ${wifi.ssid}" + (wifi.ip?.let { " · $it" } ?: "") +
+                            (if (wifi.mode == WifiMode.NetworkAndOwn && wifi.apSsid != null) ", and its own network ${wifi.apSsid}" else "")
                         wifi.apOn == true && wifi.apSsid != null -> "Its own network, ${wifi.apSsid}" + (wifi.ip?.let { " · $it" } ?: "")
                         else -> "Off"
                     }
@@ -647,16 +655,23 @@ private fun WifiDialog(s: Esp32State, w: Esp32Wizard) {
     val sheet = s.wifi ?: return
     val c = MaterialTheme.colorScheme
     val wifi = s.status?.wifi
-    var chosen by remember { mutableStateOf<WifiNetwork?>(null) }
+    // a network's name, or OTHER for one typed by hand
+    var chosen by remember { mutableStateOf<String?>(null) }
+    var name by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var reveal by remember { mutableStateOf(false) }
+    fun choose(ssid: String) {
+        chosen = ssid.takeIf { it != chosen }
+        password = ""
+        reveal = false
+    }
     Dialog(onDismissRequest = w::closeWifi) {
         Surface(shape = MaterialTheme.shapes.extraLarge, color = c.surfaceContainerHigh, modifier = Modifier.widthIn(max = 460.dp).testTag("esp32-wifi-sheet")) {
             Column(Modifier.padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Wi-Fi", style = MaterialTheme.typography.headlineSmall)
                 Text(
                     "On your Wi-Fi, phones and computers on it can reach the board. " +
-                        (if (wifi?.mode == "station" && wifi.ssid != null) "It's on ${wifi.ssid} now." else "It's on its own network now."),
+                        (if (wifi?.onNetwork == true) "It's on ${wifi.ssid} now." else "It's on its own network now."),
                     style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
                 )
                 val joining = sheet.joining
@@ -676,28 +691,18 @@ private fun WifiDialog(s: Esp32State, w: Esp32Wizard) {
                     }
                     if (sheet.scanning) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
-                        Text("Looking restarts its own network for a second.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                        // with its own network alone, the board turns it off for a moment to look
+                        if (wifi?.mode == WifiMode.Own) {
+                            Text("Looking restarts its own network for a second.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                        }
                     }
                     sheet.networks?.let { list ->
                         if (list.isEmpty()) Text("No networks found.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                         list.forEach { n ->
-                            NetworkRow(n, selected = chosen?.ssid == n.ssid, onClick = { chosen = n; password = ""; reveal = false })
-                            if (chosen?.ssid == n.ssid) {
+                            NetworkRow(n, missed = n.ssid in sheet.missed, selected = chosen == n.ssid, onClick = { choose(n.ssid) })
+                            if (chosen == n.ssid) {
                                 Column(Modifier.padding(start = 36.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (n.secure) {
-                                        OutlinedTextField(
-                                            password, { password = it },
-                                            label = { Text("Password") },
-                                            singleLine = true,
-                                            visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
-                                            trailingIcon = {
-                                                IconButton(onClick = { reveal = !reveal }) {
-                                                    Icon(if (reveal) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (reveal) "Hide the password" else "Show the password")
-                                                }
-                                            },
-                                            modifier = Modifier.fillMaxWidth().testTag("esp32-wifi-password"),
-                                        )
-                                    }
+                                    if (n.secure) WifiPassword(password, { password = it }, reveal, { reveal = !reveal })
                                     Button(
                                         onClick = { w.joinWifi(n.ssid, password) },
                                         enabled = !s.busy && (!n.secure || password.isNotEmpty()),
@@ -705,6 +710,24 @@ private fun WifiDialog(s: Esp32State, w: Esp32Wizard) {
                                     ) { Text("Join ${n.ssid}") }
                                 }
                             }
+                        }
+                    }
+                    // a hidden network, or one the looks keep missing
+                    OtherNetworkRow(selected = chosen == OTHER, onClick = { choose(OTHER) })
+                    if (chosen == OTHER) {
+                        Column(Modifier.padding(start = 36.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                name, { name = it.replace("\n", "") },
+                                label = { Text("Network name") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().testTag("esp32-wifi-name"),
+                            )
+                            WifiPassword(password, { password = it }, reveal, { reveal = !reveal }, label = "Password (none for an open network)")
+                            Button(
+                                onClick = { w.joinWifi(name.trim(), password) },
+                                enabled = !s.busy && name.isNotBlank(),
+                                modifier = Modifier.testTag("esp32-wifi-join"),
+                            ) { Text(if (name.isBlank()) "Join" else "Join ${name.trim()}") }
                         }
                     }
                 }
@@ -718,7 +741,7 @@ private fun WifiDialog(s: Esp32State, w: Esp32Wizard) {
                     Switch(checked = wifi?.apOn == true, onCheckedChange = { w.accessPoint(it) }, enabled = !s.busy)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    if (wifi?.mode == "station" && wifi.ssid != null) {
+                    if (wifi?.onNetwork == true) {
                         TextButton(onClick = w::forgetWifi, enabled = !s.busy) { Text("Forget ${wifi.ssid}") }
                     }
                     Spacer(Modifier.weight(1f))
@@ -729,8 +752,47 @@ private fun WifiDialog(s: Esp32State, w: Esp32Wizard) {
     }
 }
 
+/** What the "Other network…" choice stands for in the sheet's `chosen`: no network has a blank name. */
+private const val OTHER = ""
+
 @Composable
-private fun NetworkRow(n: WifiNetwork, selected: Boolean, onClick: () -> Unit) {
+private fun WifiPassword(password: String, onChange: (String) -> Unit, reveal: Boolean, onReveal: () -> Unit, label: String = "Password") {
+    OutlinedTextField(
+        password, onChange,
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = {
+            IconButton(onClick = onReveal) {
+                Icon(if (reveal) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (reveal) "Hide the password" else "Show the password")
+            }
+        },
+        modifier = Modifier.fillMaxWidth().testTag("esp32-wifi-password"),
+    )
+}
+
+@Composable
+private fun OtherNetworkRow(selected: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (selected) c.secondaryContainer else c.surfaceContainerHigh, MaterialTheme.shapes.small)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp)
+            .testTag("esp32-network-other"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Add, null, tint = c.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Other network…", style = MaterialTheme.typography.bodyLarge)
+            Text("Type its name: a hidden network, or one not found", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun NetworkRow(n: WifiNetwork, missed: Boolean, selected: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth()
@@ -740,10 +802,12 @@ private fun NetworkRow(n: WifiNetwork, selected: Boolean, onClick: () -> Unit) {
             .testTag("esp32-network-${n.ssid}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.Wifi, null, tint = signalColor(n.rssi, c.primary, c.onSurfaceVariant), modifier = Modifier.size(22.dp))
+        Icon(Icons.Outlined.Wifi, null, tint = if (missed) c.onSurfaceVariant else signalColor(n.rssi, c.primary, c.onSurfaceVariant), modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(14.dp))
         Text(n.ssid, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        n.rssi?.let { Text(signal(it), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant) }
+        // a network the last look missed is still listed: scans miss networks now and then
+        if (missed) Text("Not seen just now", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        else n.rssi?.let { Text(signal(it), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant) }
         if (n.secure) {
             Spacer(Modifier.width(8.dp))
             Icon(Icons.Outlined.Lock, "Needs a password", Modifier.size(16.dp), tint = c.onSurfaceVariant)
