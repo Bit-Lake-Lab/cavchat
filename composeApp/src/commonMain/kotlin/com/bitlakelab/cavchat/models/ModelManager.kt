@@ -218,6 +218,8 @@ class ModelManager(
             is RuntimeEvent.PullDone -> {
                 val e = entryFor(ev.model) ?: return
                 activePulls.update { it - e.id }
+                // a pull installs the catalog's version: an update the runtime reported is done
+                catalog.installedCurrent(e.id)
                 scope.launch { refresh() }
             }
             is RuntimeEvent.PullError -> {

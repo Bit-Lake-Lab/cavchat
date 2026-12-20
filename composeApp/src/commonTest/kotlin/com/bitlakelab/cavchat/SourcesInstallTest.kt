@@ -221,6 +221,31 @@ class SourcesInstallTest {
     }
 
     @Test
+    fun anUpdateDoneLeavesNoUpdateBadge() = runTest {
+        // the runtime's catalog moved Qwen3 0.6B to version 2; version 1 is installed
+        val v2 = SOURCES_CATALOG.replaceFirst("\"version\": 1, \"retired\": false", "\"version\": 2, \"retired\": false")
+            .replaceFirst("\"installed\": false, \"update_available\": false", "\"installed\": true, \"installed_version\": 1, \"update_available\": true")
+        val runtime = object : MeshClient by SourcesRuntime() {
+            var installedNow = listOf(InstalledModel("qwen3-0.6b", "1", 600, false))
+            val other = MutableSharedFlow<RuntimeEvent>(extraBufferCapacity = 64)
+            override suspend fun hubCatalog() = v2
+            override suspend fun installed() = installedNow
+            override fun events(): Flow<RuntimeEvent> = other.onSubscription { emit(RuntimeEvent.Installed(installedNow)) }
+        }
+        val app = TestApp(backgroundScope, catalogJson = v2, runtime = { runtime }).start()
+        app.catalog.refresh()
+        assertEquals(setOf("qwen3-0.6b"), app.catalog.runtimeUpdates.value)
+        app.models.updates.first { "qwen3-0.6b" in it }
+
+        // updated (here, or by CavCode): the runtime reports the pull done and version 2 installed
+        runtime.installedNow = listOf(InstalledModel("qwen3-0.6b", "2", 900, false))
+        runtime.other.emit(RuntimeEvent.PullDone("qwen3-0.6b", "2"))
+        runtime.other.emit(RuntimeEvent.Installed(runtime.installedNow))
+        app.models.updates.first { it.isEmpty() }
+        assertFalse(app.models.updateAvailable(app.catalog.entry("qwen3-0.6b")!!))
+    }
+
+    @Test
     fun aRetiredModelOffersNoUpdate() = runTest {
         val runtime = SourcesRuntime()
         // installed at version 1; the catalog has version 2, but the model is retired
