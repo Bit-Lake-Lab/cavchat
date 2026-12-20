@@ -169,6 +169,46 @@ class ServeLocatorTest {
     }
 
     @Test
+    fun anIdleServeWithoutModelSourcesIsReplacedByOneWithThem() = runBlocking {
+        // an older build at the same level, started before this app was updated
+        val old = serve()
+        old.writeState(folder, pid = 4242)
+        val next = serve()
+        next.status = """{"api":1,"version":"0.7.0","features":["sources"],"loading":null,"pulls":[],"streams":0}"""
+        Thread.sleep(20)
+        val launcher = FakeLauncher(onStop = { old.close() }) { next.writeState(folder); null }
+        val e = locator(launcher, own.copy(features = setOf("sources"))).endpoint()
+        assertEquals(listOf(4242L), launcher.stops)
+        assertEquals(next.url, e.url)
+    }
+
+    @Test
+    fun aBusyServeWithoutModelSourcesIsUsedAsItIs() = runBlocking {
+        val old = serve()
+        old.status = """{"api":1,"version":"0.7.0","loading":null,"pulls":[],"streams":1}"""
+        old.writeState(folder, pid = 4242)
+        val launcher = FakeLauncher()
+        val l = locator(launcher, own.copy(features = setOf("sources")))
+        assertEquals(old.url, l.endpoint().url)
+        assertFalse(l.degraded)
+        assertTrue(launcher.stops.isEmpty() && launcher.launches.isEmpty())
+    }
+
+    @Test
+    fun aServeWithTheFeaturesOrANewerLevelIsKept() = runBlocking {
+        val same = serve()
+        same.status = """{"api":1,"version":"0.7.0","features":["sources"],"loading":null,"pulls":[],"streams":0}"""
+        same.writeState(folder)
+        val launcher = FakeLauncher()
+        assertEquals(same.url, locator(launcher, own.copy(features = setOf("sources"))).endpoint().url)
+        // a higher level without the feature: never downgraded for it
+        val newer = serve(api = 2, version = "0.9.0")
+        newer.writeState(folder)
+        assertEquals(newer.url, locator(launcher, own.copy(features = setOf("sources"))).endpoint().url)
+        assertTrue(launcher.stops.isEmpty() && launcher.launches.isEmpty())
+    }
+
+    @Test
     fun anOlderServeIsKeptWhenThisAppsBinaryIsNoNewer() = runBlocking {
         val old = serve(api = 0, version = "0.6.0")
         old.status = """{"version":"0.6.0","loading":null,"pulls":[]}"""

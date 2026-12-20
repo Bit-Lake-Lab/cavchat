@@ -168,8 +168,9 @@ is downloaded or removed for both, and each app shows the other's downloads as t
   Its `config.json` may name the hub (`{"source": "http://127.0.0.1:8787"}`); without it, the
   built-in one. serve keeps `serve.json` (its address and token) and `serve.log` there.
 - The app finds serve through `serve.json`, or starts the `cavs-mesh` it ships. A serve below the
-  API level the app needs is replaced when it is idle and used meanwhile; a newer one is never
-  replaced.
+  API level the app needs is replaced when it is idle and used meanwhile, and so is one at the
+  same level that lacks a feature of the app's binary (`sources`, in `/v1/status` `features`);
+  a newer one is never replaced.
 - The packaged app carries the binary for its OS, pinned in `composeApp/mesh.json`; the build
   (`prepareMeshBinary`) takes it from `-Pcavchat.mesh.dist` (default
   `/Volumes/Data/cavcode-dist/mesh`, `<commit>/<target>/cavs-mesh`), checks its sha256 and puts it
