@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -50,6 +51,14 @@ class CatalogRepository(
      * runtime's `update_available`, which also covers references that are not versions).
      */
     val runtimeUpdates: StateFlow<Set<String>> = _runtimeUpdates.asStateFlow()
+
+    /**
+     * [id] was just installed (by this app or another): at the catalog's version, so the
+     * runtime's earlier `update_available` for it no longer holds.
+     */
+    fun installedCurrent(id: String) {
+        _runtimeUpdates.update { it - id }
+    }
     val refreshState: StateFlow<RefreshState> = _refresh.asStateFlow()
 
     private val _catalog = MutableStateFlow(Catalog())
