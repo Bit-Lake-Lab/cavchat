@@ -516,6 +516,19 @@ class Esp32Test {
         assertEquals(true, away.apOn)
         board.networkInRange = true
 
+        // back on Casa; out of range again, unread: the sheet reads the board as it opens
+        w.probe()
+        advanceUntilIdle()
+        assertTrue(w.state.value.status?.wifi?.onNetwork == true)
+        board.networkInRange = false
+        val before = board.commands().size
+        w.openWifi()
+        advanceUntilIdle()
+        assertEquals(listOf("status", "wifi"), board.commands().drop(before))
+        assertTrue(w.state.value.status?.wifi?.trying == true, "${w.state.value.status?.wifi}")
+        w.closeWifi()
+        board.networkInRange = true
+
         w.forgetWifi()
         advanceUntilIdle()
         assertNull(w.state.value.status?.wifi?.ssid)

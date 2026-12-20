@@ -173,7 +173,8 @@ class ToolsUiTest {
         onNodeWithTag("esp32-wifi-join").performClick()
         waitUntil(timeoutMillis = 10_000) { wizard.state.value.wifi == null }
         assertEquals("Oculta", board.joined)
-        assertEquals(listOf("wifi", "--json", "--port", board.port, "--ssid", "Oculta", "--password-stdin"), board.calls.last().first)
+        // the screen looks at the ports now and then: those calls can come after it
+        assertEquals(listOf("wifi", "--json", "--port", board.port, "--ssid", "Oculta", "--password-stdin"), board.calls.last { it.first.first() != "ports" }.first)
     }
 
     private class UiBackend : ConverterBackend {

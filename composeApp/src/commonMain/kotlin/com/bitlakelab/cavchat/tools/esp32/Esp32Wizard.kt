@@ -442,9 +442,16 @@ class Esp32Wizard(
         }
     }
 
+    /**
+     * Opens the Wi-Fi sheet: reads the board's Wi-Fi again first (it may have left its network
+     * since the board was last read; the app does not poll it), then looks for networks.
+     */
     fun openWifi() {
         _state.update { it.copy(wifi = WifiSheet()) }
-        scanWifi()
+        launchTask(Esp32Task.Wifi("Looking for networks")) { port ->
+            refreshStatus(port)
+            scanNow(port)
+        }
     }
 
     fun closeWifi() {
@@ -452,18 +459,18 @@ class Esp32Wizard(
         _state.update { it.copy(wifi = null) }
     }
 
-    fun scanWifi() {
-        launchTask(Esp32Task.Wifi("Looking for networks")) { port ->
-            _state.update { it.copy(wifi = (it.wifi ?: WifiSheet()).copy(scanning = true, error = null)) }
-            val o = run(Esp32Commands.wifiScan(port)) { e ->
-                if (e is Esp32Event.Networks) {
-                    _state.update { s ->
-                        s.copy(wifi = s.wifi?.let { sheet -> WifiSheet.merge(sheet.networks, e.networks).let { (all, missed) -> sheet.copy(networks = all, missed = missed) } })
-                    }
+    fun scanWifi() = launchTask(Esp32Task.Wifi("Looking for networks")) { port -> scanNow(port) }
+
+    private suspend fun scanNow(port: String) {
+        _state.update { it.copy(wifi = (it.wifi ?: WifiSheet()).copy(scanning = true, error = null)) }
+        val o = run(Esp32Commands.wifiScan(port)) { e ->
+            if (e is Esp32Event.Networks) {
+                _state.update { s ->
+                    s.copy(wifi = s.wifi?.let { sheet -> WifiSheet.merge(sheet.networks, e.networks).let { (all, missed) -> sheet.copy(networks = all, missed = missed) } })
                 }
             }
-            _state.update { s -> s.copy(wifi = s.wifi?.copy(scanning = false, error = if (o.failed && !o.cancelled) explain(o).let { "${it.title}. ${it.hint}" } else null)) }
         }
+        _state.update { s -> s.copy(wifi = s.wifi?.copy(scanning = false, error = if (o.failed && !o.cancelled) explain(o).let { "${it.title}. ${it.hint}" } else null)) }
     }
 
     /** Joins [ssid]: the password goes to the tool's stdin, never in its arguments. The board restarts into it. */

@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -55,10 +57,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -668,6 +672,15 @@ private fun WifiDialog(s: Esp32State, w: Esp32Wizard) {
         password = ""
         reveal = false
     }
+    // what opens under a chosen network (its password, Join) can open below the sheet's edge
+    val chosenFields = remember { BringIntoViewRequester() }
+    LaunchedEffect(chosen) {
+        if (chosen != null) {
+            // once they are laid out
+            withFrameNanos { }
+            chosenFields.bringIntoView()
+        }
+    }
     Dialog(onDismissRequest = w::closeWifi) {
         Surface(shape = MaterialTheme.shapes.extraLarge, color = c.surfaceContainerHigh, modifier = Modifier.widthIn(max = 460.dp).testTag("esp32-wifi-sheet")) {
             Column(Modifier.padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -682,6 +695,8 @@ private fun WifiDialog(s: Esp32State, w: Esp32Wizard) {
                         },
                     style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
                 )
+                // at the top: after a join the sheet is back at its start, where this is seen
+                sheet.error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = c.error, modifier = Modifier.testTag("esp32-wifi-error")) }
                 val joining = sheet.joining
                 if (joining != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -711,7 +726,7 @@ private fun WifiDialog(s: Esp32State, w: Esp32Wizard) {
                         list.forEach { n ->
                             NetworkRow(n, missed = n.ssid in sheet.missed, selected = chosen == n.ssid, onClick = { choose(n.ssid) })
                             if (chosen == n.ssid) {
-                                Column(Modifier.padding(start = 36.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(Modifier.padding(start = 36.dp).bringIntoViewRequester(chosenFields), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     if (n.secure) WifiPassword(password, { password = it }, reveal, { reveal = !reveal })
                                     Button(
                                         onClick = { w.joinWifi(n.ssid, password) },
@@ -725,7 +740,7 @@ private fun WifiDialog(s: Esp32State, w: Esp32Wizard) {
                     // a hidden network, or one the looks keep missing
                     OtherNetworkRow(selected = chosen == OTHER, onClick = { choose(OTHER) })
                     if (chosen == OTHER) {
-                        Column(Modifier.padding(start = 36.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(start = 36.dp).bringIntoViewRequester(chosenFields), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 name, { name = it.replace("\n", "") },
                                 label = { Text("Network name") },
@@ -741,7 +756,6 @@ private fun WifiDialog(s: Esp32State, w: Esp32Wizard) {
                         }
                     }
                 }
-                sheet.error?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = c.error, modifier = Modifier.testTag("esp32-wifi-error")) }
                 HorizontalDivider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {

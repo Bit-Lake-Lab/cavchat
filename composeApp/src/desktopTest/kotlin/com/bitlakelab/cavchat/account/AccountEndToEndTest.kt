@@ -63,6 +63,9 @@ class AccountEndToEndTest {
         legacyAuth = rest,
     )
 
+    /** The client this computer's app names itself as. */
+    private val hostClient = System.getProperty("os.name").let { if (it.startsWith("Mac")) "macos" else if (it.startsWith("Windows")) "windows" else "linux" }
+
     /** What "Continue with Google" leaves: a Firebase user; then the app's part. */
     private suspend fun signIn(m: AccountManager): AccountState.SignedIn {
         firebase.signIn(server.fake { it.customToken() })
@@ -82,7 +85,7 @@ class AccountEndToEndTest {
         assertEquals("Ana", signedIn.profile.name)
         assertEquals("ana@example.com", signedIn.profile.email)
         val open = server.fake { f -> f.requests.single { it.path == "/v1/sessions" } }
-        assertEquals("macos", open.headers["x-cavchat-client"]) // this suite runs on macOS
+        assertEquals(hostClient, open.headers["x-cavchat-client"])
         assertTrue(open.headers["authorization"]!!.startsWith("Bearer eyJ"))
         assertTrue("\"installation_id\":\"0b4f8c52-1111-4222-8333-944455556666\"" in open.body)
         assertTrue("\"product\":\"cavchat\"" in open.body)
@@ -94,7 +97,7 @@ class AccountEndToEndTest {
         val session = server.fake { it.activeSessions().single() }
         assertTrue(session.id in file.readText())
         assertFalse("eyJ" in file.readText())
-        assertEquals("macos", session.client)
+        assertEquals(hostClient, session.client)
 
         // heartbeat with every header
         assertTrue(m.heartbeat())
