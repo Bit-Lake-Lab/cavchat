@@ -7,6 +7,7 @@ import com.bitlakelab.cavchat.p2p.FakeEngineBackend
 import com.bitlakelab.cavchat.p2p.MemoryStore
 import com.bitlakelab.cavchat.p2p.P2pBackendFactory
 import com.bitlakelab.cavchat.p2p.P2pEngine
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -33,6 +34,9 @@ class LocalIdentityTest {
         var revocationFetches = 0
         var dev = "dev_phone"
 
+        /** How long the revocation list takes to come (virtual time). */
+        var revocationsDelay = 0L
+
         override suspend fun issue(proof: String): IssuedCertificate {
             proofs += proof
             failure?.let { throw it }
@@ -41,6 +45,7 @@ class LocalIdentityTest {
 
         override suspend fun revocations(): List<String> {
             revocationFetches++
+            if (revocationsDelay > 0) delay(revocationsDelay)
             failure?.let { throw it }
             return revoked
         }
@@ -69,9 +74,12 @@ class LocalIdentityTest {
 
         val proof = r.backend.calls("cert_proof").single()
         assertEquals("ses_phone", proof["session_id"]!!.jsonPrimitive.content)
-        // the body is the engine's answer, as is
+        // the body is the proof alone: the engine's reply without anything else in it
         val body = kotlinx.serialization.json.Json.parseToJsonElement(r.api.proofs.single()).jsonObject
+        assertEquals(setOf("public_key", "role", "proof"), body.keys)
         assertEquals("proof-for-ses_phone", body["proof"]!!.jsonPrimitive.content)
+        assertEquals("device-key", body["public_key"]!!.jsonPrimitive.content)
+        assertEquals("client", body["role"]!!.jsonPrimitive.content)
 
         // the engine gets the pinned authorities (never the API's), and the discovery key
         val config = r.backend.calls("local_config").single()
@@ -201,19 +209,49 @@ class LocalIdentityTest {
         val r = rig()
         r.identity.ensure()
         r.api.revoked = listOf("ses_old")
-        assertTrue(r.identity.refreshRevocations())
+        val fetchedAt = nowMs()
+        assertEquals(RevocationFetch.Fetched, r.identity.refreshRevocations())
         assertEquals(listOf("ses_old"), r.backend.revoked)
-        assertEquals(listOf("ses_old"), StoredCertificate.decode(r.store.value, r.backend.endpointId, nowMs())?.revoked)
+        val stored = StoredCertificate.decode(r.store.value, r.backend.endpointId, nowMs())
+        assertEquals(listOf("ses_old"), stored?.revoked)
+        assertEquals(fetchedAt, stored?.revokedAt, "stored with when it was fetched")
 
         // offline: the last list stays
         r.api.failure = Exception("offline")
-        assertFalse(r.identity.refreshRevocations())
+        assertEquals(RevocationFetch.Unreachable, r.identity.refreshRevocations())
         assertEquals(listOf("ses_old"), r.backend.revoked)
+        // the account API answering with an error is not offline
+        r.api.failure = CloudApiException(500, "internal", "boom")
+        assertEquals(RevocationFetch.Refused, r.identity.refreshRevocations())
 
-        // a new run configures the stored certificate with the stored list
+        // a new run configures the stored certificate with the stored list, and knows its age
         val again = rig(store = MemoryStore(r.store.value))
         again.identity.ensure(request = false)
         assertEquals(listOf("ses_old"), again.backend.calls("local_config").single()["revoked"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(RevocationCheck.Fresh, again.identity.checkRevocations(1_000), "fetched under a minute ago")
+        assertEquals(0, again.api.revocationFetches)
+        delay(LocalTiming().revocationsFresh)
+        again.api.failure = Exception("offline")
+        assertEquals(RevocationCheck.Stale(fetchedAt, RevocationFetch.Unreachable), again.identity.checkRevocations(1_000))
+    }
+
+    @Test
+    fun aDialsListIsFreshForAMinuteThenFetchedAgain() = runTest {
+        val r = rig()
+        r.identity.ensure()
+        assertEquals(RevocationCheck.Fresh, r.identity.checkRevocations(1_000))
+        val fetches = r.api.revocationFetches
+        delay(30_000)
+        assertEquals(RevocationCheck.Fresh, r.identity.checkRevocations(1_000))
+        assertEquals(fetches, r.api.revocationFetches, "fetched within the minute")
+        delay(31_000)
+        assertEquals(RevocationCheck.Fresh, r.identity.checkRevocations(1_000))
+        assertEquals(fetches + 1, r.api.revocationFetches)
+
+        // an account API that does not answer in time counts as out of reach
+        val slow = rig(api = Api(exp = start + 7 * 24 * 3600).apply { revocationsDelay = 10_000 })
+        slow.identity.ensure()
+        assertEquals(RevocationCheck.Stale(null, RevocationFetch.Unreachable), slow.identity.checkRevocations(1_000))
     }
 
     @Test

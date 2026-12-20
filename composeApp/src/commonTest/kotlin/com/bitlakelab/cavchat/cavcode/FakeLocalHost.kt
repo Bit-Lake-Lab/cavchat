@@ -34,8 +34,8 @@ fun testCertificate(
 }
 
 /** A host's certificate fields as the engine reports them in `peer`. */
-fun hostPeer(dev: String = "dev_1", role: String = "host", sid: String = "ses_host"): JsonObject = buildJsonObject {
-    put("acct", "acct_1"); put("dev", dev); put("sid", sid); put("role", role); put("exp", 1_766_704_800)
+fun hostPeer(dev: String = "dev_1", role: String = "host", sid: String = "ses_host", acct: String = "acct_1"): JsonObject = buildJsonObject {
+    put("acct", acct); put("dev", dev); put("sid", sid); put("role", role); put("exp", 1_766_704_800)
 }
 
 /**

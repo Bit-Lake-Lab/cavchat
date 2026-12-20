@@ -64,6 +64,8 @@ data class StoredCertificate(
     @SerialName("expires_at") val expiresAt: Long,
     @SerialName("discovery_key") val discoveryKey: String,
     val revoked: List<String> = emptyList(),
+    /** When [revoked] was fetched, Unix milliseconds; 0: never. */
+    @SerialName("revoked_at") val revokedAt: Long = 0,
 ) {
     fun encode(): String = LocalJson.encodeToString(serializer(), this)
 

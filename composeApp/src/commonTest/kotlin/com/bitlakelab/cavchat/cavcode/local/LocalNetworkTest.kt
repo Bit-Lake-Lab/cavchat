@@ -1,6 +1,7 @@
 package com.bitlakelab.cavchat.cavcode.local
 
 import com.bitlakelab.cavchat.account.AccountProfile
+import com.bitlakelab.cavchat.account.CloudApiException
 import com.bitlakelab.cavchat.account.AccountState
 import com.bitlakelab.cavchat.account.IssuedCertificate
 import com.bitlakelab.cavchat.cavcode.FakeCavCodeHost
@@ -8,6 +9,7 @@ import com.bitlakelab.cavchat.cavcode.FakeDirectHost
 import com.bitlakelab.cavchat.cavcode.FakeLocalHost
 import com.bitlakelab.cavchat.cavcode.hostPeer
 import com.bitlakelab.cavchat.cavcode.remote.LocalClientInfo
+import com.bitlakelab.cavchat.cavcode.remote.LocalDial
 import com.bitlakelab.cavchat.cavcode.remote.LocalHostInfo
 import com.bitlakelab.cavchat.cavcode.testCertificate
 import com.bitlakelab.cavchat.p2p.FakeEngineBackend
@@ -43,12 +45,16 @@ class LocalNetworkTest {
     private class Api : CertificateApi {
         var issued = 0
         var revocationFetches = 0
+
+        /** What fetching the revocation list throws, when set (the account API down, or offline). */
+        var revocationsFail: Exception? = null
         override suspend fun issue(proof: String): IssuedCertificate {
             issued++
             return IssuedCertificate(testCertificate(), "2026-12-26T00:00:00Z", "disc-key")
         }
         override suspend fun revocations(): List<String> {
             revocationFetches++
+            revocationsFail?.let { throw it }
             return emptyList()
         }
     }
@@ -88,6 +94,14 @@ class LocalNetworkTest {
     }
 
     private suspend fun until(check: () -> Boolean) = withTimeout(10.seconds) { while (!check()) delay(5) }
+
+    private suspend fun Rig.session(deviceId: String = "dev_1", listed: Boolean = false) =
+        (network.open(deviceId, listed) as? LocalDial.Opened)?.session
+
+    private suspend fun Rig.found(dev: String = "dev_1") {
+        backend.peerFound(hostLocal, "MacBook", dev, listOf("192.168.0.62:4000"))
+        until { network.computers.value.isNotEmpty() }
+    }
 
     private suspend fun Rig.browsing() {
         network.acquire()
@@ -156,9 +170,11 @@ class LocalNetworkTest {
         r.browsing()
         r.backend.peerFound(hostLocal, "MacBook", "dev_1", listOf("203.0.113.7:4000", "[fe80::1]:4000", "192.168.0.62:4000"))
         until { r.network.computers.value.isNotEmpty() }
+        // the list fetched when browsing started is fresh for a minute
+        delay(LocalTiming().revocationsFresh + 1_000)
         val fetched = r.api.revocationFetches
 
-        val session = assertNotNull(r.network.open("dev_1"))
+        val session = assertNotNull(r.session())
         assertEquals(LocalHostInfo("MacBook", "/work/app", "0.2.4", "dev_1"), session.host)
         val dial = r.backend.calls("dial_local").single()
         assertEquals(hostLocal, dial["endpoint_id"]!!.jsonPrimitive.content)
@@ -177,11 +193,16 @@ class LocalNetworkTest {
         until { r.network.computers.value.isNotEmpty() }
 
         r.backend.onDialLocal = { FakeEngineBackend.LocalAnswer(hostPeer(dev = "dev_2")) {} }
-        assertNull(r.network.open("dev_1"))
+        assertEquals(LocalDial.Failed, r.network.open("dev_1", listed = false))
         until { r.backend.streams.values.last().closedWith == 2L }
 
         r.backend.onDialLocal = { FakeEngineBackend.LocalAnswer(hostPeer(role = "client")) {} }
-        assertNull(r.network.open("dev_1"))
+        assertEquals(LocalDial.Failed, r.network.open("dev_1", listed = false))
+        until { r.backend.streams.values.last().closedWith == 2L }
+
+        // the engine checks the account; the client does too
+        r.backend.onDialLocal = { FakeEngineBackend.LocalAnswer(hostPeer(acct = "acct_2")) {} }
+        assertEquals(LocalDial.Failed, r.network.open("dev_1", listed = false))
         until { r.backend.streams.values.last().closedWith == 2L }
     }
 
@@ -189,14 +210,14 @@ class LocalNetworkTest {
     fun nothingOpensWhenNotFoundOffOrSignedOut() = runTest {
         val r = rig()
         r.browsing()
-        assertNull(r.network.open("dev_1"), "not found")
+        assertEquals(LocalDial.Failed, r.network.open("dev_1", listed = true), "not found")
         r.backend.peerFound(hostLocal, "MacBook", "dev_1", listOf("203.0.113.7:4000"))
         until { r.network.computers.value.isNotEmpty() }
-        assertNull(r.network.open("dev_1"), "no private address")
+        assertEquals(LocalDial.Failed, r.network.open("dev_1", listed = true), "no private address")
 
         r.backend.peerFound(hostLocal, "MacBook", "dev_1", listOf("192.168.0.62:4000"))
         r.enabled.value = false
-        assertNull(r.network.open("dev_1"), "setting off")
+        assertEquals(LocalDial.Failed, r.network.open("dev_1", listed = true), "setting off")
         assertTrue(r.backend.calls("dial_local").isEmpty())
     }
 
@@ -206,7 +227,7 @@ class LocalNetworkTest {
         r.browsing()
         r.backend.peerFound(hostLocal, "MacBook", "dev_1", listOf("192.168.0.62:4000"))
         until { r.network.computers.value.isNotEmpty() }
-        assertNotNull(r.network.open("dev_1"))
+        assertNotNull(r.session())
         val stream = r.backend.streams.values.last()
         assertTrue(stream.open)
 
@@ -225,7 +246,70 @@ class LocalNetworkTest {
         until { !r.backend.browsing }
         assertNull(r.store.value)
         assertEquals(0, r.guard.held)
-        assertNull(r.network.open("dev_1"))
+        assertEquals(LocalDial.Failed, r.network.open("dev_1", listed = true))
+    }
+
+    @Test
+    fun aComputerTheAccountDoesNotListNeedsAFreshListWhileTheAccountAnswers() = runTest {
+        val r = rig()
+        r.browsing()
+        r.found()
+        delay(LocalTiming().revocationsFresh + 1_000)
+        r.api.revocationsFail = CloudApiException(503, "unavailable", "try later")
+
+        assertEquals(LocalDial.Unchecked, r.network.open("dev_1", listed = false))
+        assertTrue(r.backend.calls("dial_local").isEmpty(), "no dial without the check")
+        assertTrue(r.network.staleDials.value.isEmpty())
+
+        // a computer the account lists, while the relay is out of reach: the last list, recorded
+        assertNotNull(r.session(listed = true))
+        val stale = r.network.staleDials.value.single()
+        assertEquals("dev_1", stale.deviceId)
+        assertEquals(RevocationFetch.Refused, stale.why)
+        assertTrue(stale.listed)
+        assertTrue(stale.listFetchedAt!! in start * 1000..start * 1000 + 1_000, "the list fetched when browsing started")
+    }
+
+    @Test
+    fun offlineTheLastListIsUsedAndTheDialIsRecorded() = runTest {
+        val r = rig()
+        r.browsing()
+        r.found()
+        delay(LocalTiming().revocationsFresh + 1_000)
+        r.api.revocationsFail = IllegalStateException("no route to host")
+
+        assertNotNull(r.session(listed = false))
+        val stale = r.network.staleDials.value.single()
+        assertEquals(RevocationFetch.Unreachable, stale.why)
+        assertEquals(false, stale.listed)
+        assertTrue(stale.listFetchedAt!! in start * 1000..start * 1000 + 1_000)
+    }
+
+    @Test
+    fun aListFetchedWithinAMinuteIsFreshAndNotRecorded() = runTest {
+        val r = rig()
+        r.browsing()
+        r.found()
+        val fetched = r.api.revocationFetches
+        assertNotNull(r.session(listed = false))
+        assertEquals(fetched, r.api.revocationFetches)
+        assertTrue(r.network.staleDials.value.isEmpty())
+    }
+
+    @Test
+    fun recordsWithIdsThatCannotBeOnesAreIgnored() = runTest {
+        val r = rig()
+        r.browsing()
+        r.backend.peerFound(hostLocal, "MacBook", "dev:1", listOf("192.168.0.62:4000"))
+        r.backend.peerFound(hostLocal, "MacBook", "dev/1", listOf("192.168.0.62:4000"))
+        r.backend.peerFound(hostLocal, "MacBook", "d".repeat(65), listOf("192.168.0.62:4000"))
+        r.backend.peerFound("not-an-endpoint", "MacBook", "dev_1", listOf("192.168.0.62:4000"))
+        r.backend.peerFound("a".repeat(64), "Mac\u0007Book " + "x".repeat(100), "dev_2", listOf("192.168.0.62:4000"))
+        until { r.network.computers.value.isNotEmpty() }
+        val only = r.network.computers.value.single()
+        assertEquals("dev_2", only.deviceId)
+        assertEquals(LocalNetwork.MAX_NAME, only.name.length)
+        assertTrue(only.name.startsWith("MacBook x"))
     }
 
     @Test

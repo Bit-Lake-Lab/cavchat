@@ -158,13 +158,30 @@ class LocalSession internal constructor(internal val channel: LocalChannel) {
     val host: LocalHostInfo get() = channel.host
 }
 
+/** What [LocalDialer.open] came to. */
+sealed interface LocalDial {
+    class Opened(val session: LocalSession) : LocalDial
+
+    /** Not found here, local sessions off, or the dial failed. */
+    data object Failed : LocalDial
+
+    /**
+     * A computer the account does not list, while the account answers without a revocation list:
+     * whether its session was ended could not be checked, so no session was opened (DIRECT.md §5.2).
+     */
+    data object Unchecked : LocalDial
+}
+
 /**
  * Opens a local session with a computer found on this network, for a connection that cannot reach
  * the relay (DIRECT.md §5.5 step 2).
  */
 fun interface LocalDialer {
-    /** A session with the computer of [deviceId], or null when it is not found here or local sessions are off. */
-    suspend fun open(deviceId: String): LocalSession?
+    /**
+     * A session with the computer of [deviceId]. [listed]: the account lists it (the relay is out of
+     * reach); otherwise it is found only here and needs a fresh revocation list while online.
+     */
+    suspend fun open(deviceId: String, listed: Boolean): LocalDial
 
     /** Whether the computer of [deviceId] is found on this network now. */
     fun isNearby(deviceId: String): Boolean = false
