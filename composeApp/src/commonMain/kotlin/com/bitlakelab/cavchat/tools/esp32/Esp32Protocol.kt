@@ -29,22 +29,26 @@ data class SystemInfo(val name: String, val firmware: String)
 
 data class RunningModel(val id: String?, val name: String?, val tensors: Int?, val bytes: Long?, val trainedContext: Int?)
 
-/** Where the board's Wi-Fi is, from its `wifi.mode`. */
+/**
+ * The board's Wi-Fi, from its `wifi.mode`: with a saved network it is `sta` (joined, or trying)
+ * or `sta+ap` (its own network up beside it, after three failed tries); whether it is on that
+ * network is [WifiInfo.onNetwork].
+ */
 enum class WifiMode {
-    /** On a network (`sta`). */
+    /** A saved network, joined or being tried (`sta`). */
     Network,
 
-    /** On a network, with its own network on too (`sta+ap`). */
+    /** A saved network and its own network up too (`sta+ap`). */
     NetworkAndOwn,
 
-    /** On its own network only (`ap`). */
+    /** Its own network alone (`ap`). */
     Own,
 
     /** Off (`off`). */
     Off,
     ;
 
-    val onNetwork: Boolean get() = this == Network || this == NetworkAndOwn
+    val hasNetwork: Boolean get() = this == Network || this == NetworkAndOwn
 
     companion object {
         /** The firmware writes `sta`, `sta+ap`, `ap` and `off`; `station` is an older word for `sta`. */
@@ -71,8 +75,11 @@ data class WifiInfo(
     val hostname: String?,
     val error: String?,
 ) {
-    /** On a network (with or without its own network): [ssid] is that network. */
-    val onNetwork: Boolean get() = mode?.onNetwork == true && ssid != null
+    /** On its saved network [ssid]: [ip] is the address it got there (only that network gives one). */
+    val onNetwork: Boolean get() = mode?.hasNetwork == true && ssid != null && ip != null
+
+    /** A saved network [ssid] it has not joined (yet): out of range, or a wrong password. */
+    val trying: Boolean get() = mode?.hasNetwork == true && ssid != null && ip == null
 }
 
 /** The board's own `/status`, the fields the app shows. */
@@ -145,6 +152,8 @@ data class AskStats(
     val promptTokens: Int? = null,
     /** `stop` (the model ended it), `length` (the most tokens it may write), `cancel` (stopped). */
     val finish: String? = null,
+    /** Times the board ran out of positions and went on from the second half (firmware 0.2.1). */
+    val rolled: Int? = null,
 )
 
 sealed interface Esp32Event {
@@ -211,7 +220,7 @@ object Esp32Json {
                     AskStats(
                         o.int("tokens"), o.long("first_ms"), o.long("ms"), o.double("tok_s"), o.int("context"),
                         stopped = o.bool("stopped") == true || finish == "cancel",
-                        promptTokens = o.int("prompt_tokens"), finish = finish,
+                        promptTokens = o.int("prompt_tokens"), finish = finish, rolled = o.int("rolled"),
                     )
                 } else null,
                 wifi = o.obj("wifi")?.let(::wifi),
