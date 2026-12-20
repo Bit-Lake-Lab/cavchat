@@ -30,31 +30,60 @@ import kotlin.test.assertTrue
  * smollm2-135m-instruct). With `CAVCHAT_TEST_SPEECH=1` it also reads a sentence aloud with Kokoro
  * and transcribes it with Parakeet; with `CAVCHAT_TEST_PARALLEL=1` it downloads Gemma 4 E4B and E2B
  * at once (they share files) and removes them.
+ *
+ * With `CAVCHAT_TEST_SOURCES=1` it does the same over catalog v5 (cavchat-cloud docs/SOURCES.md)
+ * on a serve with model sources: the model is downloaded from its publisher, converted and the
+ * download deleted; the licence text is read. `CAVCHAT_TEST_CATALOG` names the catalog (default:
+ * serve's, our backend's); `CAVCHAT_TEST_HUB` is then optional.
  */
 class RealServeTest {
     @Test
     fun downloadChatAndRemoveOnARealServe() {
-        val hub = System.getenv("CAVCHAT_TEST_HUB")?.takeIf { it.isNotBlank() } ?: return
+        val sources = System.getenv("CAVCHAT_TEST_SOURCES") == "1"
+        val hub = System.getenv("CAVCHAT_TEST_HUB")?.takeIf { it.isNotBlank() }
+        if (hub == null && !sources) return
         val binary = BundledMesh.find() ?: return
-        val model = System.getenv("CAVCHAT_TEST_MODEL") ?: "smollm2-135m-instruct"
+        val model = System.getenv("CAVCHAT_TEST_MODEL") ?: if (sources) "qwen3-0.6b" else "smollm2-135m-instruct"
         val folder = Files.createTempDirectory("cavchat-real-runtime").toFile()
-        File(folder, SharedRuntime.CONFIG_FILE).writeText("""{"source":"$hub"}""")
+        val catalogUrl = System.getenv("CAVCHAT_TEST_CATALOG")?.takeIf { it.isNotBlank() }
+        File(folder, SharedRuntime.CONFIG_FILE).writeText(
+            kotlinx.serialization.json.buildJsonObject {
+                hub?.let { put("source", kotlinx.serialization.json.JsonPrimitive(it)) }
+                catalogUrl?.let { put("catalog", kotlinx.serialization.json.JsonPrimitive(it)) }
+            }.toString(),
+        )
         val http = serveHttpClient()
         val locator = ServeLocator(folder, { binary }, http, requiredApi = binary.api, log = { println("serve: $it") })
         val client = ServeMeshClient(locator, http)
         try {
             runBlocking {
                 val catalog = parseCatalog(client.hubCatalog()!!)
-                println("catalog: ${catalog.models.size} models, version ${catalog.version}")
-                assertTrue(catalog.models.any { it.model == model })
+                println("catalog: ${catalog.models.size} models, version ${catalog.version}, serial ${catalog.serial}")
+                assertTrue(catalog.models.any { it.model == model }, catalog.models.map { it.id }.toString())
                 val e = locator.endpoint()
                 println("serve ${e.version} API ${e.api} at ${e.url}")
+                if (sources) {
+                    val info = client.runtimeInfo()
+                    println("runtime: $info")
+                    assertTrue(info.sources)
+                    assertEquals(5, catalog.version)
+                    val entry = catalog.models.first { it.model == model }
+                    println("$model: from ${entry.sourceName}, version ${entry.catalogVersion}, licence ${entry.license?.id}")
+                    val licence = client.licenseText(model)
+                    println("licence text: ${licence?.length ?: 0} chars: ${licence?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()}")
+                }
 
                 val events = async { withTimeout(300_000) { client.events().first { it is RuntimeEvent.Installed && it.models.any { m -> m.model == model } } } }
                 val pulled = withTimeout(300_000) { client.ensure(model).toList() }
                 val phases = pulled.filterIsInstance<EnsureEvent.Progress>().map { it.phase }.distinct()
                 println("phases: $phases")
                 assertTrue(pulled.last() is EnsureEvent.Ready)
+                if (sources) {
+                    assertTrue(phases.containsAll(listOf("fetch", "verify", "convert")), phases.toString())
+                    // the download is gone once converted (SOURCES.md §5, cleanup)
+                    val left = File(folder, "downloads").listFiles().orEmpty().filter { it.length() > 0 }
+                    assertTrue(left.isEmpty(), "downloads left: ${left.map { it.name }}")
+                }
                 events.await()
                 assertTrue(client.installed().any { it.model == model })
 
