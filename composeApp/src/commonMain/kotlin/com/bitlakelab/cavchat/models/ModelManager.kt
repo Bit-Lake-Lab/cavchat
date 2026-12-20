@@ -106,13 +106,17 @@ class ModelManager(
      * The installed models whose catalog entry has moved to a newer version: the runtime says so,
      * or the installed version differs from the one the catalog's reference names. [update]
      * downloads it.
+     *
+     * A catalog v5 model (no reference) is the runtime's to tell (`update_available`): the
+     * embedded runtime names what it installed by its store's version (`name@v2` for the catalog's
+     * version 1), which is not the catalog's.
      */
     val updates: StateFlow<Set<String>> = combine(_status, catalog.catalog, catalog.runtimeUpdates) { st, c, fromRuntime ->
         c.models.filter { e ->
             // a retired model is offered no new version: removal only
             if (e.retired) return@filter false
             val s = st[e.id] as? ModelStatus.Installed ?: return@filter false
-            val wanted = e.wantedVersion
+            val wanted = e.ref?.let(UnifiedCatalog::versionOf)
             e.id in fromRuntime || (wanted != null && s.version.isNotEmpty() && s.version != wanted)
         }.map { it.id }.toSet()
     }.stateIn(scope, SharingStarted.Eagerly, emptySet())

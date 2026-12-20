@@ -15,6 +15,9 @@ class CavsMesh private constructor() : AutoCloseable {
     }
 
     suspend fun catalog(): List<RemoteModel> = unavailable()
+    suspend fun sourcesCatalog(): SourcesCatalog = unavailable()
+    suspend fun licenseText(id: String): String? = unavailable()
+    suspend fun readTextFile(key: String): String = unavailable()
     fun ensure(model: String, options: EnsureOptions = EnsureOptions()): Flow<EnsureEvent> = unavailable()
     suspend fun installed(): List<InstalledModel> = unavailable()
     suspend fun remove(model: String): Long = unavailable()
@@ -40,6 +43,31 @@ data class MeshConfig(
     val source: String,
     val token: String? = null,
     val requires: List<String> = emptyList(),
+    val catalog: String? = null,
+)
+
+data class SourcesCatalog(
+    val serial: Long,
+    val offline: Boolean,
+    val importer: Int,
+    val models: List<CatalogModel>,
+    val json: String,
+)
+
+data class CatalogModel(
+    val id: String,
+    val name: String,
+    val kind: String,
+    val version: Long,
+    val installed: Boolean,
+    val installedVersion: Long?,
+    val updateAvailable: Boolean,
+    val retired: Boolean,
+    val publisher: String,
+    val sizeBytes: Long,
+    val importerMin: Int,
+    val license: String?,
+    val json: String,
 )
 
 enum class Device { Auto, Cpu, Gpu }

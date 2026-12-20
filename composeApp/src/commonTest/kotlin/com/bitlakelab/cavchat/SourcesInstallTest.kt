@@ -246,6 +246,18 @@ class SourcesInstallTest {
     }
 
     @Test
+    fun theStoresVersionIsNotTheCatalogs() = runTest {
+        // the embedded runtime names what it installed by its store's version: `@v2` for the
+        // catalog's version 1. Only the runtime's update_available says a v5 model has an update.
+        val runtime = SourcesRuntime()
+        runtime.installedNow = listOf(InstalledModel("qwen3-0.6b@v2", "m2", 600, false))
+        val app = TestApp(backgroundScope, catalogJson = SOURCES_CATALOG, runtime = { runtime }).start()
+        app.models.status.first { it["qwen3-0.6b"] is ModelStatus.Installed }
+        assertFalse(app.models.updateAvailable(app.catalog.entry("qwen3-0.6b")!!))
+        assertTrue(app.models.updates.value.isEmpty())
+    }
+
+    @Test
     fun aRetiredModelOffersNoUpdate() = runTest {
         val runtime = SourcesRuntime()
         // installed at version 1; the catalog has version 2, but the model is retired

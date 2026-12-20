@@ -47,12 +47,13 @@ class AppStartup(
     /** Applies launch options; also called when a running app gets a new intent. */
     fun apply(options: LaunchOptions, refresh: Boolean = true) {
         launch.set(options)
-        if (options.source != null || options.catalog != null || options.token != null) {
+        if (options.source != null || options.catalog != null || options.token != null || options.modelsCatalog != null) {
             settings.update { s ->
                 s.copy(
                     sourceUrl = options.source ?: s.sourceUrl,
                     catalogUrl = options.catalog ?: s.catalogUrl,
                     sourceToken = options.token ?: s.sourceToken,
+                    modelsCatalog = options.modelsCatalog ?: s.modelsCatalog,
                 )
             }
         }

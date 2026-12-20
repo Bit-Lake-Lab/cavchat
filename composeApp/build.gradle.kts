@@ -17,13 +17,14 @@ val appVersion = "0.1.0"
 // Where the cavs-kmp SDK comes from: gradle.properties `cavchat.sdk` (shim | composite | maven).
 // This is the only place that changes when the SDK does.
 val sdkMode = providers.gradleProperty("cavchat.sdk").getOrElse("shim")
-val sdkVersion = providers.gradleProperty("cavchat.sdk.version").getOrElse("0.1.9")
+val sdkVersion = providers.gradleProperty("cavchat.sdk.version").getOrElse("0.1.10")
 
 /**
  * What the build tells the app's code, as constants of `com.bitlakelab.cavchat.BuildConfig`
  * (generated into commonMain): the version, and where "Report a problem" sends tickets
  * (gradle.properties `cavchat.support.url` and `cavchat.support.key`, the product's public widget
- * key: an empty key hides the entry). The desktop app also gets `DesktopBuildConfig` (below).
+ * key: an empty key hides the entry), and the model catalog phones read (`cavchat.models.catalog`,
+ * default our backend's). The desktop app also gets `DesktopBuildConfig` (below).
  */
 abstract class GenerateBuildConfig : DefaultTask() {
     @get:Input abstract val objectName: Property<String>
@@ -93,6 +94,8 @@ val generateBuildConfig = tasks.register<GenerateBuildConfig>("generateBuildConf
     values.put("ESP32_SHA256", pinnedEsp32Sha256)
     values.put("SUPPORT_URL", providers.gradleProperty("cavchat.support.url").orElse(""))
     values.put("SUPPORT_KEY", providers.gradleProperty("cavchat.support.key").orElse(""))
+    // the backend's signed model catalog (catalog v5) the embedded runtime reads on phones
+    values.put("MODELS_CATALOG", providers.gradleProperty("cavchat.models.catalog").orElse("https://cavchat-api.bitlakelab.com/v1/models/catalog"))
     output.set(layout.buildDirectory.dir("generated/buildConfig/commonMain/kotlin"))
 }
 
