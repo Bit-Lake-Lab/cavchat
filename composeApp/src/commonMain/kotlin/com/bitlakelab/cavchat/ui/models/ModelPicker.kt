@@ -217,6 +217,14 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).testTag("picker-runtime-unavailable"),
                         )
                     }
+                    if (catalog.offline && engine.failure == null) {
+                        // the runtime serves the last good catalog it kept: quiet, nothing to fix here
+                        Text(
+                            "Showing the model list saved on this device: the latest could not be fetched.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 6.dp).testTag("picker-catalog-offline"),
+                        )
+                    }
                     SearchBox(query, { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                     // the filters wrap on a wide window and scroll sideways on a phone
                     val chips: @Composable () -> Unit = {

@@ -38,6 +38,11 @@ data class Catalog(
     val serial: Long? = null,
     /** Catalog v5: the newest importer version the catalog knows. */
     val importerLatest: Int? = null,
+    /**
+     * The runtime could not fetch a good catalog (no network, a bad signature, an older serial)
+     * and serves the last good copy it kept.
+     */
+    val offline: Boolean = false,
 )
 
 @Serializable
@@ -301,6 +306,7 @@ object UnifiedCatalog {
         return Catalog(
             schema = 1, version = version, models = models, signingKey = root.string("signing_key"),
             serial = root.long("serial"), importerLatest = root.int("importer_latest"),
+            offline = (root["offline"] as? JsonPrimitive)?.booleanOrNull == true,
         )
     }
 
@@ -379,9 +385,12 @@ object UnifiedCatalog {
         )
     }
 
-    /** v5 `sources[].kind`, in order of preference; none for older catalogs (our hub's). */
+    /**
+     * v5 `sources[].kind`, in order of preference, after the `publisher` serve names (the source
+     * it installs from); none for older catalogs (our hub's).
+     */
     private fun sourceKinds(m: JsonObject): List<String> =
-        (m["sources"] as? JsonArray).orEmptyList().mapNotNull { (it as? JsonObject)?.string("kind") }.distinct()
+        (listOfNotNull(m.string("publisher")) + (m["sources"] as? JsonArray).orEmptyList().mapNotNull { (it as? JsonObject)?.string("kind") }).distinct()
 
     /** The ids the shared runtime's copy of the catalog marks `update_available`. */
     fun updatesIn(text: String): Set<String> = runCatching {

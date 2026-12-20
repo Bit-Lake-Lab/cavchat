@@ -112,6 +112,19 @@ class SourcesCatalogTest {
     }
 
     @Test
+    fun servesPublisherAndOfflineCopy() {
+        // serve names the source it installs from, and says when it serves the last good copy
+        val text = """{"version":5,"serial":3,"offline":true,"importer":1,"models":[
+            {"id":"m","name":"M","kind":"chat","version":2,"publisher":"hf","installed_version":1,
+             "sources":[{"kind":"ollama"},{"kind":"hf"}]}]}"""
+        val c = parseCatalog(text)
+        assertTrue(c.offline)
+        assertEquals(listOf(ModelSource.HUGGING_FACE, ModelSource.OLLAMA), c.models.single().sources)
+        assertEquals("Hugging Face", c.models.single().sourceName)
+        assertFalse(parseCatalog(SOURCES_CATALOG).offline)
+    }
+
+    @Test
     fun theUnifiedCatalogHasNoSources() {
         val g = parseCatalog(UNIFIED_CATALOG).models[0]
         assertTrue(g.sources.isEmpty())

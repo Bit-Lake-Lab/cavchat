@@ -85,6 +85,19 @@ class ServeSourcesTest {
     }
 
     @Test
+    fun catalogV5VersionsAreNumbers() = runBlocking {
+        withSources()
+        serve.catalog = """{"version":5,"serial":1,"importer":1,"offline":false,"models":[
+            {"id":"qwen3-0.6b","name":"Qwen3 0.6B","kind":"chat","version":2,"publisher":"ollama","installed":true,"installed_version":1,"update_available":true}]}"""
+        serve.models = listOf(kotlinx.serialization.json.buildJsonObject {
+            put("id", kotlinx.serialization.json.JsonPrimitive("qwen3-0.6b")); put("version", kotlinx.serialization.json.JsonPrimitive(1))
+        })
+        assertEquals("1", client.catalog().single().version)
+        assertEquals("1", client.installed().single().manifestId)
+        assertEquals("v1", com.bitlakelab.cavchat.models.ModelManager.versionOf(client.installed().single()))
+    }
+
+    @Test
     fun anInstallReportsEveryStep() = runBlocking {
         withSources()
         serve.pullEvents = listOf(
