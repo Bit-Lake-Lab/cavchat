@@ -4,6 +4,7 @@ import com.bitlakelab.cavchat.cavcode.RemoteHost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -270,6 +272,10 @@ class RemoteConnection(
             if (paused.value) relay.close(1000, "background")
             channel.pump(scope, now, PING_EVERY, SILENCE_LIMIT) { m, size -> current.fromRelay(channel, m, size) }
         } catch (e: CancellationException) {
+            // closed for good, or the scope ended: the WebSocket outlives this coroutine, and once
+            // the reference below is cleared nothing else would close it (the relay and the host
+            // would keep the channel until the relay's silence limit)
+            withContext(NonCancellable) { withTimeoutOrNull(CLOSE_WAIT) { relay.close(1000, "closed") } }
             throw e
         } catch (_: Exception) {
             relay.close(1000, "")
@@ -365,6 +371,9 @@ class RemoteConnection(
         const val REQUEST_TIMEOUT = 65_000L
         const val PING_EVERY = 25_000L
         const val SILENCE_LIMIT = 70_000L
+
+        /** How long closing the relay socket may take when the connection ends. */
+        const val CLOSE_WAIT = 2_000L
         const val OFFLINE_POLL = 5_000L
 
         /** 1 s, 2 s, 4 s … up to 30 s. */

@@ -14,6 +14,9 @@ import com.bitlakelab.cavchat.cavcode.remote.RemoteCrypto
 import com.bitlakelab.cavchat.cavcode.remote.RemoteState
 import com.bitlakelab.cavchat.cavcode.remote.RemoteUnavailable
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -50,6 +53,28 @@ class RemoteConnectionTest {
     }
 
     private suspend fun Rig.connected() = withTimeout(10.seconds) { connection.state.first { it is RemoteState.Connected } }
+
+    @Test
+    fun aConnectionThatEndsClosesItsRelaySocket() = runTest {
+        // closed for good (no screen uses it) or its scope ended: the WebSocket must not stay open
+        val r = rig()
+        r.connected()
+        r.connection.close()
+        withTimeout(5.seconds) { while (r.relay.sockets.single().closeCode() == null) delay(10) }
+        assertEquals(1000, r.relay.sockets.single().closeCode())
+
+        val keys = RemoteCrypto.generateKeyPair()
+        val host = FakeCavCodeHost(backgroundScope)
+        val relay = InMemoryRelay(host, keys)
+        val listing = RemoteHost("rh_1", name = "MacBook", deviceId = "dev_1", platform = "macos", publicKey = B64Url.encode(keys.publicKey))
+        val scope = CoroutineScope(backgroundScope.coroutineContext + Job(backgroundScope.coroutineContext[Job]))
+        val connection = RemoteConnection(listing, relay, { HostLookup.Found(listing) }, scope)
+        connection.start()
+        withTimeout(10.seconds) { connection.state.first { it is RemoteState.Connected } }
+        scope.cancel()
+        withTimeout(5.seconds) { while (relay.sockets.single().closeCode() == null) delay(10) }
+        assertEquals(1000, relay.sockets.single().closeCode())
+    }
 
     @Test
     fun connectsSubscribesAndAnswers() = runTest {
