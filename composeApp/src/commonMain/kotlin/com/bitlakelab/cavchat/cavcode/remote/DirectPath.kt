@@ -1,7 +1,11 @@
 package com.bitlakelab.cavchat.cavcode.remote
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -20,9 +24,15 @@ interface DirectPath {
 }
 
 /**
- * The LAN path (§3.5): TCP to every `lan` candidate at once, [DirectTimings.stagger] apart, each
- * with its own `conn` and keys; the preamble and `path.auth` as frame 0; the first connection
- * whose host answers with its own `path.auth` wins and the others are closed.
+ * The LAN path (§3.5): TCP to every `lan` candidate, [DirectTimings.stagger] apart and at most
+ * [MAX_OPEN] at a time, each with its own `conn` and keys; the preamble and `path.auth` as frame 0
+ * the moment the socket opens; the first connection whose host answers with its own `path.auth`
+ * wins and the others are closed.
+ *
+ * The host's listener limits each source (§1.5): at most 4 pending handshakes, and a connection
+ * that closes before its preamble names an open offer counts as a failure (too many block the
+ * source for a while). So no socket opens without its preamble written, even when its attempt
+ * is cancelled just after connecting, and never more than [MAX_OPEN] are open at once.
  */
 class LanPath(
     private val connector: StreamConnector,
@@ -34,32 +44,63 @@ class LanPath(
 
     override fun canTry(offer: PathMessage.Offer): Boolean = LanCandidates.usable(offer.lan, allowLoopback).isNotEmpty()
 
-    override suspend fun connect(offer: PathMessage.Offer): Handshaken? =
-        PathRace.first(LanCandidates.usable(offer.lan, allowLoopback).mapIndexed { i, target -> suspend { delay(i * timings.stagger); attempt(offer, target) } })
+    override suspend fun connect(offer: PathMessage.Offer): Handshaken? {
+        val open = Semaphore(MAX_OPEN)
+        return PathRace.first(
+            LanCandidates.usable(offer.lan, allowLoopback).mapIndexed { i, target ->
+                suspend {
+                    delay(i * timings.stagger)
+                    open.withPermit { attempt(offer, target) }
+                }
+            },
+        )
+    }
 
     private suspend fun attempt(offer: PathMessage.Offer, target: LanTarget): Handshaken? {
+        // all the first write needs is ready before the socket opens
+        val conn = PathCrypto.newConn()
+        val keys = PathCrypto.keys(offer.secret, offer.offer, conn, PathKind.Lan).clientFrames()
+        val preamble = PathCrypto.preamble(PathKind.Lan, offer.offer, conn)
+        val auth = Tunnel.encode(PathMessage.Auth(PathMessage.ROLE_CLIENT))
+
+        // Written even if this attempt was cancelled as the socket opened (another won): the host
+        // then ends it as a sibling instead of counting a failure against this device.
+        suspend fun greet(frames: FrameChannel): Boolean = withContext(NonCancellable) {
+            withTimeoutOrNull(timings.handshake) { frames.write(auth, prefix = preamble) } != null
+        }
+
         var stream: DuplexStream? = null
+        var frames: FrameChannel? = null
         var handedOver = false
         try {
-            val s = withTimeoutOrNull(timings.connectTimeout) { connector.connect(target.address, target.port) } ?: return null
-            stream = s
-            val conn = PathCrypto.newConn()
-            val frames = FrameChannel(s, PathCrypto.keys(offer.secret, offer.offer, conn, PathKind.Lan).clientFrames())
+            // kept as soon as it exists: a cancellation as connect returns must not lose it
+            withTimeoutOrNull(timings.connectTimeout) { stream = connector.connect(target.address, target.port) }
+            val s = stream ?: return null
+            val f = FrameChannel(s, keys).also { frames = it }
+            if (!greet(f)) return null
             val answered = withTimeoutOrNull(timings.handshake) {
-                frames.write(Tunnel.encode(PathMessage.Auth(PathMessage.ROLE_CLIENT)), prefix = PathCrypto.preamble(PathKind.Lan, offer.offer, conn))
-                val answer = frames.read().message
+                val answer = f.read().message
                 answer is PathMessage.Auth && answer.role == PathMessage.ROLE_HOST
             } ?: false
             if (!answered) return null
             handedOver = true
-            return Handshaken(PathKind.Lan, B64Url.encode(conn), frames, s)
+            return Handshaken(PathKind.Lan, B64Url.encode(conn), f, s)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             return null
         } finally {
-            if (!handedOver) stream?.close()
+            val s = stream
+            if (!handedOver && s != null) {
+                if (frames == null) runCatching { greet(FrameChannel(s, keys)) }
+                s.close()
+            }
         }
+    }
+
+    companion object {
+        /** Sockets open at once to the host for one offer: its per-source handshake limit (§1.5). */
+        const val MAX_OPEN = 4
     }
 }
 

@@ -4,6 +4,11 @@ import com.bitlakelab.cavchat.cavcode.MemoryDuplex
 import com.bitlakelab.cavchat.ui.cavcode.pathLabel
 import io.ktor.utils.io.readByteArray
 import io.ktor.utils.io.writeInt
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.availableForRead
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
@@ -144,6 +149,73 @@ class PathPartsTest {
         assertEquals("fd00:0:0:0:0:0:0:1", LanCandidates.usable(same).single().address.text)
         assertEquals(16, IpAddress.parse("fd00::1")!!.bytes().size)
         assertContentEquals(byteArrayOf(10, 0, 2, 2), IpAddress.parse("10.0.2.2")!!.bytes())
+    }
+
+    /** A socket that never answers and keeps what the client wrote after it closes. */
+    private class Recorded(private val opened: () -> Unit = {}, private val closedOne: () -> Unit = {}) : DuplexStream {
+        val written = ByteChannel()
+        private val silent = ByteChannel()
+        override val input: ByteReadChannel get() = silent
+        override val output: ByteWriteChannel get() = written
+        var closed = false
+            private set
+
+        init {
+            opened()
+        }
+
+        override fun close() {
+            if (closed) return
+            closed = true
+            closedOne()
+            silent.cancel(null)
+        }
+
+        /** The preamble and at least frame 0's length went out before the socket closed. */
+        val sentPreamble get() = written.availableForRead >= PREAMBLE + 4
+
+        companion object {
+            const val PREAMBLE = 37
+        }
+    }
+
+    @Test
+    fun everySocketThatOpensSendsItsPreambleEvenIfItsAttemptWasCancelled() = runTest {
+        // a sibling wins (the race is cancelled) just as this socket opens: the host must still get
+        // the preamble and frame 0, or it counts a failure against this device (§1.5)
+        for (which in 0..3) {
+            val sockets = mutableListOf<Recorded>()
+            lateinit var race: Job
+            val connector = StreamConnector { _, _ ->
+                Recorded().also {
+                    sockets += it
+                    if (sockets.size == which + 1) race.cancel()
+                }
+            }
+            val lan = (1..4).map { LanCandidate("192.168.0.$it", 5000) }
+            race = launch { LanPath(connector).connect(PathMessage.Offer(offer, secret, 60, lan)) }
+            race.join()
+            assertEquals(which + 1, sockets.size)
+            sockets.forEach {
+                assertTrue(it.closed, "candidate ${sockets.indexOf(it)} after cancelling at $which")
+                assertTrue(it.sentPreamble, "candidate ${sockets.indexOf(it)} after cancelling at $which")
+            }
+        }
+    }
+
+    @Test
+    fun atMostFourSocketsAreOpenAtOnceForAnOffer() = runTest {
+        var open = 0
+        var most = 0
+        val sockets = mutableListOf<Recorded>()
+        val connector = StreamConnector { _, _ -> Recorded(opened = { open++; most = maxOf(most, open) }, closedOne = { open-- }).also { sockets += it } }
+        val lan = (1..8).map { LanCandidate("192.168.0.$it", 5000) }
+        // nobody answers: every candidate is tried, never more than four at a time
+        assertNull(LanPath(connector).connect(PathMessage.Offer(offer, secret, 60, lan)))
+        assertEquals(8, sockets.size)
+        assertEquals(LanPath.MAX_OPEN, most)
+        assertEquals(0, open)
+        assertTrue(sockets.all { it.sentPreamble })
     }
 
     @Test
