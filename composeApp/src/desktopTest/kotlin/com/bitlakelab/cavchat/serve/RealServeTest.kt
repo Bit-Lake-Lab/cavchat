@@ -33,8 +33,9 @@ import kotlin.test.assertTrue
  *
  * With `CAVCHAT_TEST_SOURCES=1` it does the same over catalog v5 (cavchat-cloud docs/SOURCES.md)
  * on a serve with model sources: the model is downloaded from its publisher, converted and the
- * download deleted; the licence text is read. `CAVCHAT_TEST_CATALOG` names the catalog (default:
- * serve's, our backend's); `CAVCHAT_TEST_HUB` is then optional.
+ * download deleted; the licence text is read; once removed, it is installed again.
+ * `CAVCHAT_TEST_CATALOG` names the catalog (default: serve's, our backend's); `CAVCHAT_TEST_HUB` is
+ * then optional.
  */
 class RealServeTest {
     @Test
@@ -74,9 +75,10 @@ class RealServeTest {
                 }
 
                 val events = async { withTimeout(300_000) { client.events().first { it is RuntimeEvent.Installed && it.models.any { m -> m.model == model } } } }
+                val began = kotlin.time.TimeSource.Monotonic.markNow()
                 val pulled = withTimeout(300_000) { client.ensure(model).toList() }
                 val phases = pulled.filterIsInstance<EnsureEvent.Progress>().map { it.phase }.distinct()
-                println("phases: $phases")
+                println("phases: $phases in ${began.elapsedNow()}")
                 assertTrue(pulled.last() is EnsureEvent.Ready)
                 if (sources) {
                     assertTrue(phases.containsAll(listOf("fetch", "verify", "convert")), phases.toString())
@@ -97,6 +99,21 @@ class RealServeTest {
 
                 client.remove(model)
                 assertTrue(client.installed().none { it.model == model })
+
+                if (sources) {
+                    // installed again after its removal: fetched, converted and answering as before
+                    val again = kotlin.time.TimeSource.Monotonic.markNow()
+                    val repulled = withTimeout(300_000) { client.ensure(model).toList() }
+                    println("installed again: ${repulled.filterIsInstance<EnsureEvent.Progress>().map { it.phase }.distinct()} in ${again.elapsedNow()}")
+                    assertTrue(repulled.last() is EnsureEvent.Ready)
+                    val answer = withTimeout(120_000) {
+                        client.chatStream(model, ChatRequest(listOf(ChatMessage.user("Say hello in one short sentence.")), maxTokens = 32)).toList()
+                    }.last() as ChatEvent.Done
+                    println("answer again: ${answer.response.text.trim()}")
+                    assertTrue(answer.response.text.isNotBlank())
+                    client.remove(model)
+                    assertTrue(client.installed().none { it.model == model })
+                }
 
                 if (System.getenv("CAVCHAT_TEST_SPEECH") == "1") {
                     withTimeout(600_000) { client.ensure("kokoro-82m").toList() }
