@@ -226,8 +226,9 @@ class ModelManager(
                 // this app's own download reports its failure itself
                 if (jobs[e.id]?.isActive == true) return
                 if (statusOf(e.id) is ModelStatus.Downloading) {
+                    val code = InstallErrors.codeOf(ev.code, ev.message)
                     set(e.id, if (ev.code == "cancelled") ModelStatus.NotInstalled else failed(
-                        InstallErrors.describe(ev.code, ev.message, e, ev.bytesNeeded, ev.bytesFree, ev.reason), ev.code,
+                        InstallErrors.describe(code, ev.message, e, ev.bytesNeeded, ev.bytesFree, ev.reason), code,
                     ))
                 }
                 scope.launch { refresh() }
@@ -331,7 +332,7 @@ class ModelManager(
                 refresh()
                 throw e
             } catch (t: Throwable) {
-                val code = t.meshCode()
+                val code = InstallErrors.codeOf(t.meshCode(), t.message.orEmpty())
                 if (!InstallErrors.resumable(code)) setPending(entry.id, false)
                 set(entry.id, failed(InstallErrors.describe(t, entry), code))
             } finally {

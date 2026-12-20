@@ -118,6 +118,12 @@ class SourcesInstallTest {
         assertEquals(InstallErrors.Action.None, unsupported.action)
         assertTrue(InstallErrors.describe(InstallErrors.CATALOG_SIGNATURE, "bad", qwen).text.contains("verified"))
         assertTrue(InstallErrors.describe(InstallErrors.CATALOG_ROLLBACK, "old", qwen).text.contains("older"))
+        // the SDK: a §10 code inside a broader one, with the bytes in its words
+        val sdk = InstallErrors.describe(CavsMeshException("MESH-E-INTERNAL", "install: MESH-E-NO-SPACE: needs 2254857830 bytes free, 943718400 available"), qwen)
+        assertEquals("Not enough free space: installing it needs 2.1 GB free, and 900 MB is free. Free some space and try again.", sdk.text)
+        assertEquals("This model does not run on this device: MXFP4 tensors.",
+            InstallErrors.describe(CavsMeshException("MESH-E-INTERNAL", "MESH-E-UNSUPPORTED: MXFP4 tensors"), qwen).text)
+        assertEquals(InstallErrors.SOURCE_GONE, InstallErrors.codeOf("internal_error", "MESH-E-SOURCE-GONE: 404 on sha256:ab"))
         // a code the app does not know keeps the runtime's words
         assertEquals("it broke (MESH-E-NEW)", InstallErrors.describe("MESH-E-NEW", "it broke", qwen).text)
         assertEquals("Could not reach the model source. Check the connection and try again: the download goes on from where it stopped.",
