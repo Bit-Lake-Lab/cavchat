@@ -21,7 +21,7 @@ import kotlinx.serialization.json.put
 class SimulatedBoard(
     var plugged: Boolean = true,
     /** Our system's version on the board; null for a blank board (or one running something else). */
-    var system: String? = "0.2.1",
+    var system: String? = "0.2.2",
     var chip: String = "esp32",
     var flashSize: Long = 4L * 1024 * 1024,
     /** The models the store holds whole, by id. */
@@ -386,7 +386,7 @@ class SimulatedBoard(
         buildJsonObject { put("event", event); body() }.toString()
 
     companion object {
-        const val FIRMWARE = "0.2.1"
+        const val FIRMWARE = "0.2.2"
 
         val defaultCatalog = listOf(
             CatalogEntry(
