@@ -1,0 +1,65 @@
+{
+  "version": "0.2.0",
+  "commit": "5571c79",
+  "targets": {
+    "darwin-arm64": {
+      "file": "darwin-arm64/cavchat-p2p",
+      "sha256": "767b11e724ced308c4b4f3c9310f731dea6977201386c7efa8aff99009df99ce",
+      "size": 10394912
+    },
+    "darwin-x64": {
+      "file": "darwin-x64/cavchat-p2p",
+      "sha256": "8095318a97aa55c11d4154e66d22f5ef9acf06cf5f952f5bd0b7d64b6d713ad8",
+      "size": 11388704
+    },
+    "linux-arm64": {
+      "file": "linux-arm64/cavchat-p2p",
+      "sha256": "1d18a58862505b9063846b064221a7907d84117825717dc3b342dcfabe0ce8e4",
+      "size": 10081832
+    },
+    "linux-x64": {
+      "file": "linux-x64/cavchat-p2p",
+      "sha256": "153084f8e1a8d4fb62ed2123c4918bbecc29787c095c5e65080b8fb3a2ab39a6",
+      "size": 11504920
+    },
+    "windows-x64": {
+      "file": "windows-x64/cavchat-p2p.exe",
+      "sha256": "89304b3a50e8006bcd2f6281d94ea2f2c8d599b58c0bf1f8a691f355e85231c4",
+      "size": 9300992
+    }
+  },
+  "android": {
+    "arm64-v8a": {
+      "file": "mobile/android/arm64-v8a/libccp_ffi.so",
+      "sha256": "2790927b62751c4fcfc1c3017a5e22bb5563ae2c07ae440be6d9f411ed4bd651",
+      "size": 14342440
+    },
+    "armeabi-v7a": {
+      "file": "mobile/android/armeabi-v7a/libccp_ffi.so",
+      "sha256": "3e3f379ac397eb7203879584a4fe28d491ff1c8dedcb2eb4f28814a679e71e02",
+      "size": 10192900
+    },
+    "x86_64": {
+      "file": "mobile/android/x86_64/libccp_ffi.so",
+      "sha256": "11b894b4d3da64efec53da90f5fdd0ff9f9834126c0dd7813fb33aed3b65fa25",
+      "size": 14621344
+    }
+  },
+  "ios": {
+    "ios-arm64": {
+      "file": "mobile/ios/ios-arm64/libccp_ffi.a",
+      "sha256": "609c4e2161a9fcfe42dbe39c3ba28d5bacfb781cda4b1db314e5404e0456268d",
+      "size": 15705184
+    },
+    "ios-simulator-arm64": {
+      "file": "mobile/ios/ios-simulator-arm64/libccp_ffi.a",
+      "sha256": "a27aba91e8e668214c1d749d1fca18154d6cd9893035a40f85ddfec27e945e28",
+      "size": 15630720
+    }
+  },
+  "header": {
+    "file": "mobile/include/ccp.h",
+    "sha256": "1b47bf56dcde214ca1231b412d40b3a13351d811948bf23374af0b39e41cc5b7",
+    "size": 3304
+  }
+}

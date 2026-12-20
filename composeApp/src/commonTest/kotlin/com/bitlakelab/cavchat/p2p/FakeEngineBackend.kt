@@ -1,0 +1,253 @@
+package com.bitlakelab.cavchat.p2p
+
+import com.bitlakelab.cavchat.cavcode.remote.DuplexStream
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.readAvailable
+import io.ktor.utils.io.writeByteArray
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+
+/**
+ * An in-memory cavchat-p2p engine for tests, answering as the real one does (ENGINE_API.md) the
+ * commands a client sends, while the test plays the network: [onDial] decides what a dial reaches
+ * and gets the host's end of the stream; [Stream.route] changes where it runs; [die] makes the
+ * engine vanish like a sidecar that exited.
+ */
+class FakeEngineBackend(
+    private val scope: CoroutineScope,
+    val endpointId: String = "c".repeat(64),
+) : P2pBackend {
+    /** Every command, in order, with its parameters. */
+    val calls = mutableListOf<Pair<String, JsonObject>>()
+
+    /** The key `start` makes when none is given (base64url of 32 bytes). */
+    var madeKey = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+
+    /** Keys `start` refuses with `INVALID_ARGS`. */
+    var refusedKeys = emptySet<String>()
+
+    /** What a dial reaches: a host that takes the stream, or null for `UNREACHABLE`. */
+    var onDial: (suspend (Dial) -> Answer?)? = null
+
+    /** New streams deliver the host's bytes only after this completes, when set (a slow path). */
+    var holdNewStreams: CompletableDeferred<Unit>? = null
+
+    /** A dial waits for this before it replies (its `stream_opened` already sent), when set. */
+    var holdDialReply: CompletableDeferred<Unit>? = null
+
+    var closed = false
+        private set
+    var started = false
+        private set
+
+    val streams = mutableMapOf<Long, Stream>()
+    private val events = Channel<RawEvent>(Channel.UNLIMITED)
+    private var dead = false
+    private var next = 1L
+
+    class Dial(val endpointId: String, val relayUrl: String?, val directAddrs: List<String>, val tag: String?)
+
+    /** A host that took a dial: the route the connection starts on, and what it does with its end. */
+    class Answer(val route: EngineRoute = EngineRoute("direct", "private"), val accept: suspend (DuplexStream) -> Unit)
+
+    inner class Stream(val id: Long, val tag: String?, val dial: Dial, var route: EngineRoute) {
+        private val toHost = ByteChannel()
+        private val toClient = ByteChannel()
+        var open = true
+            private set
+
+        /** The code the client closed it with, if it did. */
+        var closedWith: Long? = null
+            private set
+
+        /** Bytes the host writes reach the client only after this completes, when set (a slow path). */
+        var holdToClient: CompletableDeferred<Unit>? = null
+
+        /** The host's end. Closing it closes the connection (the client sees `peer_closed`). */
+        val hostEnd: DuplexStream = object : DuplexStream {
+            override val input = toHost
+            override val output = toClient
+            override fun close() = closeFromHost(0)
+        }
+
+        internal fun startPump() = scope.launch {
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val n = runCatching { toClient.readAvailable(buffer, 0, buffer.size) }.getOrDefault(-1)
+                if (n < 0) break
+                if (n == 0) continue
+                holdToClient?.await()
+                event("stream_data", buffer.copyOf(n)) { put("stream_id", id) }
+            }
+            if (open) event("stream_end") { put("stream_id", id) }
+        }
+
+        /** iroh reports another route (`path_changed`). */
+        fun route(path: String, network: String?) {
+            route = EngineRoute(path, network)
+            event("path_changed") { put("stream_id", id); put("path", path); put("network", network); put("rtt_ms", 3) }
+        }
+
+        /** The host closes the connection with [code]. */
+        fun closeFromHost(code: Long) {
+            if (!open) return
+            open = false
+            toHost.cancel(null)
+            toClient.cancel(null)
+            event("stream_closed") { put("stream_id", id); put("reason", "peer_closed"); put("code", code) }
+        }
+
+        internal suspend fun fromClient(bytes: ByteArray) {
+            toHost.writeByteArray(bytes)
+            toHost.flush()
+        }
+
+        internal fun closedByClient(code: Long) {
+            if (!open) return
+            open = false
+            closedWith = code
+            toHost.cancel(null)
+            toClient.cancel(null)
+            event("stream_closed") { put("stream_id", id); put("reason", "closed") }
+        }
+
+        internal suspend fun finishedByClient() {
+            toHost.flushAndClose()
+        }
+
+        internal fun description(): JsonObjectBuilder.() -> Unit = {
+            put("stream_id", id)
+            put("alpn", "path")
+            put("endpoint_id", dial.endpointId)
+            put("dialed", true)
+            put("path", route.path)
+            put("network", route.network)
+            put("rtt_ms", 3)
+            tag?.let { put("tag", it) }
+        }
+    }
+
+    /** Commands received with [method]. */
+    fun calls(method: String) = calls.filter { it.first == method }.map { it.second }
+
+    /** The engine is gone (the sidecar exited): its event poll throws from now on. */
+    fun die() {
+        dead = true
+        events.close()
+    }
+
+    override suspend fun request(method: String, params: String, blob: ByteArray?): String {
+        check(!dead) { "the engine is gone" }
+        val p = kotlinx.serialization.json.Json.parseToJsonElement(params).jsonObject
+        calls += method to p
+        return when (method) {
+            "start" -> {
+                if (started) return error("ALREADY_STARTED")
+                val key = p.text("secret_key")
+                if (key != null && key in refusedKeys) return error("INVALID_ARGS")
+                started = true
+                ok {
+                    put("endpoint_id", endpointId)
+                    put("role", p.text("role"))
+                    put("port", 51820)
+                    if (key == null) put("secret_key", madeKey)
+                }
+            }
+            "shutdown" -> {
+                started = false
+                streams.values.filter { it.open }.forEach { it.closedByClient(0) }
+                ok {}
+            }
+            "dial_path" -> {
+                if (!started) return error("NOT_STARTED")
+                val dial = Dial(
+                    endpointId = p.text("endpoint_id")!!,
+                    relayUrl = p.text("relay_url"),
+                    directAddrs = p["direct_addrs"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty(),
+                    tag = p.text("tag"),
+                )
+                val answer = onDial?.invoke(dial) ?: return error("UNREACHABLE")
+                val s = Stream(next++, dial.tag, dial, answer.route)
+                s.holdToClient = holdNewStreams
+                streams[s.id] = s
+                event("stream_opened", null, s.description())
+                s.startPump()
+                scope.launch { answer.accept(s.hostEnd) }
+                holdDialReply?.await()
+                ok(s.description())
+            }
+            "finish" -> {
+                streams[p.id()]?.finishedByClient()
+                ok {}
+            }
+            "close" -> {
+                val s = streams[p.id()] ?: return error("NO_STREAM")
+                s.closedByClient((p["code"] as? JsonPrimitive)?.longOrNull ?: 0)
+                ok {}
+            }
+            "write" -> {
+                val s = streams[p.id()]?.takeIf { it.open } ?: return error("NO_STREAM")
+                s.fromClient(blob ?: ByteArray(0))
+                ok { put("written", blob?.size ?: 0) }
+            }
+            else -> ok {}
+        }
+    }
+
+    override suspend fun nextEvent(timeoutMs: Int): RawEvent? {
+        check(!dead) { "the engine is gone" }
+        // select takes an element atomically: withTimeoutOrNull around receive() can drop one
+        // that arrives as the timeout fires
+        return select {
+            events.onReceive { it }
+            onTimeout(timeoutMs.toLong()) { null }
+        }
+    }
+
+    override suspend fun write(streamId: Long, data: ByteArray): Long {
+        val s = streams[streamId]?.takeIf { it.open } ?: return P2pWire.WRITE_NO_STREAM
+        calls += "write" to buildJsonObject { put("stream_id", streamId); put("bytes", data.size) }
+        s.fromClient(data)
+        return data.size.toLong()
+    }
+
+    override fun close() {
+        closed = true
+    }
+
+    private fun event(type: String, bytes: ByteArray? = null, fields: JsonObjectBuilder.() -> Unit = {}) {
+        events.trySend(RawEvent(buildJsonObject { put("type", type); fields() }.toString(), bytes))
+    }
+
+    private fun ok(fields: JsonObjectBuilder.() -> Unit) = buildJsonObject { put("ok", true); fields() }.toString()
+    private fun error(code: String) = buildJsonObject { put("ok", false); put("code", code); put("message", code.lowercase()) }.toString()
+    private fun JsonObject.text(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
+    private fun JsonObject.id() = (this["stream_id"] as? JsonPrimitive)?.longOrNull ?: -1
+}
+
+/** A [com.bitlakelab.cavchat.account.SecureStore] in memory. */
+class MemoryStore(var value: String? = null) : com.bitlakelab.cavchat.account.SecureStore {
+    var clears = 0
+    override fun read() = value
+    override fun write(value: String) {
+        this.value = value
+    }
+    override fun clear() {
+        clears++
+        value = null
+    }
+}

@@ -61,6 +61,8 @@ class IosAccountPlatform : AccountPlatform {
 
     override val secureStore: SecureStore = KeychainStore()
 
+    override fun secureStore(name: String): SecureStore = KeychainStore(service = "com.bitlakelab.cavchat.$name", account = name)
+
     override fun device(installationId: String, appVersion: String): DeviceInfo = DeviceInfo(
         installationId = installationId,
         platform = client,

@@ -46,4 +46,5 @@ val iosModule = module {
     single<com.bitlakelab.cavchat.media.AudioPlayer> { com.bitlakelab.cavchat.media.IosPlayer() }
     single<com.bitlakelab.cavchat.account.AccountPlatform> { com.bitlakelab.cavchat.account.IosAccountPlatform() }
     single<NetworkMonitor> { IosNetworkMonitor() }
+    single<com.bitlakelab.cavchat.p2p.P2pBackendFactory> { com.bitlakelab.cavchat.p2p.NativeBackend.factory }
 }

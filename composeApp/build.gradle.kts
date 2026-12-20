@@ -46,8 +46,29 @@ abstract class GenerateBuildConfig : DefaultTask() {
     }
 }
 
+/** This computer's OS and architecture as the dist names them (`darwin-arm64` …) and as Compose names resource folders (`macos-arm64` …). */
+val hostTarget: Pair<String, String> = run {
+    val os = System.getProperty("os.name").lowercase()
+    val arch = if (System.getProperty("os.arch").lowercase() in setOf("aarch64", "arm64")) "arm64" else "x64"
+    val (pinOs, composeOs) = when {
+        os.startsWith("mac") -> "darwin" to "macos"
+        os.startsWith("windows") -> "windows" to "windows"
+        else -> "linux" to "linux"
+    }
+    "$pinOs-$arch" to "$composeOs-$arch"
+}
+
+/** `composeApp/p2p.json`: the cavchat-p2p engine this app carries (version, commit, files and their sha256). */
+@Suppress("UNCHECKED_CAST")
+val p2pPin = groovy.json.JsonSlurper().parse(file("p2p.json")) as Map<String, Any?>
+val p2pDist = providers.gradleProperty("cavchat.p2p.dist").orElse("/Volumes/Data/cavcode-dist/p2p")
+
 val generateBuildConfig = tasks.register<GenerateBuildConfig>("generateBuildConfig") {
     values.put("APP_VERSION", appVersion)
+    // the desktop sidecar's version and the sha256 every start checks it against (BundledP2p)
+    values.put("P2P_VERSION", p2pPin["version"] as String)
+    @Suppress("UNCHECKED_CAST")
+    values.put("P2P_SHA256", ((p2pPin["targets"] as Map<String, Map<String, Any?>>)[hostTarget.first]?.get("sha256") as String?).orEmpty())
     values.put("SUPPORT_URL", providers.gradleProperty("cavchat.support.url").orElse(""))
     values.put("SUPPORT_KEY", providers.gradleProperty("cavchat.support.key").orElse(""))
     output.set(layout.buildDirectory.dir("generated/buildConfig/commonMain/kotlin"))
@@ -68,6 +89,14 @@ kotlin {
         target.binaries.framework {
             baseName = "ComposeApp"
             isStatic = true
+        }
+        // the cavchat-p2p engine's C ABI and static library (prepareP2pIos, pinned in p2p.json)
+        val slice = if (target.name == "iosArm64") "ios-arm64" else "ios-simulator-arm64"
+        val prepared = layout.buildDirectory.dir("p2p/ios").get().asFile
+        target.compilations.getByName("main").cinterops.create("ccp") {
+            definitionFile.set(file("src/nativeInterop/cinterop/ccp.def"))
+            includeDirs(prepared.resolve("include"))
+            extraOpts("-libraryPath", prepared.resolve(slice).path)
         }
     }
 
@@ -235,18 +264,116 @@ abstract class PrepareMeshBinary : DefaultTask() {
 }
 
 val prepareMeshBinary = tasks.register<PrepareMeshBinary>("prepareMeshBinary") {
-    val os = System.getProperty("os.name").lowercase()
-    val arch = if (System.getProperty("os.arch").lowercase() in setOf("aarch64", "arm64")) "arm64" else "x64"
-    val (pinOs, composeOs) = when {
-        os.startsWith("mac") -> "darwin" to "macos"
-        os.startsWith("windows") -> "windows" to "windows"
-        else -> "linux" to "linux"
-    }
     pin.set(layout.projectDirectory.file("mesh.json"))
     dist.set(providers.gradleProperty("cavchat.mesh.dist").orElse("/Volumes/Data/cavcode-dist/mesh"))
-    target.set("$pinOs-$arch")
-    resourceDir.set("$composeOs-$arch")
+    target.set(hostTarget.first)
+    resourceDir.set(hostTarget.second)
     output.set(layout.buildDirectory.dir("meshResources"))
+}
+
+/**
+ * The cavchat-p2p engine's files (cavchat-p2p docs/ENGINE_API.md), pinned in `p2p.json` as CavCode
+ * pins its own: each comes from `<cavchat.p2p.dist>/<commit>/<file>` and is checked against its
+ * sha256 before the build uses it.
+ */
+abstract class PrepareP2p : DefaultTask() {
+    @get:InputFile abstract val pin: RegularFileProperty
+    @get:Input abstract val dist: Property<String>
+
+    @Suppress("UNCHECKED_CAST")
+    protected fun pinned(): Map<String, Any?> = groovy.json.JsonSlurper().parse(pin.get().asFile) as Map<String, Any?>
+
+    /** Copies the pinned [entry] (`{file, sha256}`) to [dest] after checking its sha256. */
+    protected fun copyVerified(entry: Map<String, Any?>, dest: File) {
+        val commit = pinned()["commit"] as String
+        val src = File(dist.get(), "$commit/${entry["file"]}")
+        if (!src.isFile) throw GradleException("cavchat-p2p $commit: ${entry["file"]} is not in ${dist.get()} (set -Pcavchat.p2p.dist)")
+        val digest = MessageDigest.getInstance("SHA-256")
+        src.inputStream().use { input ->
+            val buf = ByteArray(1 shl 20)
+            while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
+        }
+        val sha = digest.digest().joinToString("") { "%02x".format(it) }
+        if (sha != entry["sha256"]) throw GradleException("$src: sha256 $sha, p2p.json pins ${entry["sha256"]}")
+        dest.parentFile.mkdirs()
+        src.copyTo(dest, overwrite = true)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    protected fun group(name: String): Map<String, Map<String, Any?>> = pinned()[name] as Map<String, Map<String, Any?>>
+}
+
+/** The desktop sidecar for this OS, into the app's resources (`<os-arch>/cavchat-p2p`). */
+abstract class PrepareP2pDesktop : PrepareP2p() {
+    @get:Input abstract val target: Property<String>
+    @get:Input abstract val resourceDir: Property<String>
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun prepare() {
+        val entry = group("targets")[target.get()] ?: throw GradleException("p2p.json pins no cavchat-p2p for ${target.get()}")
+        val out = output.get().asFile.apply { deleteRecursively() }
+        val dest = File(out, "${resourceDir.get()}/${File(entry["file"] as String).name}")
+        copyVerified(entry, dest)
+        dest.setExecutable(true, false)
+    }
+}
+
+/** `libccp_ffi.so` per ABI, as the Android app's native libraries (`<abi>/libccp_ffi.so`). */
+abstract class PrepareP2pAndroid : PrepareP2p() {
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun prepare() {
+        val out = output.get().asFile.apply { deleteRecursively() }
+        group("android").forEach { (abi, entry) -> copyVerified(entry, File(out, "$abi/libccp_ffi.so")) }
+    }
+}
+
+/** `ccp.h` and `libccp_ffi.a` per slice, for the iOS cinterop (`include/ccp.h`, `<slice>/libccp_ffi.a`). */
+abstract class PrepareP2pIos : PrepareP2p() {
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun prepare() {
+        val out = output.get().asFile.apply { deleteRecursively() }
+        @Suppress("UNCHECKED_CAST")
+        copyVerified(pinned()["header"] as Map<String, Any?>, File(out, "include/ccp.h"))
+        group("ios").forEach { (slice, entry) -> copyVerified(entry, File(out, "$slice/libccp_ffi.a")) }
+    }
+}
+
+val prepareP2pDesktop = tasks.register<PrepareP2pDesktop>("prepareP2pDesktop") {
+    pin.set(layout.projectDirectory.file("p2p.json"))
+    dist.set(p2pDist)
+    target.set(hostTarget.first)
+    resourceDir.set(hostTarget.second)
+    output.set(layout.buildDirectory.dir("p2p/desktop"))
+}
+
+val prepareP2pAndroid = tasks.register<PrepareP2pAndroid>("prepareP2pAndroid") {
+    pin.set(layout.projectDirectory.file("p2p.json"))
+    dist.set(p2pDist)
+}
+
+val prepareP2pIos = tasks.register<PrepareP2pIos>("prepareP2pIos") {
+    pin.set(layout.projectDirectory.file("p2p.json"))
+    dist.set(p2pDist)
+    output.set(layout.buildDirectory.dir("p2p/ios"))
+}
+tasks.matching { it.name.startsWith("cinteropCcp") }.configureEach { dependsOn(prepareP2pIos) }
+
+// The desktop app's resources: the model runtime's binary and the p2p sidecar for this OS.
+val desktopAppResources = tasks.register<Sync>("desktopAppResources") {
+    from(prepareMeshBinary.flatMap { it.output })
+    from(prepareP2pDesktop.flatMap { it.output })
+    into(layout.buildDirectory.dir("desktopAppResources"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(prepareP2pAndroid, PrepareP2pAndroid::output)
+    }
 }
 
 compose.resources {
@@ -306,8 +433,8 @@ compose.desktop {
                 "java.compiler", "java.instrument", "java.naming", "java.net.http", "java.sql",
                 "jdk.httpserver", "jdk.management", "jdk.unsupported", "jdk.crypto.ec",
             )
-            // the shared model runtime's binary for this OS (prepareMeshBinary)
-            appResourcesRootDir.set(prepareMeshBinary.flatMap { it.output })
+            // the shared model runtime's binary and the p2p sidecar for this OS (desktopAppResources)
+            appResourcesRootDir.set(layout.dir(desktopAppResources.map { it.destinationDir }))
             packageName = "CavChat"
             packageVersion = appVersion
             vendor = "BitLake Lab"
@@ -349,12 +476,31 @@ tasks.register<JavaExec>("fakeCavCodeHost") {
 // copies it beside the shared runtime when it cannot run it in place).
 // The app image does not see a change in the resources alone: the pinned binary is an input of
 // its own.
+// The app checks the sidecar against the pinned sha256 before every start (BundledP2p): packaging
+// that changes its bytes (signing it with another identity) would leave the packaged app without
+// direct connections, so it fails the build instead. Sign the sidecar before pinning it.
+@Suppress("UNCHECKED_CAST")
+val pinnedP2pSha256: String = ((p2pPin["targets"] as Map<String, Map<String, Any?>>)[hostTarget.first]?.get("sha256") as String?).orEmpty()
 afterEvaluate {
     tasks.matching { it.name.matches(Regex("create(Release)?Distributable(Impl)?")) }.configureEach {
         inputs.files(prepareMeshBinary.flatMap { it.output }).withPropertyName("meshBinary")
+        inputs.files(prepareP2pDesktop.flatMap { it.output }).withPropertyName("p2pBinary")
+        val expectedP2pSha256 = pinnedP2pSha256
         doLast {
-            outputs.files.asFileTree.matching { include("**/resources/cavs-mesh", "**/resources/cavs-mesh.exe") }
+            outputs.files.asFileTree
+                .matching { include("**/resources/cavs-mesh", "**/resources/cavs-mesh.exe", "**/resources/cavchat-p2p", "**/resources/cavchat-p2p.exe") }
                 .forEach { it.setExecutable(true, false) }
+            outputs.files.asFileTree.matching { include("**/resources/cavchat-p2p", "**/resources/cavchat-p2p.exe") }.forEach { f ->
+                val digest = MessageDigest.getInstance("SHA-256")
+                f.inputStream().use { input ->
+                    val buf = ByteArray(1 shl 20)
+                    while (true) { val n = input.read(buf); if (n < 0) break; digest.update(buf, 0, n) }
+                }
+                val sha = digest.digest().joinToString("") { "%02x".format(it) }
+                if (sha != expectedP2pSha256) {
+                    throw GradleException("packaging changed $f (sha256 $sha, p2p.json pins $expectedP2pSha256): the app would refuse to run it")
+                }
+            }
         }
     }
 }

@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit
 
 /** The desktop app (macOS, Windows, Linux) to the account. */
 class DesktopAccountPlatform(
-    dataDir: String,
+    private val dataDir: String,
     private val osName: String = System.getProperty("os.name") ?: "",
 ) : AccountPlatform {
     override val client: String = when {
@@ -29,6 +29,8 @@ class DesktopAccountPlatform(
     override val allowsEndpointOverride: Boolean = true
 
     override val secureStore: SecureStore = OwnerOnlyFileStore(File(dataDir, "account.json"))
+
+    override fun secureStore(name: String): SecureStore = OwnerOnlyFileStore(File(dataDir, "$name.json"))
 
     override fun device(installationId: String, appVersion: String): DeviceInfo =
         DeviceInfo(installationId, client, computerName(), model(), osVersion(), appVersion)

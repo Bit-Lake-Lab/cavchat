@@ -47,6 +47,10 @@ val desktopModule = module {
     single<com.bitlakelab.cavchat.media.AudioPlayer> { com.bitlakelab.cavchat.media.DesktopPlayer() }
     single<com.bitlakelab.cavchat.account.AccountPlatform> { com.bitlakelab.cavchat.account.DesktopAccountPlatform(get<Platform>().dataDir) }
     single<NetworkMonitor> { DesktopNetworkMonitor() }
+    // the cavchat-p2p sidecar in the app's resources; a copy that can run goes beside the shared runtime
+    single<com.bitlakelab.cavchat.p2p.P2pBackendFactory> {
+        com.bitlakelab.cavchat.p2p.BundledP2p.factory(spare = { java.io.File(com.bitlakelab.cavchat.engine.serve.SharedRuntime.folder(), "bin") })
+    }
 }
 
 /** Whether a previous version of the app still running has its model store open (`cache/in-use` names its process). */
