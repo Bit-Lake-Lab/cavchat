@@ -109,8 +109,8 @@ class CatalogRepository(
         val result = runCatching {
             val text = if (!explicit && (fromRuntime.isFailure || fromRuntime.getOrNull() != null)) {
                 fromRuntime.getOrThrow()!!
-            } else if (url.startsWith("/") || url.startsWith("file:")) {
-                // a catalog file on this machine (desktop, the iOS simulator)
+            } else if (url.startsWith("/") || url.startsWith("file:") || WINDOWS_PATH.containsMatchIn(url)) {
+                // a catalog file on this machine (desktop, the iOS simulator; C:\… on Windows)
                 Files.readText(url.removePrefix("file://").removePrefix("file:")) ?: error("cannot read $url")
             } else {
                 val token = settings.settings.value.sourceToken
@@ -162,6 +162,9 @@ class CatalogRepository(
     companion object {
         /** A unified catalog with no models: what the app shows before it has fetched one. */
         const val EMPTY = """{"version":4,"models":[]}"""
+
+        /** A Windows path, "C:\…" or "C:/…": a file, not a URL with a scheme. */
+        private val WINDOWS_PATH = Regex("""^[A-Za-z]:[\\/]""")
 
         /**
          * The model a reference names, with its representation: "gemma-4-e4b-it@latest" ->

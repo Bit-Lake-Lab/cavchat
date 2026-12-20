@@ -73,7 +73,7 @@ class ModelPickerUiTest {
         val dir = Files.createTempDirectory("cavchat-picker").toString()
         System.setProperty("cavchat.dataDir", dir)
         val catalogFile = File(dir, "test-catalog.json").apply { writeText(PICKER_CATALOG) }
-        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.absolutePath}"}""")
+        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.invariantSeparatorsPath}"}""")
         // slow enough to see the download's progress
         initKoin(desktopModule, LaunchOptions(), fakeEngine(FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 150)))
         val koin = KoinPlatform.getKoin()
@@ -170,7 +170,7 @@ class ModelPickerUiTest {
         val dir = Files.createTempDirectory("cavchat-picker-leftover").toString()
         System.setProperty("cavchat.dataDir", dir)
         val catalogFile = File(dir, "test-catalog.json").apply { writeText(SOURCES_CATALOG) }
-        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.absolutePath}"}""")
+        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.invariantSeparatorsPath}"}""")
         // a phone's store after catalog v4: Pocket TTS under its old name, which catalog v5 does not have
         val runtime = object : MeshClient by FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1) {
             var installedNow = listOf(InstalledModel("qwen3-0.6b@v2", "m1", 600_000_000, false), InstalledModel("pocket-tts-en@v2", "m2", 170_000_000, false))
@@ -221,7 +221,7 @@ class ModelPickerUiTest {
         val dir = Files.createTempDirectory("cavchat-picker-phone").toString()
         System.setProperty("cavchat.dataDir", dir)
         val catalogFile = File(dir, "test-catalog.json").apply { writeText(PICKER_CATALOG) }
-        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.absolutePath}"}""")
+        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.invariantSeparatorsPath}"}""")
         initKoin(desktopModule, LaunchOptions(), fakeEngine(FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1)))
         val owner = object : ViewModelStoreOwner, LifecycleOwner {
             override val viewModelStore = ViewModelStore()

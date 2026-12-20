@@ -73,7 +73,7 @@ class SkillsUiTest {
         val dir = Files.createTempDirectory("cavchat-skills-ui").toFile()
         System.setProperty("cavchat.dataDir", dir.path)
         val catalogFile = File(dir, "test-catalog.json").apply { writeText(PICKER_CATALOG) }
-        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.absolutePath}"}""")
+        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.invariantSeparatorsPath}"}""")
         val state = File(dir, "fake-installed.json").apply { writeText("""["gemma-4-e2b-it"]""") }
         prepare(dir)
         initKoin(desktopModule, LaunchOptions(route = route), fakeEngine(FakeMeshClient(state.absolutePath, tokenDelayMs = 1, stepDelayMs = 1)))

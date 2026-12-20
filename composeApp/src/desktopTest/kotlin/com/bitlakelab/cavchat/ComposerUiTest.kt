@@ -64,7 +64,7 @@ class ComposerUiTest {
         val dir = Files.createTempDirectory("cavchat-composer").toString()
         System.setProperty("cavchat.dataDir", dir)
         val catalogFile = File(dir, "test-catalog.json").apply { writeText(PICKER_CATALOG) }
-        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.absolutePath}"}""")
+        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.invariantSeparatorsPath}"}""")
         // both chat models already on the device
         val state = File(dir, "fake-installed.json").apply { writeText("""["gemma-4-e2b-it","smollm2-135m-instruct"]""") }
         initKoin(desktopModule, LaunchOptions(), fakeEngine(FakeMeshClient(state.absolutePath, tokenDelayMs = 1, stepDelayMs = 1)))

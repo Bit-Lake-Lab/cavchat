@@ -189,7 +189,8 @@ class SkillRepository(
         fun walk(rel: String) {
             val here = if (rel.isEmpty()) d else Files.join(d, rel)
             Files.list(here).sorted().forEach { full ->
-                val name = full.substringAfterLast('/')
+                // Windows lists "C:\…\name"
+                val name = full.substringAfterLast('/').substringAfterLast('\\')
                 val r = if (rel.isEmpty()) name else "$rel/$name"
                 if (Files.isDirectory(full)) walk(r) else if (!name.startsWith(".")) add(r)
             }

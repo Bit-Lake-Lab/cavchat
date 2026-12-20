@@ -419,6 +419,12 @@ val prepareP2pIos = tasks.register<PrepareP2pIos>("prepareP2pIos") {
 }
 tasks.matching { it.name.startsWith("cinteropCcp") }.configureEach { dependsOn(prepareP2pIos) }
 
+// The desktop tests read the app's English text: the same on a computer set to another language.
+tasks.withType<Test>().matching { it.name == "desktopTest" }.configureEach {
+    systemProperty("user.language", "en")
+    systemProperty("user.country", "US")
+}
+
 /**
  * Tools › ESP32's files (iagallery-esp32 docs/APP.md "What the app ships"), pinned in `esp32.json`:
  * the tool for this OS, the firmware and the ESP32 models, each from `<cavchat.esp32.dist>/<commit>/<file>`
