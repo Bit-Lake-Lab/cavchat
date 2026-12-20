@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -153,34 +154,57 @@ class Esp32RealUiTest {
                 val networks = wizard.state.value.wifi?.networks.orEmpty()
                 say("networks: ${networks.size}")
                 val ssid = RealEsp32.wifiSsid
-                val seen = networks.firstOrNull { it.ssid == ssid }
-                if (ssid != null && seen == null) {
-                    // only the names that start as the asked one: the others are the neighbours'
-                    val like = networks.map { it.ssid }.filter { it.startsWith(ssid.substringBefore(' ')) }
-                    say("$ssid is not among the networks the board sees (alike: $like)")
-                }
-                if (seen == null) {
-                    onNodeWithTag("esp32-wifi-close").performClick()
-                    waitUntil(timeoutMillis = 10_000) { wizard.state.value.wifi == null }
-                    assertFalse(calls.any { "--ssid" in it }, "no network is joined")
-                } else {
-                    say("$ssid seen: rssi ${seen.rssi}, secure ${seen.secure}")
-                    onNodeWithTag("esp32-network-$ssid").performClick()
-                    if (seen.secure) onNodeWithTag("esp32-wifi-password").performTextReplacement(RealEsp32.wifiPassword)
-                    onNodeWithTag("esp32-wifi-join").performClick()
-                    waitUntil(timeoutMillis = 120_000) { wizard.state.value.let { it.task == null && (it.wifi == null || it.wifi.error != null) } }
-                    val after = wizard.state.value
-                    val joined = after.wifi == null
-                    say("join $ssid: ${if (joined) "joined" else "failed: ${after.wifi?.error}"}; board wifi ${after.status?.wifi?.mode}, ip ${after.status?.wifi?.ip}, AP on ${after.status?.wifi?.apOn}")
-                    // the password went to stdin only
-                    val password = RealEsp32.wifiPassword
-                    assertTrue(calls.filter { "--ssid" in it }.none { args -> password.isNotEmpty() && args.any { password in it } })
-                    if (joined) {
-                        assertEquals("station", after.status?.wifi?.mode)
-                        assertNotNull(after.status?.wifi?.ip)
-                        shot("9-on-wifi")
-                    } else {
+                val before = wizard.state.value.status?.wifi
+                val password = RealEsp32.wifiPassword
+                when {
+                    ssid == null -> {
                         onNodeWithTag("esp32-wifi-close").performClick()
+                        waitUntil(timeoutMillis = 10_000) { wizard.state.value.wifi == null }
+                        assertFalse(calls.any { "--ssid" in it }, "no network is joined")
+                    }
+                    before?.onNetwork == true && before.ssid == ssid -> {
+                        // already on it: the sheet and the details say so, nothing to join
+                        say("already on $ssid: ${before.mode}, ip ${before.ip}, its own network on ${before.apOn}")
+                        onNodeWithText("It's on $ssid now.", substring = true).assertExists()
+                        onNodeWithText("Forget $ssid").assertExists()
+                        onNodeWithTag("esp32-wifi-close").performClick()
+                        waitUntil(timeoutMillis = 10_000) { wizard.state.value.wifi == null }
+                        assertNotNull(before.ip)
+                        waitUntil(timeoutMillis = 10_000) { has("esp32-details") }
+                        onNodeWithText("On $ssid · ${before.ip}", substring = true).performScrollTo()
+                        shot("9-on-wifi")
+                    }
+                    else -> {
+                        val seen = networks.firstOrNull { it.ssid == ssid }
+                        if (seen != null) {
+                            say("$ssid seen: rssi ${seen.rssi}, secure ${seen.secure}")
+                            onNodeWithTag("esp32-network-$ssid").performClick()
+                            if (seen.secure) onNodeWithTag("esp32-wifi-password").performTextReplacement(password)
+                        } else {
+                            // scans miss networks: typed by hand, once
+                            val like = networks.map { it.ssid }.filter { it.startsWith(ssid.substringBefore(' ')) }
+                            say("$ssid is not in this look (alike: $like): typed by hand")
+                            onNodeWithTag("esp32-network-other").performScrollTo().performClick()
+                            onNodeWithTag("esp32-wifi-name").performTextReplacement(ssid)
+                            if (password.isNotEmpty()) onNodeWithTag("esp32-wifi-password").performTextReplacement(password)
+                        }
+                        onNodeWithTag("esp32-wifi-join").performClick()
+                        waitUntil(timeoutMillis = 120_000) { wizard.state.value.let { it.task == null && (it.wifi == null || it.wifi.error != null) } }
+                        val after = wizard.state.value
+                        val joined = after.wifi == null
+                        val now = after.status?.wifi
+                        say("join $ssid: ${if (joined) "joined" else "failed: ${after.wifi?.error}"}; board wifi ${now?.mode}, ip ${now?.ip}, its own network on ${now?.apOn}")
+                        // the password went to stdin only
+                        assertTrue(calls.filter { "--ssid" in it }.none { args -> password.isNotEmpty() && args.any { password in it } })
+                        if (joined) {
+                            assertTrue(now?.onNetwork == true, "on a network: ${now?.mode}")
+                            assertEquals(ssid, now?.ssid)
+                            assertNotNull(now?.ip)
+                            onNodeWithText("On $ssid · ${now?.ip}", substring = true).performScrollTo()
+                            shot("9-on-wifi")
+                        } else {
+                            onNodeWithTag("esp32-wifi-close").performClick()
+                        }
                     }
                 }
                 say("commands: ${calls.map { it.first() }.filter { it != "ports" }}")

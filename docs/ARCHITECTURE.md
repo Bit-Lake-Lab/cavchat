@@ -238,6 +238,11 @@ NDJSON events on stdout (`Esp32Json`; unknown fields and events are ignored), st
   [--erase]` (`--erase` on an empty store), or `use <id>` for a model the store holds whole;
   `ask -- <prompt>`; `wifi --scan|--ssid|--off|--ap`; `reboot`; `erase`. Error codes become a
   title and what to do (`Esp32Wizard.explain`), with hints for the computer's OS.
+- Wi-Fi: the firmware's `wifi.mode` (`sta`, `sta+ap`, `ap`, `off`; `station` read as `sta`) is
+  read into `WifiMode`, and `WifiInfo.onNetwork` is what the screen asks. A scan misses networks
+  now and then, so the sheet gathers every look while it is open (`WifiSheet.merge`: nameless
+  networks left out, one row a name at its strongest, the ones the last look missed kept and
+  marked), and "Other network…" joins a name typed by hand.
 - `SimulatedBoard` answers as the tool and a board do; the wizard's tests (fresh board, update,
   no board, port busy, unplugged mid-flash, cancel, a story and its stop, Wi-Fi) and the snapshot
   scenes run on it. `Esp32ProcessTest` runs the process side on a stand-in script.

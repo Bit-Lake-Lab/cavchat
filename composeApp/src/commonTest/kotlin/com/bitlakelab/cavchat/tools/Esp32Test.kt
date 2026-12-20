@@ -13,6 +13,7 @@ import com.bitlakelab.cavchat.tools.esp32.Esp32Wizard
 import com.bitlakelab.cavchat.tools.esp32.HostOs
 import com.bitlakelab.cavchat.tools.esp32.SimulatedBoard
 import com.bitlakelab.cavchat.tools.esp32.SystemState
+import com.bitlakelab.cavchat.tools.esp32.WifiMode
 import com.bitlakelab.cavchat.tools.esp32.compareVersions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -118,6 +119,25 @@ class Esp32Test {
         assertIs<Esp32Event.Done>(flashed)
         assertEquals(35.2, flashed.seconds)
         assertNull(flashed.ask)
+    }
+
+    @Test
+    fun wifiModesAreTheFirmwaresWords() {
+        assertEquals(WifiMode.Network, WifiMode.parse("sta"))
+        assertEquals(WifiMode.Network, WifiMode.parse("station"))
+        assertEquals(WifiMode.NetworkAndOwn, WifiMode.parse("sta+ap"))
+        assertEquals(WifiMode.Own, WifiMode.parse("ap"))
+        assertEquals(WifiMode.Off, WifiMode.parse("off"))
+        assertNull(WifiMode.parse("mesh"))
+        assertNull(WifiMode.parse(null))
+        val joined = Esp32Json.parse("""{"event":"done","wifi":{"mode":"sta","ssid":"Guara","ip":"192.168.0.66","rssi":-64,"ap_on":false}}""")
+        assertIs<Esp32Event.Done>(joined)
+        assertTrue(joined.wifi!!.onNetwork)
+        assertEquals("192.168.0.66", joined.wifi.ip)
+        // a mode without a network's name is not on a network
+        val odd = Esp32Json.parse("""{"event":"done","wifi":{"mode":"sta","ssid":null}}""")
+        assertIs<Esp32Event.Done>(odd)
+        assertFalse(odd.wifi!!.onNetwork)
     }
 
     @Test
@@ -449,25 +469,76 @@ class Esp32Test {
         advanceUntilIdle()
         val failed = w.state.value.wifi!!
         assertNull(failed.joining)
-        assertContains(failed.error!!, "Check the password")
+        assertContains(failed.error!!, "Check its name and password")
         assertNull(w.state.value.problem)
+        // the board forgot it and is back on its own network
+        assertEquals(WifiMode.Own, w.state.value.status?.wifi?.mode)
+        assertEquals(true, w.state.value.status?.wifi?.apOn)
 
         w.joinWifi("Casa", "secret")
         advanceUntilIdle()
         assertNull(w.state.value.wifi)
-        assertEquals("Casa", w.state.value.status?.wifi?.ssid)
-        assertEquals("192.168.1.37", w.state.value.status?.wifi?.ip)
+        val on = w.state.value.status?.wifi!!
+        assertEquals("Casa", on.ssid)
+        assertEquals("192.168.1.37", on.ip)
+        assertEquals(WifiMode.Network, on.mode)
+        assertTrue(on.onNetwork)
 
         val joins = board.calls.filter { "--ssid" in it.first }
         assertEquals(listOf("wrong password", "secret"), joins.map { it.second })
         board.calls.forEach { (args, _) -> assertFalse(args.any { "secret" in it || "wrong password" in it }, "a password in $args") }
 
+        // its own network on beside it: `sta+ap`
+        w.accessPoint(true)
+        advanceUntilIdle()
+        assertEquals(WifiMode.NetworkAndOwn, w.state.value.status?.wifi?.mode)
+        assertTrue(w.state.value.status?.wifi?.onNetwork == true)
+
         w.forgetWifi()
         advanceUntilIdle()
         assertNull(w.state.value.status?.wifi?.ssid)
+        assertFalse(w.state.value.status?.wifi?.onNetwork == true)
         w.accessPoint(false)
         advanceUntilIdle()
         assertEquals(false, w.state.value.status?.wifi?.apOn)
+    }
+
+    @Test
+    fun looksAreGatheredWhileTheSheetIsOpen() = runTest {
+        // the second look misses Casa, as real scans miss networks now and then
+        val board = SimulatedBoard(store = mutableSetOf("quijote-260k"), running = "quijote-260k", missedOnScan = { if (it == 2) setOf("Casa") else emptySet() })
+        val w = wizard(board)
+        w.lookAtPorts()
+        advanceUntilIdle()
+        w.openWifi()
+        advanceUntilIdle()
+        // a hidden network (no name) is left out, and Casa on two access points shows once, at its strongest
+        val first = w.state.value.wifi!!
+        assertEquals(listOf("Casa", "Casa invitados", "Cafe libre"), first.networks?.map { it.ssid })
+        assertEquals(-48, first.networks?.first()?.rssi)
+        assertEquals(emptySet(), first.missed)
+
+        w.scanWifi()
+        advanceUntilIdle()
+        val second = w.state.value.wifi!!
+        assertEquals(listOf("Casa invitados", "Cafe libre", "Casa"), second.networks?.map { it.ssid })
+        assertEquals(setOf("Casa"), second.missed)
+
+        w.scanWifi()
+        advanceUntilIdle()
+        assertEquals(emptySet(), w.state.value.wifi?.missed)
+        assertEquals(listOf("Casa", "Casa invitados", "Cafe libre"), w.state.value.wifi?.networks?.map { it.ssid })
+
+        // a new sheet starts afresh; a network typed by hand is joined as any other
+        w.closeWifi()
+        w.openWifi()
+        advanceUntilIdle()
+        assertEquals(3, w.state.value.wifi?.networks?.size)
+        w.joinWifi("Oculta", "secret")
+        advanceUntilIdle()
+        assertNull(w.state.value.wifi)
+        assertEquals("Oculta", w.state.value.status?.wifi?.ssid)
+        assertEquals("secret", board.calls.last().second)
     }
 
     @Test

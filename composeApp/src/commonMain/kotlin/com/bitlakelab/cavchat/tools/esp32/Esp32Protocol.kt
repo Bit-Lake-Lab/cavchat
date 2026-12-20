@@ -29,9 +29,38 @@ data class SystemInfo(val name: String, val firmware: String)
 
 data class RunningModel(val id: String?, val name: String?, val tensors: Int?, val bytes: Long?, val trainedContext: Int?)
 
+/** Where the board's Wi-Fi is, from its `wifi.mode`. */
+enum class WifiMode {
+    /** On a network (`sta`). */
+    Network,
+
+    /** On a network, with its own network on too (`sta+ap`). */
+    NetworkAndOwn,
+
+    /** On its own network only (`ap`). */
+    Own,
+
+    /** Off (`off`). */
+    Off,
+    ;
+
+    val onNetwork: Boolean get() = this == Network || this == NetworkAndOwn
+
+    companion object {
+        /** The firmware writes `sta`, `sta+ap`, `ap` and `off`; `station` is an older word for `sta`. */
+        fun parse(mode: String?): WifiMode? = when (mode?.trim()?.lowercase()) {
+            "sta", "station" -> Network
+            "sta+ap", "ap+sta", "apsta" -> NetworkAndOwn
+            "ap" -> Own
+            "off" -> Off
+            else -> null
+        }
+    }
+}
+
 data class WifiInfo(
-    /** `ap`, `station`, `off` … */
-    val mode: String?,
+    /** Null for a mode this app does not know. */
+    val mode: WifiMode?,
     val ssid: String?,
     val ip: String?,
     val rssi: Int?,
@@ -41,7 +70,10 @@ data class WifiInfo(
     val apPassword: String?,
     val hostname: String?,
     val error: String?,
-)
+) {
+    /** On a network (with or without its own network): [ssid] is that network. */
+    val onNetwork: Boolean get() = mode?.onNetwork == true && ssid != null
+}
 
 /** The board's own `/status`, the fields the app shows. */
 data class BoardStatus(
@@ -235,7 +267,7 @@ object Esp32Json {
     }
 
     private fun wifi(o: JsonObject) = WifiInfo(
-        mode = o.str("mode"), ssid = o.str("ssid"), ip = o.str("ip"), rssi = o.int("rssi"), apOn = o.bool("ap_on"),
+        mode = WifiMode.parse(o.str("mode")), ssid = o.str("ssid"), ip = o.str("ip"), rssi = o.int("rssi"), apOn = o.bool("ap_on"),
         apSsid = o.str("ap_ssid"), apPassword = o.str("ap_password"), hostname = o.str("hostname"), error = o.str("error"),
     )
 

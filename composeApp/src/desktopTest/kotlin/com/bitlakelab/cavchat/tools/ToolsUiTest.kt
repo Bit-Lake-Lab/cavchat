@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -157,6 +158,22 @@ class ToolsUiTest {
         waitUntil(timeoutMillis = 10_000) { wizard.state.value.wifi == null }
         assertEquals("Casa", board.joined)
         assertEquals("secret", board.calls.last { (args, _) -> "--ssid" in args }.second)
+        // on it (the firmware says `sta`): the board's details say where it is
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithText("On Casa · 192.168.1.37").fetchSemanticsNodes().isNotEmpty() }
+
+        // a network typed by hand: a hidden one, or one the looks keep missing
+        onNodeWithTag("esp32-wifi").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 10_000) { wizard.state.value.wifi?.networks != null && wizard.state.value.task == null }
+        onNodeWithText("It's on Casa now.", substring = true).assertExists()
+        onNodeWithText("Forget Casa").assertExists()
+        onNodeWithTag("esp32-network-other").performScrollTo().performClick()
+        onNodeWithTag("esp32-wifi-join").assertIsNotEnabled()
+        onNodeWithTag("esp32-wifi-name").performTextReplacement("Oculta")
+        onNodeWithTag("esp32-wifi-password").performTextReplacement("secret")
+        onNodeWithTag("esp32-wifi-join").performClick()
+        waitUntil(timeoutMillis = 10_000) { wizard.state.value.wifi == null }
+        assertEquals("Oculta", board.joined)
+        assertEquals(listOf("wifi", "--json", "--port", board.port, "--ssid", "Oculta", "--password-stdin"), board.calls.last().first)
     }
 
     private class UiBackend : ConverterBackend {
