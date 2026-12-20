@@ -28,7 +28,7 @@ class IrohPath(
 
     override suspend fun hello(relay: RelayFeatures): PathHello? {
         if (RelayFeatures.IROH !in relay.features) return null
-        val id = engine.start(relay.irohRelays) ?: return null
+        val id = engine.startWithRelays(relay.irohRelays) ?: return null
         return PathHello(PathKind.Iroh, id)
     }
 

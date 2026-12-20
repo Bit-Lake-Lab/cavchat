@@ -215,7 +215,19 @@ class LocalNetwork(
         }
         // browsing needs the discovery key, which comes with the certificate
         identity.identity.first { it != null }
+        var engineRun = engine.starts.value
         startBrowsing()
+        // an engine that started again (with other relays, or after its process stopped) holds no
+        // certificate and does not browse: both are set up again on it
+        launch {
+            engine.starts.collect { n ->
+                if (n == engineRun) return@collect
+                engineRun = n
+                identity.ensure(request = false)
+                stopBrowsing()
+                startBrowsing()
+            }
+        }
         try {
             awaitCancellation()
         } finally {

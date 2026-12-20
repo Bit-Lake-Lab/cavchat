@@ -131,6 +131,7 @@ val appModule = module {
             backends = getOrNull<com.bitlakelab.cavchat.p2p.P2pBackendFactory>() ?: com.bitlakelab.cavchat.p2p.P2pBackendFactory { null },
             deviceKey = com.bitlakelab.cavchat.account.SessionBoundStore(keyStore) { account.sessionId },
             scope = scope,
+            allowHttpRelays = get<Boolean>(TEST_OVERRIDES),
         )
         scope.stopP2pOnSignOut(engine, account.state)
         engine

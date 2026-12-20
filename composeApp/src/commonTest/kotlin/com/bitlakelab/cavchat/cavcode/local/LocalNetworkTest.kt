@@ -55,6 +55,7 @@ class LocalNetworkTest {
 
     private class Rig(
         val network: LocalNetwork,
+        val engine: P2pEngine,
         val backend: FakeEngineBackend,
         val api: Api,
         val store: MemoryStore,
@@ -83,7 +84,7 @@ class LocalNetworkTest {
             engine, identity, EngineBrowser(guard), enabled, account,
             info = { LocalClientInfo("Pixel 9", "android") }, scope = bg, now = { testScheduler.currentTime },
         )
-        return Rig(network, backend, api, store, guard, enabled, account, host)
+        return Rig(network, engine, backend, api, store, guard, enabled, account, host)
     }
 
     private suspend fun until(check: () -> Boolean) = withTimeout(10.seconds) { while (!check()) delay(5) }
@@ -225,5 +226,17 @@ class LocalNetworkTest {
         assertNull(r.store.value)
         assertEquals(0, r.guard.held)
         assertNull(r.network.open("dev_1"))
+    }
+
+    @Test
+    fun anEngineThatStartsAgainGetsTheCertificateAndBrowsesAgain() = runTest {
+        val r = rig()
+        r.browsing()
+        val browses = r.backend.calls("browse_start").size
+        // the iroh path wants the relay's relays: nothing is open, so the engine starts again
+        r.engine.startWithRelays(listOf("https://relay.example.com"))
+        until { r.backend.calls("browse_start").size > browses && r.backend.browsing }
+        assertNotNull(r.backend.certificate, "the stored certificate went to the new engine")
+        assertEquals(1, r.api.issued, "without asking the account for another")
     }
 }

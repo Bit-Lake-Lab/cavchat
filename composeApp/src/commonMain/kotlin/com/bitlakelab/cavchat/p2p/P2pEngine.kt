@@ -9,8 +9,12 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -32,7 +36,9 @@ import kotlin.random.Random
 /**
  * The app's one cavchat-p2p engine (cavchat-p2p docs/ENGINE_API.md), as a client: started on first
  * use, with this device's key (DIRECT.md §5.1) from [deviceKey] — made by the engine on the first
- * start and kept there — and stopped on sign-out, when the key is forgotten too.
+ * start and kept there — and stopped on sign-out, when the key is forgotten too. It runs with iroh
+ * relays only while the iroh path wants them ([startWithRelays]); for local sessions alone it runs
+ * with none ([start]).
  *
  * Commands go through the platform's [P2pBackend]; one coroutine polls its events and hands
  * stream events to their [EngineStream]s and the others to [control]. A backend that dies (the
@@ -43,11 +49,24 @@ class P2pEngine(
     private val deviceKey: SecureStore,
     private val scope: CoroutineScope,
     private val pumpDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Keep `http://` iroh relays (a debug build against a development API: local test relays). */
+    private val allowHttpRelays: Boolean = false,
 ) {
-    private class Running(val backend: P2pBackend, val endpointId: String, val pump: Job)
+    private class Running(val backend: P2pBackend, val endpointId: String, val relays: RelayMode, val pump: Job)
 
     private val lifecycle = Mutex()
     @Volatile private var running: Running? = null
+
+    /** The relay list the engine refused last; guarded by [lifecycle]. */
+    private var refusedRelays: List<String>? = null
+
+    private val _starts = MutableStateFlow(0)
+
+    /**
+     * How many engines have started: one more each time a new one runs. A new engine holds no
+     * certificate and does not browse, so whoever set those up does it again.
+     */
+    val starts: StateFlow<Int> = _starts.asStateFlow()
 
     // Streams by id, and dials waiting for theirs (by tag); guarded by [table].
     private val table = Mutex()
@@ -65,18 +84,54 @@ class P2pEngine(
 
     val isRunning: Boolean get() = running != null
 
+    /** The relays the running engine started with; null when none runs. */
+    val relays: RelayMode? get() = running?.relays
+
     /**
-     * Starts the engine if it does not run (with [relays], the relay's `iroh_relays`; empty means
-     * iroh's defaults) and returns its endpoint id, or null when this build has no engine or it
-     * cannot start. An engine already running keeps its relays.
+     * Starts the engine if it does not run and returns its endpoint id, or null when this build has
+     * no engine or it cannot start. This is for local sessions (DIRECT.md §5), which need no relay:
+     * a new engine runs with `no_relays`, so local sessions alone register the device with no relay
+     * at all; an engine already running is used as it is.
      */
-    suspend fun start(relays: List<String> = emptyList()): String? = lifecycle.withLock {
-        running?.let { return@withLock it.endpointId }
-        val backend = runCatching { backends.open() }.getOrNull() ?: return@withLock null
-        try {
-            val id = startOn(backend, relays.take(MAX_RELAYS))
+    suspend fun start(): String? = lifecycle.withLock {
+        running?.endpointId ?: startNew(RelayMode.None)
+    }
+
+    /**
+     * Starts the engine for the iroh path (DIRECT.md §4.1) with the relay's [irohRelays], of which
+     * only the [IrohRelays.usable] ones go to the engine (none listed: iroh's own; a list with none
+     * usable: no relays rather than iroh's). An engine running with other relays starts again with
+     * these while no stream is open, and keeps its relays otherwise; a list the engine refused
+     * runs without relays for as long as the relay names the same one.
+     */
+    suspend fun startWithRelays(irohRelays: List<String>): String? = lifecycle.withLock {
+        val wanted = wantedRelays(irohRelays)
+        val r = running
+        if (r != null) {
+            if (r.relays == wanted || !idle()) return@withLock r.endpointId
+            shutdown(r)
+        }
+        startNew(wanted)
+    }
+
+    private fun wantedRelays(irohRelays: List<String>): RelayMode {
+        val usable = IrohRelays.usable(irohRelays, allowHttpRelays)
+        return when {
+            irohRelays.isNotEmpty() && usable.isEmpty() -> RelayMode.None
+            usable.isNotEmpty() && usable == refusedRelays -> RelayMode.None
+            else -> RelayMode.Listed(usable)
+        }
+    }
+
+    private suspend fun idle(): Boolean = table.withLock { streams.isEmpty() && waitingTags.isEmpty() }
+
+    private suspend fun startNew(relays: RelayMode): String? {
+        val backend = runCatching { backends.open() }.getOrNull() ?: return null
+        return try {
+            val (id, used) = startOn(backend, relays)
             val pump = scope.launch(pumpDispatcher) { pump(backend) }
-            running = Running(backend, id, pump)
+            running = Running(backend, id, used, pump)
+            _starts.update { it + 1 }
             id
         } catch (e: CancellationException) {
             backend.close()
@@ -88,26 +143,54 @@ class P2pEngine(
     }
 
     /**
+     * Sends `start` with the stored key and returns the endpoint id and the relays it took. A
+     * stored key that cannot be one ([isDeviceKey]) is replaced. A refusal (`INVALID_ARGS`)
+     * replaces the key only when it names `secret_key`; otherwise it is about the relays, and the
+     * engine starts without them: the device keeps its key, and local sessions and direct
+     * addresses keep working.
+     *
      * The key store is best effort: one that cannot be read or written (a Keychain without its
      * entitlement) leaves the engine running with a key for this run only.
      */
-    private suspend fun startOn(backend: P2pBackend, relays: List<String>): String {
-        val stored = runCatching { deviceKey.read() }.getOrNull()?.takeIf { it.isNotBlank() }
-        fun params(key: String?) = buildJsonObject {
-            put("role", ROLE_CLIENT)
-            key?.let { put("secret_key", it) }
-            if (relays.isNotEmpty()) put("relays", buildJsonArray { relays.forEach { add(JsonPrimitive(it)) } })
-        }
-        val reply = try {
-            requestOn(backend, "start", params(stored))
-        } catch (e: P2pException) {
-            // a key the engine does not take (corrupt, or from another format): make a new one
-            if (stored == null || e.code != "INVALID_ARGS") throw e
+    private suspend fun startOn(backend: P2pBackend, wanted: RelayMode): Pair<String, RelayMode> {
+        var key = runCatching { deviceKey.read() }.getOrNull()?.takeIf { it.isNotBlank() }
+        if (key != null && !isDeviceKey(key)) {
             runCatching { deviceKey.clear() }
-            requestOn(backend, "start", params(null))
+            key = null
         }
-        reply.str("secret_key")?.let { key -> runCatching { deviceKey.write(key) } }
-        return reply.str("endpoint_id") ?: throw P2pException("INTERNAL", "start gave no endpoint id")
+        var relays = wanted
+        while (true) {
+            val reply = try {
+                requestOn(backend, "start", startParams(relays, key))
+            } catch (e: P2pException) {
+                if (e.code != "INVALID_ARGS") throw e
+                val current = relays
+                when {
+                    key != null && e.message.orEmpty().contains("secret_key") -> {
+                        runCatching { deviceKey.clear() }
+                        key = null
+                    }
+                    current is RelayMode.Listed && current.urls.isNotEmpty() -> {
+                        refusedRelays = current.urls
+                        relays = RelayMode.None
+                    }
+                    else -> throw e
+                }
+                continue
+            }
+            reply.str("secret_key")?.takeIf(::isDeviceKey)?.let { made -> runCatching { deviceKey.write(made) } }
+            val id = reply.str("endpoint_id") ?: throw P2pException("INTERNAL", "start gave no endpoint id")
+            return id to relays
+        }
+    }
+
+    private fun startParams(relays: RelayMode, key: String?) = buildJsonObject {
+        put("role", ROLE_CLIENT)
+        key?.let { put("secret_key", it) }
+        when (relays) {
+            RelayMode.None -> put("no_relays", true)
+            is RelayMode.Listed -> if (relays.urls.isNotEmpty()) put("relays", buildJsonArray { relays.urls.forEach { add(JsonPrimitive(it)) } })
+        }
     }
 
     /**
@@ -115,15 +198,16 @@ class P2pEngine(
      * device's key is deleted too, so the next start makes a new identity.
      */
     suspend fun stop(forgetKey: Boolean) = lifecycle.withLock {
-        val r = running
-        running = null
-        if (r != null) {
-            withTimeoutOrNull(SHUTDOWN_WAIT) { runCatching { requestOn(r.backend, "shutdown", EMPTY) } }
-            r.pump.cancel()
-            r.backend.close()
-            closeAll(StreamEnd("shutdown", null))
-        }
+        running?.let { shutdown(it) }
         if (forgetKey) runCatching { deviceKey.clear() }
+    }
+
+    private suspend fun shutdown(r: Running) {
+        running = null
+        withTimeoutOrNull(SHUTDOWN_WAIT) { runCatching { requestOn(r.backend, "shutdown", EMPTY) } }
+        r.pump.cancel()
+        r.backend.close()
+        closeAll(StreamEnd("shutdown", null))
     }
 
     /** Runs a command on the running engine; throws [P2pException] for an error reply or when it is not running. */
@@ -295,6 +379,11 @@ class P2pEngine(
         const val SHUTDOWN_WAIT = 5_000L
         const val MAX_RELAYS = 8
         const val MAX_DIRECT_ADDRS = 16
+
+        /** Whether [key] can be a device key: 32 bytes in base64url or base64, padded or not (what `start` takes). */
+        fun isDeviceKey(key: String): Boolean = DEVICE_KEY.matches(key)
+
+        private val DEVICE_KEY = Regex("^[A-Za-z0-9+/_-]{43}=?$")
         private const val CONTROL_BUFFER = 64
         private val EMPTY = JsonObject(emptyMap())
     }

@@ -40,8 +40,11 @@ class FakeEngineBackend(
     /** The key `start` makes when none is given (base64url of 32 bytes). */
     var madeKey = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
 
-    /** Keys `start` refuses with `INVALID_ARGS`. */
+    /** Keys `start` refuses with `INVALID_ARGS` (a message naming `secret_key`, as the engine's does). */
     var refusedKeys = emptySet<String>()
+
+    /** Relay URLs `start` refuses with `INVALID_ARGS` besides those a release engine refuses (not `https://`). */
+    var refusedRelays = emptySet<String>()
 
     /** What a dial reaches: a host that takes the stream, or null for `UNREACHABLE`. */
     var onDial: (suspend (Dial) -> Answer?)? = null
@@ -188,7 +191,11 @@ class FakeEngineBackend(
             "start" -> {
                 if (started) return error("ALREADY_STARTED")
                 val key = p.text("secret_key")
-                if (key != null && key in refusedKeys) return error("INVALID_ARGS")
+                if (key != null && key in refusedKeys) return error("INVALID_ARGS", "secret_key must be 32 bytes in base64url")
+                val relays = p["relays"]?.jsonArray?.map { it.jsonPrimitive.content }
+                if (relays != null && p["no_relays"] != null) return error("INVALID_ARGS", "relays and no_relays together")
+                if (relays != null && relays.size > 8) return error("INVALID_ARGS", "at most 8 relays")
+                if (relays.orEmpty().any { !it.startsWith("https://") || it in refusedRelays }) return error("INVALID_ARGS", "a relay is an https URL")
                 started = true
                 ok {
                     put("endpoint_id", endpointId)
@@ -328,7 +335,8 @@ class FakeEngineBackend(
     }
 
     private fun ok(fields: JsonObjectBuilder.() -> Unit) = buildJsonObject { put("ok", true); fields() }.toString()
-    private fun error(code: String) = buildJsonObject { put("ok", false); put("code", code); put("message", code.lowercase()) }.toString()
+    private fun error(code: String, message: String = code.lowercase()) =
+        buildJsonObject { put("ok", false); put("code", code); put("message", message) }.toString()
     private fun JsonObject.text(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.id() = (this["stream_id"] as? JsonPrimitive)?.longOrNull ?: -1
 }
