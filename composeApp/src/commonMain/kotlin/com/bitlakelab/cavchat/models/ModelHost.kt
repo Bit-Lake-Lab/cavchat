@@ -89,7 +89,12 @@ class ModelHost(
                     e == null -> _readiness.value = Readiness.NoModel
                     preparingId == key(e) -> Unit // making it ready already
                     s is ModelStatus.Installed -> if (preparedId != key(e)) prepare(e)
-                    s is ModelStatus.Downloading -> _readiness.value = Readiness.Preparing(s.phase, s.done, s.total)
+                    s is ModelStatus.Downloading -> {
+                        // a download started elsewhere (the picker, an update): once it ends, the
+                        // version it installed is loaded, not the one prepared before
+                        preparedId = null
+                        _readiness.value = Readiness.Preparing(s.phase, s.done, s.total)
+                    }
                     s is ModelStatus.Failed -> _readiness.value = Readiness.Failed(s.message)
                     else -> { preparedId = null; _readiness.value = Readiness.NeedsDownload }
                 }

@@ -25,7 +25,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -67,13 +69,28 @@ private class KeyedSdk(val pins: MutableSet<String> = mutableSetOf()) : Embedded
         val f = files ?: throw CavsMeshException("MESH-E-NETWORK", "the source cannot be reached")
         return f[key] ?: throw CavsMeshException("MESH-E-NOT-FOUND", "no file '$key'")
     }
+    /** Each `ensure`: the model, and whether it asked for an update. */
+    val ensured = mutableListOf<Pair<String, Boolean>>()
+    val engineArgs = mutableSetOf<String>()
+
+    /** A catalog model's version on the device; an update installs [catalogVersionNow]. */
+    val catalogVersions = mutableMapOf<String, Long>()
+    var catalogVersionNow = 2L
+
     override fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent> = flow {
-        if (model !in pins) emit(EnsureEvent.Progress("fetch", 1, 1))
+        ensured += model to options.update
+        engineArgs += options.engineArgs.keys
+        if (model !in pins || options.update) emit(EnsureEvent.Progress("fetch", 1, 1))
+        if (options.update) {
+            // a download takes a while: the screens see it under way
+            kotlinx.coroutines.delay(100)
+            catalogVersions[model] = catalogVersionNow
+        }
         pins += model
         ready += model
         emit(EnsureEvent.Ready(model, "m", 1, false, "test", "cpu", 0))
     }
-    override suspend fun installed() = pins.map { InstalledModel(it, "m", 1, it in ready) }
+    override suspend fun installed() = pins.map { InstalledModel(it, "m", 1, it in ready, catalogVersions[it]) }
     override suspend fun remove(model: String): Long {
         removed += model
         ready -= model
@@ -209,6 +226,78 @@ class SdkMeshClientTest {
         app.models.download(qwen)
         app.models.status.first { it["qwen3-0.6b"] is com.bitlakelab.cavchat.models.ModelStatus.Installed }
         assertTrue("qwen3-0.6b" in sdk.pins)
+    }
+
+    @Test
+    fun anInstalledModelIsLoadedAtItsVersionAndUpdatedOnlyWhenAsked() = runTest {
+        // Qwen3 0.6B version 1 is on the phone; the backend's catalog has version 2
+        val v2 = SOURCES_CATALOG.replaceFirst("\"version\": 1, \"retired\": false", "\"version\": 2, \"retired\": false")
+            .replaceFirst("\"installed\": false, \"update_available\": false", "\"installed\": true, \"installed_version\": 1, \"update_available\": true")
+        val sdk = KeyedSdk(mutableSetOf("qwen3-0.6b")).apply {
+            sources = v2
+            catalogVersions["qwen3-0.6b"] = 1
+        }
+        val client = SdkMeshClient(sdk, hasCatalog = true)
+        val app = TestApp(backgroundScope, catalogJson = EMPTY_V4, runtime = { client }).start()
+        assertIs<CatalogRepository.RefreshState.Done>(app.catalog.refresh())
+        val qwen = app.catalog.entry("qwen3-0.6b")!!
+        app.models.status.first { (it["qwen3-0.6b"] as? com.bitlakelab.cavchat.models.ModelStatus.Installed)?.version == "v1" }
+        app.models.updates.first { "qwen3-0.6b" in it }
+
+        // the chat opening it loads version 1: no update asked, nothing downloaded
+        val host = ModelHost(listOf("llm_chat"), qwen.id, app.models, app.catalog, app.settings, backgroundScope)
+        host.readiness.first { it is ModelHost.Readiness.Ready }
+        assertEquals(listOf("qwen3-0.6b" to false), sdk.ensured)
+        assertEquals(1L, sdk.catalogVersions["qwen3-0.6b"])
+        // a load is no pull: the update is still offered
+        testScheduler.runCurrent()
+        app.models.refresh()
+        testScheduler.runCurrent()
+        assertTrue("qwen3-0.6b" in app.catalog.runtimeUpdates.value)
+        assertTrue("qwen3-0.6b" in app.models.updates.value)
+
+        // Update asks the SDK for the catalog's version, and the badge goes
+        app.models.update(qwen)
+        app.models.status.first { (it["qwen3-0.6b"] as? com.bitlakelab.cavchat.models.ModelStatus.Installed)?.version == "v2" }
+        app.models.updates.first { it.isEmpty() }
+        assertTrue("qwen3-0.6b" to true in sdk.ensured)
+        // the app's own marker does not reach the SDK
+        assertTrue(com.bitlakelab.cavchat.engine.EnsureArgs.UPDATE !in sdk.engineArgs)
+        // the open chat loads the new version once the update is done, rather than waiting on it
+        host.readiness.first { it is ModelHost.Readiness.Ready }
+        assertEquals("qwen3-0.6b" to false, sdk.ensured.last())
+    }
+
+    @Test
+    fun aLaunchAskingForTheUpdateSendsThePromptToTheNewVersion() = runTest {
+        kotlinx.coroutines.Dispatchers.setMain(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler))
+        try {
+            val v2 = SOURCES_CATALOG.replaceFirst("\"version\": 1, \"retired\": false", "\"version\": 2, \"retired\": false")
+                .replaceFirst("\"installed\": false, \"update_available\": false", "\"installed\": true, \"installed_version\": 1, \"update_available\": true")
+            val sdk = KeyedSdk(mutableSetOf("qwen3-0.6b")).apply {
+                sources = v2
+                catalogVersions["qwen3-0.6b"] = 1
+            }
+            val client = SdkMeshClient(sdk, hasCatalog = true)
+            val app = TestApp(backgroundScope, catalogJson = EMPTY_V4, runtime = { client }).start()
+            assertIs<CatalogRepository.RefreshState.Done>(app.catalog.refresh())
+            val launch = com.bitlakelab.cavchat.LaunchRequests(
+                com.bitlakelab.cavchat.LaunchOptions.fromValues(mapOf("model" to "qwen3-0.6b", "update" to "1", "prompt" to "Hi")),
+            )
+            val vm = com.bitlakelab.cavchat.ui.chat.ChatViewModel(
+                com.bitlakelab.cavchat.feature.chat.ChatFeatures.aiChat, "qwen3-0.6b", app.engines, app.models, app.catalog, app.settings,
+                com.bitlakelab.cavchat.feature.chat.ConversationStore(app.platform), launch,
+            )
+            vm.conversation.first { c -> c.messages.any { it.role == com.bitlakelab.cavchat.feature.chat.MessageRole.Assistant } }
+            vm.busy.first { !it }
+            // updated once, then loaded at version 2 for the prompt
+            assertEquals(1, sdk.ensured.count { it == "qwen3-0.6b" to true })
+            assertEquals(2L, sdk.catalogVersions["qwen3-0.6b"])
+            assertEquals("qwen3-0.6b" to false, sdk.ensured.last())
+            assertTrue(app.models.updates.value.isEmpty())
+        } finally {
+            kotlinx.coroutines.Dispatchers.resetMain()
+        }
     }
 
     @Test

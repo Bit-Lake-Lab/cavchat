@@ -19,6 +19,7 @@ class CavsMesh private constructor() : AutoCloseable {
     suspend fun licenseText(id: String): String? = unavailable()
     suspend fun readTextFile(key: String): String = unavailable()
     fun ensure(model: String, options: EnsureOptions = EnsureOptions()): Flow<EnsureEvent> = unavailable()
+    fun update(model: String, options: EnsureOptions = EnsureOptions()): Flow<EnsureEvent> = ensure(model, options.copy(update = true))
     suspend fun installed(): List<InstalledModel> = unavailable()
     suspend fun remove(model: String): Long = unavailable()
     suspend fun unload(model: String): Unit = unavailable()
@@ -78,6 +79,7 @@ data class EnsureOptions(
     val threads: Int? = null,
     val context: Int? = null,
     val engineArgs: Map<String, String> = emptyMap(),
+    val update: Boolean = false,
 )
 
 sealed interface EnsureEvent {
@@ -109,6 +111,8 @@ data class InstalledModel(
     val manifestId: String,
     val bytesOnDisk: Long,
     val loaded: Boolean,
+    val catalogVersion: Long? = null,
+    val reference: String? = null,
 )
 
 data class DeviceInfo(

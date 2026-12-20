@@ -214,8 +214,16 @@ class SdkMeshClient(
     override suspend fun licenseText(model: String): String? =
         if (runtimeInfo().sources) mesh.licenseText(model) else null
 
-    override fun ensure(model: String, options: EnsureOptions) =
-        mesh.ensure(ref(model), options.copy(engineArgs = options.engineArgs - EnsureArgs.UPDATE)).reported(model, local)
+    /**
+     * A catalog model already installed is loaded at the version installed, with nothing
+     * downloaded; [EnsureArgs.UPDATE] installs the catalog's newer version (the SDK's
+     * `EnsureOptions.update`, as `CavsMesh.update` sets it).
+     */
+    override fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent> {
+        val update = options.update || EnsureArgs.UPDATE in options.engineArgs
+        return mesh.ensure(ref(model), options.copy(engineArgs = options.engineArgs - EnsureArgs.UPDATE, update = update))
+            .reported(model, local, update)
+    }
 
     /** Installed models under their catalog ids (any version of a reference is its entry's). */
     override suspend fun installed() = mesh.installed().let { list ->
@@ -259,18 +267,25 @@ object ModelRefs {
 
 /**
  * [this] `ensure` flow, also reported to [local]: its progress as [RuntimeEvent.Pull] (`load` is
- * not a download step), its end as [RuntimeEvent.PullDone] and a new [RuntimeEvent.Installed], or
- * its failure as [RuntimeEvent.PullError].
+ * not a download step), its end as [RuntimeEvent.PullDone] when it pulled something or was an
+ * [update] (a model already installed is only loaded, at its version) and a new
+ * [RuntimeEvent.Installed], or its failure as [RuntimeEvent.PullError].
  */
-internal fun Flow<EnsureEvent>.reported(model: String, local: LocalRuntimeEvents): Flow<EnsureEvent> = flow {
+internal fun Flow<EnsureEvent>.reported(model: String, local: LocalRuntimeEvents, update: Boolean = false): Flow<EnsureEvent> = flow {
+    // a model already installed is only loaded (it stays at its version): no pull to report done
+    var pulled = update
     try {
         collect { ev ->
             when (ev) {
                 is EnsureEvent.Progress -> InstallPhase.normalize(ev.phase).let { phase ->
-                    if (phase in RuntimeEvent.PHASES) local.emit(RuntimeEvent.Pull(model, phase, ev.done, ev.total))
+                    if (phase in RuntimeEvent.PHASES) {
+                        // resolving and materializing happen on a plain load too; these bring bytes in
+                        if (phase in InstallPhase.STEPS) pulled = true
+                        local.emit(RuntimeEvent.Pull(model, phase, ev.done, ev.total))
+                    }
                 }
                 is EnsureEvent.Ready -> {
-                    local.emit(RuntimeEvent.PullDone(model, ev.manifestId))
+                    if (pulled) local.emit(RuntimeEvent.PullDone(model, ev.manifestId))
                     local.installedChanged()
                 }
             }

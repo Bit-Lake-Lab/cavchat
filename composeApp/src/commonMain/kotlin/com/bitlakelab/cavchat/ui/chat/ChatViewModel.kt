@@ -149,6 +149,13 @@ open class ChatViewModel(
                         if (!manager.needsLicense(e)) host.prepare()
                     }
                 }
+                if (launch.autoUpdate) host.selected.value?.let { e ->
+                    // the runtime says whether the catalog moved on once it has read it
+                    if (kotlinx.coroutines.withTimeoutOrNull(LAUNCH_UPDATE_WAIT_MS) { manager.updates.first { e.id in it } } != null) {
+                        manager.update(e)
+                        manager.updates.first { e.id !in it }
+                    }
+                }
                 host.readiness.first { it is ModelHost.Readiness.Ready }
                 send(prompt, launch.attachments())
             }
@@ -490,6 +497,9 @@ open class ChatViewModel(
 
     companion object {
         const val MAX_TOOL_STEPS = 6
+
+        /** How long `--cavchat-update=1` waits for the runtime to say the model has an update. */
+        const val LAUNCH_UPDATE_WAIT_MS = 30_000L
 
         fun acceleratorLabel(a: Accelerator) = when (a) {
             Accelerator.Auto -> "Auto"

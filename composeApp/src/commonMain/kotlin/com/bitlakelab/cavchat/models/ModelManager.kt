@@ -481,10 +481,12 @@ class ModelManager(
 
         /**
          * The version an installed model is at: the shared runtime gives it (`v2`); the embedded
-         * one names the model by the reference it resolved (`gemma-4-e4b-it@v2#…`).
+         * one names the model by the reference it resolved (`gemma-4-e4b-it@v2#…`), and a catalog
+         * v5 model by its id with the catalog's version beside it.
          */
         fun versionOf(i: InstalledModel): String =
-            UnifiedCatalog.versionOf(i.model)
+            i.catalogVersion?.let { "v$it" }
+                ?: UnifiedCatalog.versionOf(i.model)
                 ?: i.manifestId.takeIf { it.matches(Regex("v\\d+")) }
                 // catalog v5 numbers versions (`1`); the runtime may say so as a bare number
                 ?: i.manifestId.takeIf { it.matches(Regex("\\d+")) }?.let { "v$it" }
