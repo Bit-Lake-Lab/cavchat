@@ -17,6 +17,9 @@ import kotlinx.serialization.json.Json
 /** JSON as the CavChat Cloud API and Firebase speak it: unknown fields are ignored. */
 internal val AccountJson = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
 
+/** The computer list: a field one computer leaves null takes its default instead of hiding every computer. */
+private val HostListJson = Json(AccountJson) { coerceInputValues = true }
+
 /** The device object of the contract: what the account page shows for this installation. */
 @Serializable
 data class DeviceInfo(
@@ -106,7 +109,7 @@ class CloudApi(
 
     /** The account's computers running CavCode with remote on (cavchat-cloud docs/API.md). */
     suspend fun remoteHosts(auth: CloudAuth): List<com.bitlakelab.cavchat.cavcode.RemoteHost> =
-        AccountJson.decodeFromString(
+        HostListJson.decodeFromString(
             com.bitlakelab.cavchat.cavcode.RemoteHostList.serializer(),
             call(HttpMethod.Get, "/v1/remote/hosts", auth.idToken, auth.sessionId, null),
         ).hosts
