@@ -126,10 +126,11 @@ object InstallErrors {
         return when (code) {
             NO_SPACE -> {
                 val need = bytesNeeded ?: bytesIn(message)
+                val free = bytesFree ?: freeIn(message)
                 Problem(
                     if (need != null) {
                         "Not enough free space: installing it needs ${formatBytes(need)} free" +
-                            (bytesFree?.let { ", and ${formatBytes(it)} is free" } ?: "") + ". Free some space and try again."
+                            (free?.let { ", and ${formatBytes(it)} is free" } ?: "") + ". Free some space and try again."
                     } else "Not enough free space on this device to install it. Free some space and try again.",
                     Action.Retry,
                 )
@@ -170,10 +171,26 @@ object InstallErrors {
     }
 
     fun describe(t: Throwable, entry: CatalogEntry? = null): Problem = when (t) {
-        is InstallFailure -> describe(t.code, t.message.orEmpty(), entry, t.bytesNeeded, t.bytesFree, t.reason)
-        is CavsMeshException -> describe(t.code, t.message.orEmpty(), entry)
+        is InstallFailure -> describe(codeOf(t.code, t.message.orEmpty()), t.message.orEmpty(), entry, t.bytesNeeded, t.bytesFree, t.reason)
+        is CavsMeshException -> t.message.orEmpty().let { m ->
+            val code = codeOf(t.code, m)
+            describe(code, m, entry, reason = if (code == UNSUPPORTED) reasonIn(m) else null)
+        }
         else -> Problem(t.message ?: t::class.simpleName ?: "failed", Action.Retry)
     }
+
+    /** SOURCES.md §10's codes. */
+    val CODES = setOf(
+        NO_SPACE, DIGEST, CONVERT_MISMATCH, SOURCE_UNREACHABLE, SOURCE_GONE, CATALOG_SIGNATURE,
+        CATALOG_ROLLBACK, FORMAT_NEWER, ENGINE_TOO_OLD, UNSUPPORTED,
+    )
+
+    /**
+     * The §10 code of an error: [code] when it is one, else the one its [message] starts a
+     * sentence with (`MESH-E-NO-SPACE: needs …`), as the runtime writes them under a broader code.
+     */
+    fun codeOf(code: String?, message: String): String? =
+        code?.takeIf { it in CODES } ?: CODES.firstOrNull { "$it:" in message } ?: code
 
     /** Whether an install that failed with [code] should go on by itself the next time the app starts. */
     fun resumable(code: String?): Boolean = code == SOURCE_UNREACHABLE || code == "source_unreachable"
@@ -181,4 +198,12 @@ object InstallErrors {
     /** A byte count in a runtime's message ("needs 1234567 bytes"), for runtimes that give no field. */
     internal fun bytesIn(message: String): Long? =
         Regex("""(\d{4,})\s*bytes""").find(message)?.groupValues?.get(1)?.toLongOrNull()
+
+    /** The free bytes a runtime's message gives ("needs N bytes free, M available"). */
+    internal fun freeIn(message: String): Long? =
+        Regex("""bytes free,\s*(\d+)""").find(message)?.groupValues?.get(1)?.toLongOrNull()
+
+    /** What follows an `MESH-E-UNSUPPORTED:` in a runtime's message: why the engine refuses the model. */
+    internal fun reasonIn(message: String): String? =
+        message.substringAfter("$UNSUPPORTED:", "").trim().takeIf { it.isNotEmpty() }
 }
