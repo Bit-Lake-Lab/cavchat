@@ -127,6 +127,7 @@ private fun Screen(route: Route, nav: Navigator) {
         Route.Tools -> com.bitlakelab.cavchat.ui.tools.ToolsScreen(
             support = org.koin.mp.KoinPlatform.getKoin().getOrNull<com.bitlakelab.cavchat.tools.ToolsSupport>(),
             onOpenConverter = { nav.go(Route.Converter) },
+            onOpenEsp32 = { nav.go(Route.Esp32) },
             onBack = nav::back,
         )
         Route.Converter -> {
@@ -134,7 +135,14 @@ private fun Screen(route: Route, nav: Navigator) {
             val converter = support?.converter
             // without a converter (a phone, a build without CAVS Mesh) the Tools page says why
             if (converter != null) com.bitlakelab.cavchat.ui.tools.ConverterScreen(converter, onBack = nav::back)
-            else com.bitlakelab.cavchat.ui.tools.ToolsScreen(support, onOpenConverter = {}, onBack = nav::back)
+            else com.bitlakelab.cavchat.ui.tools.ToolsScreen(support, onOpenConverter = {}, onOpenEsp32 = {}, onBack = nav::back)
+        }
+        Route.Esp32 -> {
+            val support = org.koin.mp.KoinPlatform.getKoin().getOrNull<com.bitlakelab.cavchat.tools.ToolsSupport>()
+            val esp32 = support?.esp32
+            // without the ESP32 tool (a phone, a build that does not carry it) the Tools page says why
+            if (esp32 != null) com.bitlakelab.cavchat.ui.tools.Esp32Screen(esp32, onBack = nav::back)
+            else com.bitlakelab.cavchat.ui.tools.ToolsScreen(support, onOpenConverter = {}, onOpenEsp32 = {}, onBack = nav::back)
         }
     }
 }

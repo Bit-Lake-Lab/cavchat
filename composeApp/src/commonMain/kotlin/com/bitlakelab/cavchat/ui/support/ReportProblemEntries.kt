@@ -36,6 +36,7 @@ fun reportScreen(route: Route?): String = when (route) {
     is Route.CavCodeSession -> "cavcode_session"
     Route.Tools -> "tools"
     Route.Converter -> "tools_converter"
+    Route.Esp32 -> "tools_esp32"
 }
 
 /** Settings › Help: a row that opens the form. Nothing when the build has no support key. */

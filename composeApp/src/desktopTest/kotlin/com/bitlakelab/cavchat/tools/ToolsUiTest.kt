@@ -31,6 +31,10 @@ import com.bitlakelab.cavchat.tools.converter.ConverterBackend
 import com.bitlakelab.cavchat.tools.converter.ModelConverter
 import com.bitlakelab.cavchat.tools.converter.ModelFormat
 import com.bitlakelab.cavchat.tools.converter.ModelSource
+import com.bitlakelab.cavchat.tools.esp32.Esp32Bundle
+import com.bitlakelab.cavchat.tools.esp32.Esp32Wizard
+import com.bitlakelab.cavchat.tools.esp32.HostOs
+import com.bitlakelab.cavchat.tools.esp32.SimulatedBoard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,6 +46,7 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Tools from the sidebar: the Tools page, and a conversion from the pick to the result. */
 @OptIn(ExperimentalTestApi::class)
@@ -94,6 +99,64 @@ class ToolsUiTest {
         assertEquals(listOf("/out"), backend.revealed)
         onNodeWithTag("converter-another").performScrollTo().performClick()
         onNodeWithTag("converter-drop").assertExists()
+    }
+
+    @Test
+    fun setsUpAnEsp32FromTheSidebar() = runComposeUiTest {
+        System.setProperty("cavchat.dataDir", Files.createTempDirectory("cavchat-tools-ui").toString())
+        // a blank board; the story holds after a few words until it is stopped
+        val board = SimulatedBoard(system = null, stepMs = 5, pauseStoryAfter = 8)
+        val wizard = Esp32Wizard(
+            Esp32Bundle(board, "/esp32/firmware", "/esp32/models", SimulatedBoard.FIRMWARE, HostOs.Mac),
+            CoroutineScope(SupervisorJob() + Dispatchers.Default), pollMs = 200,
+        )
+        initKoin(desktopModule, LaunchOptions(), fakeEngine(), module { single { ToolsSupport(null, wizard) } })
+        val owner = object : ViewModelStoreOwner, LifecycleOwner {
+            override val viewModelStore = ViewModelStore()
+            val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+            override val lifecycle: Lifecycle get() = registry
+        }
+        setContent { CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner) { App() } }
+        fun waitFor(tag: String) = waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+
+        onNodeWithTag("nav-tools").performClick()
+        // this build has no converter: its card says so
+        onNodeWithText("CAVS Mesh isn't in this build.").assertExists()
+        onNodeWithTag("tool-esp32-open").performClick()
+
+        // found on USB, looked at, and the system is the one step to take
+        waitFor("esp32-install-system")
+        onNodeWithTag("esp32-install-system").performScrollTo().performClick()
+        waitFor("esp32-model-quijote-260k")
+        assertTrue(board.calls.any { (args, _) -> args.first() == "flash" && "--erase-all" in args })
+
+        onNodeWithTag("esp32-model-stories260K").performScrollTo().performClick()
+        onNodeWithTag("esp32-install-model").performScrollTo().performClick()
+        waitFor("esp32-write")
+        assertEquals("stories260K", board.running)
+
+        onNodeWithTag("esp32-write").performScrollTo().performClick()
+        waitFor("esp32-stop")
+        waitUntil(timeoutMillis = 10_000) { wizard.state.value.story?.text?.length ?: 0 > 20 }
+        onNodeWithTag("esp32-stop").performScrollTo().performClick()
+        waitFor("esp32-stats")
+        onNodeWithText("stopped", substring = true).assertExists()
+
+        // the board's own network password stays hidden until asked
+        onNodeWithTag("esp32-ap-password").performScrollTo()
+        onNodeWithText("cavchat-8421").assertDoesNotExist()
+        onNodeWithTag("esp32-ap-password-reveal").performClick()
+        onNodeWithText("cavchat-8421").assertExists()
+
+        // Wi-Fi: scan, pick, join; the password goes to the tool's stdin
+        onNodeWithTag("esp32-wifi").performScrollTo().performClick()
+        waitFor("esp32-network-Casa")
+        onNodeWithTag("esp32-network-Casa").performClick()
+        onNodeWithTag("esp32-wifi-password").performTextReplacement("secret")
+        onNodeWithTag("esp32-wifi-join").performClick()
+        waitUntil(timeoutMillis = 10_000) { wizard.state.value.wifi == null }
+        assertEquals("Casa", board.joined)
+        assertEquals("secret", board.calls.last { (args, _) -> "--ssid" in args }.second)
     }
 
     private class UiBackend : ConverterBackend {

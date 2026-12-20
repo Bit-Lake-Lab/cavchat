@@ -187,7 +187,8 @@ speaking. `--cavchat-dictate=<wav>` feeds a file to the dictation button for scr
 
 ### Tools (desktop)
 
-`Route.Tools` is a page of cards, one per tool (`ui/tools/ToolsScreen.kt`), with room for more.
+`Route.Tools` is a page of cards, one per tool (`ui/tools/ToolsScreen.kt`): the model converter
+and the ESP32 board, with room for more.
 Only the desktop module provides `tools/ToolsSupport`; without it (Android, iOS) the sidebar has
 no Tools and the routes say the tools are on the computer. The tools live as long as the app,
 not as long as a screen: a conversion goes on while the user is in the chat.
@@ -217,9 +218,42 @@ computer's side:
   (`ImportCommand.explain`) with `import`'s stderr behind "Show details". Converted models are
   not added to the chat's model list.
 
+**ESP32** (`tools/esp32`). The board is driven through `iag-esp32 --json`, the tool the app ships,
+exactly as its contract says (iagallery-esp32
+[`docs/APP.md`](https://github.com/orelvis15/iagallery-esp32/blob/main/docs/APP.md), contract 1):
+NDJSON events on stdout (`Esp32Json`; unknown fields and events are ignored), stderr kept for
+"Show details", an `error` event and a non-zero exit when a command fails.
+
+- `Esp32Wizard` is the state machine behind the four steps (connect, system, model, try): the
+  step and the board's look follow from what the board said (`probe`, `models`, `status`), not
+  from a history. One command at a time runs on the port (a mutex); only `ports --json`, which
+  opens nothing, runs beside it, every 1.5 s while the screen is shown. A port missing from two
+  looks in a row is an unplugged board: the command that ran is stopped and the wizard waits for
+  it. Every command can be cancelled; a story is stopped with a `stop` line on stdin, as the
+  contract asks. A Wi-Fi password is the first line of `wifi --ssid … --password-stdin`'s stdin,
+  never an argument.
+- Commands: `probe`; `flash --firmware <bundle> [--erase-all]` (all of it erased when the board
+  ran something else, an update otherwise); `models --hub <bundle>`; `install <id> --hub <bundle>
+  [--erase]` (`--erase` on an empty store), or `use <id>` for a model the store holds whole;
+  `ask -- <prompt>`; `wifi --scan|--ssid|--off|--ap`; `reboot`; `erase`. Error codes become a
+  title and what to do (`Esp32Wizard.explain`), with hints for the computer's OS.
+- `SimulatedBoard` answers as the tool and a board do; the wizard's tests (fresh board, update,
+  no board, port busy, unplugged mid-flash, cancel, a story and its stop, Wi-Fi) and the snapshot
+  scenes run on it. `Esp32ProcessTest` runs the process side on a stand-in script, and
+  `Esp32RealBoardTest` a real board (`CAVCHAT_ESP32_PORT`, `CAVCHAT_ESP32_DIR`).
+- Bundling: `composeApp/esp32.json` pins the tool per target, the firmware files and the ESP32
+  hub's static copy, with sha256 and size (copied verbatim from `<dist>/<commit>/esp32.json`).
+  `prepareEsp32Desktop` takes them from `-Pcavchat.esp32.dist` (default
+  `/Volumes/Data/cavcode-dist/esp32`), checks them and lays them out in the app's resources as
+  the contract's `esp32/` (`iag-esp32`, `firmware/`, `models/`); without a pin it lays out
+  nothing and the ESP32 card says the tool isn't in this build. `BuildConfig.ESP32_SHA256` is
+  the tool's hash for this OS: `BundledEsp32` runs a private copy that hashes to it (as
+  `BundledP2p` does), and packaging fails if it changes the tool's bytes. A debug build can use
+  another bundle or dist folder named by `CAVCHAT_ESP32_DIR`.
+
 ### Launch options
 
-`Launch.kt`: `--cavchat-route` (`tools`, `tools:converter` among the routes), `--cavchat-model`, `--cavchat-prompt`, `--cavchat-download`,
+`Launch.kt`: `--cavchat-route` (`tools`, `tools:converter`, `tools:esp32` among the routes), `--cavchat-model`, `--cavchat-prompt`, `--cavchat-download`,
 `--cavchat-source` as launch arguments (desktop, iOS) or intent extras / `cavchat://open?...`
 (Android). They set the first back stack and hand the prompt, once, to the chat. With
 `--cavchat-catalog`, a launch download waits until that catalog is loaded

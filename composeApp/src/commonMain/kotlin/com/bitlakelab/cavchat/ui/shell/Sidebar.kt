@@ -147,7 +147,7 @@ fun Sidebar(nav: Navigator, shell: ShellController, modifier: Modifier = Modifie
         if (tools) {
             SidebarRow(
                 "Tools", Icons.Outlined.Handyman,
-                selected = top == Route.Tools || top == Route.Converter,
+                selected = top == Route.Tools || top == Route.Converter || top == Route.Esp32,
                 onClick = { go(Route.Tools) }, modifier = Modifier.testTag("nav-tools"),
             )
         }

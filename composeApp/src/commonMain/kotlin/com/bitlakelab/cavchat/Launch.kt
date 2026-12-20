@@ -120,7 +120,7 @@ class LaunchRequests(options: LaunchOptions = LaunchOptions()) {
 
 object Routes {
     /**
-     * `home`, `settings`, `skills`, `cavcode[:<host>[:<session>]]`, `tools[:converter]`.
+     * `home`, `settings`, `skills`, `cavcode[:<host>[:<session>]]`, `tools[:converter|:esp32]`.
      * `task:llm_chat[:<model>]` (the former feature routes, still used by scripts) opens the chat.
      */
     fun parse(name: String): Route? {
@@ -137,6 +137,7 @@ object Routes {
             "tools" -> when (arg) {
                 null -> Route.Tools
                 "converter" -> Route.Converter
+                "esp32" -> Route.Esp32
                 else -> null
             }
             else -> null
@@ -154,7 +155,7 @@ object Routes {
         Route.Skills -> listOf(Route.Home, Route.Settings, route)
         is Route.CavCodeHost -> listOf(Route.Home, Route.CavCode, route)
         is Route.CavCodeSession -> listOf(Route.Home, Route.CavCode, Route.CavCodeHost(route.hostId), route)
-        Route.Converter -> listOf(Route.Home, Route.Tools, route)
+        Route.Converter, Route.Esp32 -> listOf(Route.Home, Route.Tools, route)
         else -> listOf(Route.Home, route)
     }
 }

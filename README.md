@@ -13,7 +13,7 @@ Status: in development. The plan, the feature map and the comparison method are 
 
 Chat is the home screen, as in the big chat apps: the chat has no separate tools (no
 Prompt Lab or Ask Image beside it). On a computer a Tools section sits beside it for what is not a
-chat: converting a model. A sidebar (a drawer on phones) holds new chat, search, CavCode, Tools
+chat: converting a model, and putting a tiny model on an ESP32. A sidebar (a drawer on phones) holds new chat, search, CavCode, Tools
 (desktop), the chat history grouped by date with pin, rename and delete, and the account at its foot: signed out, "Sign in" opens a menu with sign in
 (Google or Apple) and Settings; signed in, the user's picture (or initial) and name open a menu
 with Settings, the account's devices and sign out. The model's name in the top bar opens the
@@ -33,6 +33,7 @@ the current interface are the `00-ui-*` files in [docs/screenshots](docs/screens
 | Voice | dictation into the chat and read-aloud of answers: the platform's engines (Android's recognizer and TextToSpeech, iOS's Speech framework and AVSpeechSynthesizer, macOS `say`) or the catalog's speech models |
 | CavCode | the account's computers running [CavCode](https://cavchat.bitlakelab.com) with remote on: their projects and sessions, followed live and steered from this device (prompts, permissions, questions, stop); end-to-end encrypted: [CavCode](#cavcode) |
 | Tools (desktop) | a page of tools beside the chat, one card each; not on phones |
+| ESP32 board | Tools › ESP32: an ESP32 on USB, drawn as it is (unplugged, connected, working, ready), and four steps with one button each: connect (found by itself; hints for a cable that only charges, a port another program holds, drivers on Windows, `dialout` on Linux), install or update CavChat's system, add a model from the ESP32 catalog the app carries (progress, resumes after a cut), try it (a story written token by token, Stop, tokens per second). The board's details (firmware, model, memory, store, Wi-Fi with its network's password hidden until asked), Wi-Fi (scan and join; the password goes to the tool's stdin), restart and erase models. Through the `iag-esp32` tool the app ships (iagallery-esp32 `docs/APP.md`) |
 | Model converter | Tools › Model converter: a Hugging Face or MLX folder, a GGUF, a PyTorch folder, a nanoGPT `ckpt.pt` or a llama2.c `.bin` (picked or dropped) made a CAVS DB model by the `cavs-mesh` the app ships: what it is at a glance (format, size, architecture, precision), a name, the precision in plain words (same, 4-bit, 8-bit, 16-bit, or any llama.cpp type), where to keep it (a CAVS DB repository, `Documents/CavChat/Converted` by default, remembered), progress by phase with cancel, then the size before and after, where it is and the command that runs it |
 
 The tools ported from Google AI Edge Gallery (Prompt Lab, Ask Image, Audio Scribe, Agent Skills,
@@ -48,6 +49,7 @@ Mobile Actions and Tiny Garden still show in the history and open in the chat.
 | `composeApp/` | the Compose Multiplatform app: `commonMain` (the app), `androidMain`, `iosMain`, `desktopMain` (thin platform code) |
 | `composeApp/src/sdkShim/` | the SDK's types without a runtime, compiled in when `cavchat.sdk=shim` |
 | `composeApp/mesh.json` | the `cavs-mesh` binary the desktop app ships, pinned per target (version, commit, API level, sha256) |
+| `composeApp/esp32.json` | the ESP32 tool, firmware and models Tools › ESP32 ships, pinned with sha256 (copied verbatim from the tool's dist); without it the build has no ESP32 tool |
 | `composeApp/p2p.json` | the `cavchat-p2p` engine the apps ship (desktop sidecar per target, Android `.so` per ABI, iOS static library and header), pinned with sha256 |
 | `iosApp/` | the Xcode project that hosts the Compose framework |
 | `models/` | the model catalog and the CAVS DB repository scripts (models track) |
@@ -77,7 +79,8 @@ Desktop screens can be rendered without a window:
 `CAVCHAT_DATA_DIR=/tmp/cavchat ./gradlew :composeApp:snapshot --args="/tmp/shots 1100x820 home settings"`
 (`--open=<conversation id>` opens a saved chat; below 1260 px wide, 840 dp at the tool's density of 1.5, it renders the phone layout).
 A Tools route takes a scene after `@`, the tool on a stand-in stopped in that state:
-`tools@home`, `tools:converter@empty|options|progress|result|error`.
+`tools@home`, `tools:converter@empty|options|progress|result|error`,
+`tools:esp32@noboard|busy|blank|flashing|models|installing|story|wifi` (a simulated board).
 With launch options and `--wait=<seconds>` it runs the chat first, with the real runtime:
 
 ```sh
@@ -116,7 +119,7 @@ the same everywhere:
 
 | key | value |
 |---|---|
-| `route` | `home` (the chat), `settings`, `cavcode[:<host>[:<session>]]`, `tools[:converter]` (desktop); `task:llm_chat[:<model>]`, the former feature route, opens the chat with that model |
+| `route` | `home` (the chat), `settings`, `cavcode[:<host>[:<session>]]`, `tools[:converter|:esp32]` (desktop); `task:llm_chat[:<model>]`, the former feature route, opens the chat with that model |
 | `model` | the chat's model (a catalog id) |
 | `prompt` | sent once to the chat, when its model is ready |
 | `download` | `1`: download the chat's model first |
@@ -181,6 +184,10 @@ is downloaded or removed for both, and each app shows the other's downloads as t
   `/Volumes/Data/cavcode-dist/mesh`, `<commit>/<target>/cavs-mesh`), checks its sha256 and puts it
   in the app's resources. `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a binary (and
   `CAVCHAT_MESH_API` to its API level).
+- Tools › ESP32 carries `iag-esp32`, the firmware it installs and the ESP32 models, pinned in
+  `composeApp/esp32.json`; the build (`prepareEsp32Desktop`) takes them from
+  `-Pcavchat.esp32.dist` (default `/Volumes/Data/cavcode-dist/esp32`, `<commit>/<file>`) and
+  checks their sha256. Under `gradle run`, `CAVCHAT_ESP32_DIR` names a bundle or a dist folder.
 - The catalog comes from our backend (`https://cavchat-api.bitlakelab.com/v1/models/catalog`,
   signed; cavchat-cloud `docs/SOURCES.md`) when the serve the app ships has model sources (its
   `mesh.json` pin lists `features: ["sources"]`): models are downloaded from their publishers
