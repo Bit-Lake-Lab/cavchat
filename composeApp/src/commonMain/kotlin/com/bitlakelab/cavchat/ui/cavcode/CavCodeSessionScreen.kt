@@ -85,6 +85,8 @@ import com.bitlakelab.cavchat.ui.chat.TypingDots
 import com.bitlakelab.cavchat.ui.chat.rememberFollowBottom
 import com.bitlakelab.cavchat.ui.common.EmptyState
 import com.bitlakelab.cavchat.ui.common.GalleryTopBar
+import com.bitlakelab.cavchat.ui.common.LongTextMore
+import com.bitlakelab.cavchat.ui.common.rememberShownText
 import com.bitlakelab.cavchat.ui.markdown.MarkdownView
 import com.bitlakelab.cavchat.ui.theme.CodeStyle
 import kotlinx.serialization.json.JsonElement
@@ -231,7 +233,10 @@ private fun MessageItem(m: Message, streaming: Boolean, live: Boolean) {
 private fun UserBubble(text: String, footer: (@Composable () -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().testTag("cavcode-user"), horizontalAlignment = Alignment.End) {
         Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.widthIn(max = 560.dp)) {
-            SelectionContainer { Text(text, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge) }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                SelectionContainer { Text(rememberShownText(text), style = MaterialTheme.typography.bodyLarge) }
+                LongTextMore(text, style = MaterialTheme.typography.bodyLarge)
+            }
         }
         footer?.invoke()
     }
@@ -256,7 +261,11 @@ private fun Assistant(m: Message, streaming: Boolean, live: Boolean) {
             when (part.type) {
                 "reasoning" -> part.text?.takeIf { it.isNotBlank() }?.let { ThinkingSection(m.id + ":" + i, it) }
                 "text" -> part.text?.takeIf { it.isNotEmpty() }?.let {
-                    SelectionContainer { MarkdownView(it, Modifier.fillMaxWidth(), streaming = streaming && i == lastText && i == m.content.lastIndex) }
+                    val shown = rememberShownText(it)
+                    SelectionContainer {
+                        MarkdownView(shown, Modifier.fillMaxWidth(), streaming = streaming && i == lastText && i == m.content.lastIndex && shown.length == it.length)
+                    }
+                    LongTextMore(it)
                 }
                 "tool" -> Tool(part, live)
             }

@@ -102,6 +102,8 @@ import com.bitlakelab.cavchat.feature.chat.ToolCallRecord
 import com.bitlakelab.cavchat.platform.rememberClipboard
 import com.bitlakelab.cavchat.platform.rememberTextSharer
 import com.bitlakelab.cavchat.ui.common.EnterSendTextField
+import com.bitlakelab.cavchat.ui.common.LongTextMore
+import com.bitlakelab.cavchat.ui.common.rememberShownText
 import com.bitlakelab.cavchat.ui.common.touchFirst
 import com.bitlakelab.cavchat.ui.markdown.MarkdownView
 import com.bitlakelab.cavchat.ui.theme.CodeStyle
@@ -232,8 +234,9 @@ private fun UserMessage(
                 shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 modifier = Modifier.widthIn(max = 560.dp),
             ) {
-                SelectionContainer {
-                    Text(m.text, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge)
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    SelectionContainer { Text(rememberShownText(m.text), style = MaterialTheme.typography.bodyLarge) }
+                    LongTextMore(m.text, style = MaterialTheme.typography.bodyLarge)
                 }
             }
             // copy and edit: under the last message on touch screens, on hover elsewhere
@@ -333,7 +336,11 @@ private fun AssistantMessage(
         m.reasoning?.takeIf { it.isNotBlank() }?.let { ThinkingSection(m.id, it) }
         when {
             m.text.isEmpty() && streaming && m.toolCalls.isEmpty() -> TypingDots()
-            m.text.isNotEmpty() -> SelectionContainer { MarkdownView(m.text, Modifier.fillMaxWidth(), streaming = streaming) }
+            m.text.isNotEmpty() -> {
+                val shown = rememberShownText(m.text)
+                SelectionContainer { MarkdownView(shown, Modifier.fillMaxWidth(), streaming = streaming && shown.length == m.text.length) }
+                LongTextMore(m.text)
+            }
         }
         if (m.toolCalls.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -393,11 +400,11 @@ internal fun ThinkingSection(id: String, thoughts: String) {
         AnimatedVisibility(open) {
             Row(Modifier.height(IntrinsicSize.Min).padding(top = 4.dp, start = 6.dp)) {
                 Box(Modifier.width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
-                SelectionContainer {
-                    Text(
-                        thoughts, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 12.dp),
-                    )
+                Column(Modifier.padding(start = 12.dp)) {
+                    SelectionContainer {
+                        Text(rememberShownText(thoughts), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    LongTextMore(thoughts)
                 }
             }
         }
