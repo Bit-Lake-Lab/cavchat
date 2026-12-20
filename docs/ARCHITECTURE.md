@@ -92,6 +92,13 @@ Audio Scribe, Agent Skills, Mobile Actions, Tiny Garden) stay in their folders u
 - **Per-model settings.** The configuration dialog (max tokens, top-K, top-P, temperature,
   accelerator, thinking when the model has the `thinking` capability, system prompt) writes
   `ModelConfig` per model id into the settings; changing the accelerator reloads the model.
+- **GPU fallback** (phones, where the app picks the device). A model the GPU fails under, while
+  loading or answering, is loaded again on the CPU and stays there until the app restarts
+  ("Switched to the CPU"). These count as the GPU failing: the native engine's "the GPU failed: …",
+  an error naming the GPU, or a panic in the runtime (MESH-E-INTERNAL) that isn't an I/O error.
+  A failure of the install (resolve, download, verify, convert, check, cleanup) is reported as the
+  install's. `ModelManager.prepare` readies a model once at a time: an update asked for while the
+  chat readies the same model starts when that ends, so two installs never write one download.
 - **Messages.** The app's own Markdown parser and renderer (`ui/markdown`: headings, lists,
   emphasis, links, inline and fenced code with a copy button, tables, quotes; an unclosed marker
   in a streaming answer styles the rest instead of showing), collapsible thinking, tool calls as
