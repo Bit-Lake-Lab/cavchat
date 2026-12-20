@@ -126,8 +126,16 @@ class SourcesPickerUiTest {
             val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
             override val lifecycle: Lifecycle get() = registry
         }
+        // links the app opens, kept here rather than opened in a browser
+        val opened = CopyOnWriteArrayList<String>()
+        val links = object : androidx.compose.ui.platform.UriHandler {
+            override fun openUri(uri: String) { opened += uri }
+        }
         setContent {
-            CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner) { App() }
+            CompositionLocalProvider(
+                LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner,
+                androidx.compose.ui.platform.LocalUriHandler provides links,
+            ) { App() }
         }
         waitUntil(timeoutMillis = 10_000) { exists("model-selector") }
         waitUntil(timeoutMillis = 10_000) { manager.runtime.value.sources }
@@ -165,6 +173,10 @@ class SourcesPickerUiTest {
         shot("sources-license")
         onNodeWithTag("license-close").performClick()
         waitUntil(timeoutMillis = 5_000) { !exists("license-dialog") }
+        // a publisher that ships no licence file (most Hugging Face repositories): the terms open
+        onNodeWithTag("license-gemma-3-4b-it").performClick()
+        waitUntil(timeoutMillis = 5_000) { opened.isNotEmpty() && !exists("license-dialog") }
+        assertTrue(opened.single() == "https://ai.google.dev/gemma/terms", opened.toString())
 
         // an install shows its steps, from where, and how far
         onNodeWithTag("get-qwen3-0.6b").performClick()

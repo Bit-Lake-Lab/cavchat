@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import java.io.File
 import java.security.SecureRandom
@@ -75,6 +76,9 @@ class ProcessLauncher : ServeLauncher {
  * - a live serve with [requiredApi] or more is used, whatever its version: never downgraded;
  * - one with less is replaced by this app's binary when that one serves a higher level and the
  *   live one is idle (no pull, nothing loading, no stream open but `/v1/events`);
+ * - so is one at this app's level that lacks a feature this app's binary has (`sources`: models
+ *   from their publishers), when idle: an older build of the same level would otherwise keep
+ *   running for as long as an app holds its events open;
  * - otherwise it is used for what it supports, and [upgrade] tries again later.
  */
 class ServeLocator(
@@ -127,14 +131,16 @@ class ServeLocator(
             val status = status(live)
             val api = maxOf(live.api, status?.int("api") ?: 0)
             val found = live.copy(api = api)
-            if (api >= requiredApi) return found
             val own = binary()
-            if (own == null || own.api <= api) return found
+            val lacking = if (status != null && own != null && own.api >= api) own.features - featuresOf(status) else emptySet()
+            if (api >= requiredApi && lacking.isEmpty()) return found
+            if (own == null || (own.api <= api && lacking.isEmpty())) return found
             if (status == null || !isIdle(status)) {
                 log("the model runtime (${found.version}, API $api) is busy; using it until it is idle")
                 return found
             }
-            log("replacing the model runtime ${found.version} (API $api) with ${own.version} (API ${own.api})")
+            val why = if (lacking.isEmpty()) "" else ", which adds ${lacking.sorted().joinToString()}"
+            log("replacing the model runtime ${found.version} (API $api) with ${own.version} (API ${own.api}$why)")
             stop(found)
         }
         return start()
@@ -215,6 +221,10 @@ class ServeLocator(
             val streams = (status["streams"] as? JsonPrimitive)?.intOrNull ?: 0
             return pulls.isNullOrEmpty() && loadingNone && streams == 0
         }
+
+        /** What `/v1/status` says serve can do (`features`; none before model sources). */
+        fun featuresOf(status: JsonObject): Set<String> =
+            (status["features"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.toSet()
 
         private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
 

@@ -39,17 +39,24 @@ fun licenseLabel(e: CatalogEntry): String = e.license?.id?.takeIf { it.isNotBlan
 /**
  * [entry]'s licence: its name and link from the catalog, and the text its publisher ships with
  * the model (the Ollama licence layer, the Hugging Face licence file), which [load] reads through
- * the runtime. A runtime that cannot read it leaves the name and the link.
+ * the runtime. Most Hugging Face repositories ship no licence file: then the catalog's
+ * `license_url` opens in the browser instead, and the dialog closes. With neither, the dialog
+ * says so.
  */
 @Composable
 fun LicenseDialog(entry: CatalogEntry, load: suspend (CatalogEntry) -> String?, onDismiss: () -> Unit) {
     var text by remember(entry.id) { mutableStateOf<String?>(null) }
     var loading by remember(entry.id) { mutableStateOf(true) }
+    val uri = LocalUriHandler.current
     LaunchedEffect(entry.id) {
         text = runCatching { load(entry) }.getOrNull()
         loading = false
+        val url = entry.license?.url
+        if (text == null && url != null) {
+            runCatching { uri.openUri(url) }
+            onDismiss()
+        }
     }
-    val uri = LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.Gavel, null) },

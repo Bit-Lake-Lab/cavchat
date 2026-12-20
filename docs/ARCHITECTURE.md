@@ -29,7 +29,8 @@
   that one.
 - **The desktop shares its models with CavCode.** `engine/serve` (desktopMain) finds the
   computer's `cavs-mesh serve` through `<runtime folder>/serve.json` or starts the binary the app
-  ships (`ServeLocator`: the API-level rule, idle = no pull, nothing loading, no stream), and
+  ships (`ServeLocator`: the API-level rule, plus replacing an idle serve of the same level that lacks a
+  feature of the app's binary; idle = no pull, nothing loading, no stream), and
   `ServeMeshClient` does every model call over its HTTP API: catalog, pulls (SSE, cancel =
   `DELETE`), removal, chat (text, images, `input_audio`), transcription, speech, status.
   `/v1/events` feeds `ModelManager`, so downloads and removals made by CavCode show at once. The

@@ -33,7 +33,9 @@ object BundledMesh {
         val f = File(dir, fileName(property("os.name").orEmpty())).takeIf { it.isFile } ?: return null
         val pin = pin(File(dir, PIN_FILE))
         val version = pin?.version ?: "unknown"
-        return MeshBinary(executable(f, version, spare), version, pin?.api ?: 0, pin?.features.orEmpty())
+        // the commit tells two builds of one version apart: the copy is made again for a new one
+        val build = listOfNotNull(version, pin?.commit).joinToString("-")
+        return MeshBinary(executable(f, build, spare), version, pin?.api ?: 0, pin?.features.orEmpty())
     }
 
     /**
@@ -53,13 +55,13 @@ object BundledMesh {
         return copy
     }
 
-    private class Pin(val version: String, val api: Int, val features: Set<String>)
+    private class Pin(val version: String, val commit: String?, val api: Int, val features: Set<String>)
 
     /** `{"version", "commit", "api", "features"}`: the version, the API level and the features. */
     private fun pin(file: File): Pin? = runCatching {
         val o = Json.parseToJsonElement(file.readText()) as JsonObject
         val features = (o["features"] as? kotlinx.serialization.json.JsonArray).orEmpty()
             .mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.toSet()
-        Pin(o.str("version") ?: "unknown", o.int("api") ?: 0, features)
+        Pin(o.str("version") ?: "unknown", o.str("commit"), o.int("api") ?: 0, features)
     }.getOrNull()
 }
