@@ -117,7 +117,7 @@ class SourcesPickerUiTest {
         System.setProperty("cavchat.dataDir", dir)
         // the runtime serves the last good copy it kept
         val catalogFile = File(dir, "test-catalog.json").apply { writeText(SOURCES_CATALOG.replace("\"serial\": 42", "\"serial\": 42, \"offline\": true")) }
-        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.absolutePath}"}""")
+        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.invariantSeparatorsPath}"}""")
         val runtime = SourcesUiRuntime()
         initKoin(desktopModule, LaunchOptions(), fakeEngine(runtime))
         val manager = KoinPlatform.getKoin().get<ModelManager>()

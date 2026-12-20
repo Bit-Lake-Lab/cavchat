@@ -11,7 +11,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
+import java.nio.file.FileSystems
 import java.nio.file.Files
+import java.nio.file.attribute.AclFileAttributeView
 import java.nio.file.attribute.PosixFilePermission
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -93,7 +95,7 @@ class AccountEndToEndTest {
         // the session is on disk, owner-only; no token there
         val file = File(dir, "account.json")
         assertTrue(file.isFile)
-        assertEquals(setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE), Files.getPosixFilePermissions(file.toPath()))
+        assertOwnerOnly(file)
         val session = server.fake { it.activeSessions().single() }
         assertTrue(session.id in file.readText())
         assertFalse("eyJ" in file.readText())
@@ -148,8 +150,19 @@ class AccountEndToEndTest {
         s.write("two")
         assertEquals("two", s.read())
         assertEquals(listOf("account.json"), f.parentFile.list()!!.toList())
-        assertEquals(setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE), Files.getPosixFilePermissions(f.toPath()))
+        assertOwnerOnly(f)
         s.clear()
         assertNull(s.read())
+    }
+
+    /** rw for the owner alone: POSIX modes, or on Windows an ACL that names only the owner. */
+    private fun assertOwnerOnly(f: File) {
+        val path = f.toPath()
+        if ("posix" in FileSystems.getDefault().supportedFileAttributeViews()) {
+            assertEquals(setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE), Files.getPosixFilePermissions(path))
+        } else {
+            val acl = Files.getFileAttributeView(path, AclFileAttributeView::class.java).acl
+            assertEquals(listOf(Files.getOwner(path)), acl.map { it.principal() })
+        }
     }
 }

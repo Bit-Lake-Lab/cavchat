@@ -118,7 +118,8 @@ class ToolsUiTest {
             override val lifecycle: Lifecycle get() = registry
         }
         setContent { CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner) { App() } }
-        fun waitFor(tag: String) = waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        // generous: the whole suite in parallel slows the simulated board down
+        fun waitFor(tag: String) = waitUntil(timeoutMillis = 30_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
 
         onNodeWithTag("nav-tools").performClick()
         // this build has no converter: its card says so
@@ -138,7 +139,7 @@ class ToolsUiTest {
 
         onNodeWithTag("esp32-write").performScrollTo().performClick()
         waitFor("esp32-stop")
-        waitUntil(timeoutMillis = 10_000) { wizard.state.value.story?.text?.length ?: 0 > 20 }
+        waitUntil(timeoutMillis = 30_000) { wizard.state.value.story?.text?.length ?: 0 > 20 }
         onNodeWithTag("esp32-stop").performScrollTo().performClick()
         waitFor("esp32-stats")
         onNodeWithText("stopped", substring = true).assertExists()

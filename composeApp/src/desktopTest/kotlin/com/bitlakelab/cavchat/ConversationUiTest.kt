@@ -30,6 +30,7 @@ import com.bitlakelab.cavchat.feature.chat.ConversationStore
 import com.bitlakelab.cavchat.platform.desktopModule
 import org.koin.core.context.stopKoin
 import org.koin.mp.KoinPlatform
+import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -53,6 +54,9 @@ class ConversationUiTest {
     fun sendRegenerateEditAndDelete() = runComposeUiTest {
         val dir = Files.createTempDirectory("cavchat-conversation").toString()
         System.setProperty("cavchat.dataDir", dir)
+        // the tests' catalog, not the live one: its default chat model fits any machine
+        val catalogFile = File(dir, "test-catalog.json").apply { writeText(PICKER_CATALOG) }
+        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.invariantSeparatorsPath}"}""")
         initKoin(desktopModule, LaunchOptions(), fakeEngine())
         val store = KoinPlatform.getKoin().get<ConversationStore>()
         val owner = object : ViewModelStoreOwner, LifecycleOwner {

@@ -2,15 +2,18 @@ package com.bitlakelab.cavchat
 
 import com.bitlakelab.cavchat.platform.DesktopDataDir
 import java.io.File
+import java.nio.file.FileSystems
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.Assume
 
 /** Every case runs in a temporary home: the real app-data folders are never looked at. */
 class DesktopDataDirTest {
+    private val posix = "posix" in FileSystems.getDefault().supportedFileAttributeViews()
     private val home: File = Files.createTempDirectory("cavchat-home").toFile()
     private val logs = mutableListOf<String>()
 
@@ -46,7 +49,8 @@ class DesktopDataDirTest {
         File(old, "settings.json").writeText("""{"theme":"dark"}""")
         File(old, "chats").mkdirs()
         File(old, "chats/one.json").writeText("hello")
-        val inode = Files.getAttribute(old.toPath(), "unix:ino")
+        // Windows has no inode to compare
+        val inode = if (posix) Files.getAttribute(old.toPath(), "unix:ino") else null
 
         val dir = resolve()
 
@@ -55,7 +59,7 @@ class DesktopDataDirTest {
         assertEquals("""{"theme":"dark"}""", File(dir, "settings.json").readText())
         assertEquals("hello", File(dir, "chats/one.json").readText())
         // a rename, not a copy: the directory is the same file system object
-        assertEquals(inode, Files.getAttribute(dir.toPath(), "unix:ino"))
+        if (posix) assertEquals(inode, Files.getAttribute(dir.toPath(), "unix:ino"))
         assertTrue(logs.single().startsWith("moved "))
     }
 
@@ -73,6 +77,8 @@ class DesktopDataDirTest {
 
     @Test
     fun aFailedMoveKeepsUsingTheOldFolder() {
+        // Windows ignores a folder's read-only flag: nothing there makes the rename fail
+        Assume.assumeTrue("posix", posix)
         val old = appSupport("IA Gallery").apply { mkdirs() }
         File(old, "settings.json").writeText("old")
         // The parent cannot be written: the rename fails.
