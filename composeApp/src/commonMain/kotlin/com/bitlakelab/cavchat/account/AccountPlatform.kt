@@ -58,9 +58,10 @@ data class AccountEndpoints(
     /**
      * A development or test environment: another account API than CavChat's, which only a
      * debuggable build can be pointed at ([resolve]). Loopback direct connections (a phone over
-     * `adb reverse`, an emulator, a host on this computer) are allowed only here.
+     * `adb reverse`, an emulator, a host on this computer) are allowed only here. The URLs are
+     * compared normalised: CavChat's API with a trailing slash or in capitals is still CavChat's.
      */
-    val isDevelopment: Boolean get() = api != API
+    val isDevelopment: Boolean get() = normalized(api) != API
 
     companion object {
         const val API = "https://cavchat-api.bitlakelab.com"
@@ -72,11 +73,20 @@ data class AccountEndpoints(
          * The defaults, or the launch options `account-api`, `account-web` and
          * `account-firebase` (one base for Identity Toolkit and Secure Token) where allowed.
          */
+        /** [url] without surrounding spaces or trailing slashes, its scheme and host in lower case. */
+        fun normalized(url: String): String {
+            val u = url.trim().trimEnd('/')
+            val scheme = u.indexOf("://")
+            if (scheme < 0) return u
+            val pathAt = u.indexOf('/', scheme + 3).let { if (it < 0) u.length else it }
+            return u.substring(0, pathAt).lowercase() + u.substring(pathAt)
+        }
+
         fun resolve(allowOverride: Boolean, values: Map<String, String>): AccountEndpoints {
             if (!allowOverride) return AccountEndpoints()
             val firebase = values["account-firebase"]?.takeIf { it.isNotBlank() }
             return AccountEndpoints(
-                api = values["account-api"]?.takeIf { it.isNotBlank() } ?: API,
+                api = values["account-api"]?.let(::normalized)?.takeIf { it.isNotBlank() } ?: API,
                 web = values["account-web"]?.takeIf { it.isNotBlank() } ?: WEB,
                 identityToolkit = firebase ?: IDENTITY_TOOLKIT,
                 secureToken = firebase ?: SECURE_TOKEN,

@@ -35,6 +35,9 @@ import org.koin.dsl.module
 
 val APP_SCOPE = named("appScope")
 
+/** Whether this run takes test overrides (a Boolean single, below). */
+val TEST_OVERRIDES = named("testOverrides")
+
 val appModule = module {
     single(APP_SCOPE) { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single { SettingsRepository(get()) }
@@ -108,6 +111,13 @@ val appModule = module {
             if (testSession != null && testToken != null) account.signInWith { testSession.signIn(testToken) }
         }
     }
+    // Test overrides: a debug build (allowsEndpointOverride is false in every release build)
+    // pointed at another account API than CavChat's by its launch options. Only then does the app
+    // trust the contract's test authority (DIRECT.md §5.2) or keep http:// iroh relays.
+    single(TEST_OVERRIDES) {
+        get<com.bitlakelab.cavchat.account.AccountPlatform>().allowsEndpointOverride &&
+            get<com.bitlakelab.cavchat.account.AccountEndpoints>().isDevelopment
+    }
     // The p2p engine (cavchat-p2p): started on first use by a direct connection, stopped on
     // sign-out with this device's key, which is kept per session (DIRECT.md §4, §5.1)
     single {
@@ -137,8 +147,8 @@ val appModule = module {
         val certStore = p.secureStore("p2p-cert")
         // a certificate without this installation's id is a previous install's (iOS keeps the Keychain)
         if (settings.settings.value.installationId.isBlank()) runCatching { certStore.clear() }
-        // the contract's test authority only for a debuggable build pointed at a development API (§5.2)
-        val trustTest = p.allowsEndpointOverride && get<com.bitlakelab.cavchat.account.AccountEndpoints>().isDevelopment
+        // the contract's test authority only with test overrides (§5.2)
+        val trustTest = get<Boolean>(TEST_OVERRIDES)
         val identity = com.bitlakelab.cavchat.cavcode.local.LocalIdentity(
             engine = engine,
             api = object : com.bitlakelab.cavchat.cavcode.local.CertificateApi {

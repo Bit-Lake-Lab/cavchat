@@ -25,8 +25,9 @@ class DesktopAccountPlatform(
     // The desktop app has no app of its own in Firebase: it uses the web app's key.
     override val firebaseApiKey: String = WEB_API_KEY
 
-    // Launch options only come from this machine's command line.
-    override val allowsEndpointOverride: Boolean = true
+    // Only a debug build (DesktopBuildConfig, set by the build: `gradle run`, never an installer)
+    // takes other servers, or a test token, from its launch options, as on Android and iOS.
+    override val allowsEndpointOverride: Boolean = com.bitlakelab.cavchat.DesktopBuildConfig.DEBUG
 
     override val secureStore: SecureStore = OwnerOnlyFileStore(File(dataDir, "account.json"))
 

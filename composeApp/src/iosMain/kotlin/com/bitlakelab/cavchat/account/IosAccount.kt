@@ -54,10 +54,12 @@ class IosAccountPlatform : AccountPlatform {
     override val firebaseHeaders: Map<String, String> =
         NSBundle.mainBundle.bundleIdentifier?.let { mapOf("X-Ios-Bundle-Identifier" to it) } ?: emptyMap()
 
-    // Only a debug build (its Kotlin framework built for debugging) takes other servers, or a
-    // test token, from its launch arguments, as on Android.
+    // Only a debug build takes other servers, or a test token, from its launch arguments, as on
+    // Android: the app built in Xcode's Debug configuration (`CavChatTestOverrides`, set from
+    // Config.xcconfig) with a Kotlin framework built for debugging. Either alone is not enough.
     @OptIn(kotlin.experimental.ExperimentalNativeApi::class)
-    override val allowsEndpointOverride: Boolean = kotlin.native.Platform.isDebugBinary
+    override val allowsEndpointOverride: Boolean = kotlin.native.Platform.isDebugBinary &&
+        NSBundle.mainBundle.objectForInfoDictionaryKey(TEST_OVERRIDES_KEY) as? String == "YES"
 
     override val secureStore: SecureStore = KeychainStore()
 
@@ -82,6 +84,9 @@ class IosAccountPlatform : AccountPlatform {
             }
 
     companion object {
+        /** Info.plist: `YES` only in the Debug configuration (iosApp/Configuration/Config.xcconfig). */
+        const val TEST_OVERRIDES_KEY = "CavChatTestOverrides"
+
         const val API_KEY = "AIzaSyBY_liZPeD8iBS8i47CJbrEj1zdcdN-WUg"
     }
 }
