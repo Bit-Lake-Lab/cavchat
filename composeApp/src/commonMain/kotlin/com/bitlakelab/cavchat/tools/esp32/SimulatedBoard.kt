@@ -45,6 +45,8 @@ class SimulatedBoard(
     /** Every command started, with what went to its stdin (for a Wi-Fi password: never in args). */
     val calls = mutableListOf<Pair<List<String>, String?>>()
     var joined: String? = null
+    /** `stop` lines the app wrote (a story's or an install's stop). */
+    var stopLines = 0
     var apOn = true
 
     /** Runs that are going on: [unplug] ends them as a pulled cable does. */
@@ -85,7 +87,10 @@ class SimulatedBoard(
         }
 
         override fun send(line: String) {
-            if (line.trim() == "stop") stopLine.complete(Unit)
+            if (line.trim() == "stop") {
+                stopLines++
+                stopLine.complete(Unit)
+            }
         }
 
         override fun cancel() {
@@ -197,7 +202,15 @@ class SimulatedBoard(
                     put("phase", "send"); put("done", done); put("total", total)
                     put("tensors_done", (tensors * done / total).toInt()); put("tensors_total", tensors)
                 })
-                if (pauseInstallAt?.let { done.toFloat() / total >= it } == true) hold()
+                if (pauseInstallAt?.let { done.toFloat() / total >= it } == true) {
+                    // holds until a `stop` line (the board goes back to its old model) or a cancel
+                    val why = select<String?> {
+                        stopLine.onAwait { null }
+                        cancelled.onAwait { it }
+                    }
+                    throw why?.let { stopFor(it) } ?: Stop("cancelled", "stopped; the board runs its old model")
+                }
+                if (stopLine.isCompleted) throw Stop("cancelled", "stopped; the board runs its old model")
                 step()
             }
             out.emit(phase("switch")); step()
@@ -213,8 +226,8 @@ class SimulatedBoard(
         private suspend fun ask(out: FlowCollector<String>) {
             val id = running ?: throw Stop("io", "no model runs")
             val m = catalog.first { it.id == id }
-            val prompt = args.last()
-            val words = (prompt + m.story).split(Regex("(?<= )"))
+            // what the model writes after the prompt: as a board does, the prompt is not sent back
+            val words = m.story.split(Regex("(?<= )"))
             var n = 0
             var stopped = false
             for (w in words) {
@@ -237,7 +250,8 @@ class SimulatedBoard(
                 step()
             }
             out.emit(done {
-                put("tokens", n); put("first_ms", 470); put("ms", 2093); put("tok_s", 29.6); put("context", 25); put("stopped", stopped)
+                put("tokens", n); put("prompt_tokens", 5); put("first_ms", 470); put("ms", 2093); put("tok_s", 29.6); put("context", 25)
+                put("heap", 17_392); put("stopped", stopped); put("finish", if (stopped) "cancel" else "length")
             })
         }
 
@@ -245,7 +259,7 @@ class SimulatedBoard(
             when {
                 "--scan" in args -> out.emit(json("networks") {
                     put("networks", buildJsonArray {
-                        add(net("Casa", -48, true)); add(net("Casa-5G", -61, true)); add(net("Cafe libre", -77, false))
+                        add(net("Casa", -48, true)); add(net("Casa invitados", -61, true)); add(net("Cafe libre", -77, false))
                     })
                 })
                 "--ssid" in args -> {
@@ -316,10 +330,15 @@ class SimulatedBoard(
 
     private fun models(): String = json("models") {
         put("running", running?.let(::manifest))
+        put("store_free", 1_851_392 - store.size * 372_928L)
+        put("ram_budget", 120_000)
         put("store", buildJsonArray {
             store.forEach { id ->
                 val c = catalog.first { it.id == id }
-                add(buildJsonObject { put("id", id); put("version", 2); put("manifest", manifest(id)); put("bytes", c.bytes); put("whole", true) })
+                add(buildJsonObject {
+                    put("id", id); put("name", id); put("version", 2); put("manifest", manifest(id)); put("bytes", c.bytes)
+                    put("whole", true); put("running", id == running)
+                })
             }
         })
         put("catalog", buildJsonArray {

@@ -77,7 +77,7 @@ internal object SnapshotScenes {
             "flashing" -> SimulatedBoard(system = null, pauseFlashAt = 0.62f)
             "models" -> SimulatedBoard()
             "installing" -> SimulatedBoard(pauseInstallAt = 0.4f)
-            "story" -> SimulatedBoard(store = mutableSetOf("quijote-260k", "stories260K"), running = "stories260K", pauseStoryAfter = 21)
+            "story" -> SimulatedBoard(store = mutableSetOf("quijote-260k", "stories260K"), running = "stories260K", pauseStoryAfter = 18)
             "wifi" -> SimulatedBoard(store = mutableSetOf("quijote-260k"), running = "quijote-260k")
             else -> error("unknown scene $scene")
         }

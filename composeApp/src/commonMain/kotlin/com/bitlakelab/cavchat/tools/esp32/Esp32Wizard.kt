@@ -94,9 +94,10 @@ data class Esp32State(
     /** The catalog id of the running model: from the board's status (the latest word), else from `models`. */
     val runningId: String?
         get() {
-            val s = status ?: return store.firstOrNull { running != null && it.manifest == running }?.id
+            val s = status ?: return store.firstOrNull { it.running || (running != null && it.manifest == running) }?.id
             val m = s.model ?: return null
             return store.firstOrNull { it.manifest == m.id }?.id ?: m.name?.takeIf { n -> catalog?.any { it.id == n } == true }
+                ?: store.firstOrNull { it.running }?.id
         }
 
     val runningModel: CatalogModel? get() = runningId?.let { id -> catalog?.firstOrNull { it.id == id } }
@@ -133,6 +134,7 @@ class Esp32Wizard(
     private val pollMs: Long = 1_500,
     /** Looks a port must be missing from before the board counts as unplugged. */
     private val goneAfter: Int = 2,
+    private val stopGraceMs: Long = 20_000,
 ) {
     private val _state = MutableStateFlow(Esp32State(bundle.firmwareVersion, bundle.host))
     val state: StateFlow<Esp32State> = _state.asStateFlow()
@@ -150,6 +152,10 @@ class Esp32Wizard(
     /** The user stopped the command that runs: its end is not a failure. */
     @kotlin.concurrent.Volatile
     private var stopping = false
+
+    /** A stop asked for before the command's process started: [run] passes it on as it starts. */
+    @kotlin.concurrent.Volatile
+    private var stopAsked = false
 
     /** The screen is shown: look at the ports now and every [pollMs]. */
     fun show() {
@@ -376,17 +382,40 @@ class Esp32Wizard(
 
     /** Stops the story: a `stop` line, which the board answers with the end of the story. */
     fun stopStory() {
-        current?.send("stop")
+        if (_state.value.task != Esp32Task.Writing) return
+        val run = current
+        if (run != null) stop(run, Esp32Task.Writing) else stopAsked = true
     }
 
-    /** Stops what runs (a story is stopped with `stop`). */
+    /**
+     * Stops what runs. A story and an install are asked to stop with a `stop` line (an install
+     * stops between two pieces, the board back on its old model); an install that has not ended
+     * [stopGraceMs] later is stopped as any other command is.
+     */
     fun cancel() {
-        if (_state.value.task == Esp32Task.Writing) {
+        val task = _state.value.task
+        if (task == Esp32Task.Writing) {
             stopStory()
             return
         }
+        if (task == null) return
         stopping = true
-        current?.cancel()
+        val run = current
+        if (run != null) stop(run, task) else stopAsked = true
+    }
+
+    private fun stop(run: Esp32Run, task: Esp32Task?) {
+        when (task) {
+            Esp32Task.Writing -> run.send("stop")
+            is Esp32Task.Installing -> {
+                run.send("stop")
+                scope.launch {
+                    delay(stopGraceMs)
+                    if (current === run) run.cancel()
+                }
+            }
+            else -> run.cancel()
+        }
     }
 
     fun openWifi() {
@@ -407,7 +436,7 @@ class Esp32Wizard(
                     _state.update { s -> s.copy(wifi = s.wifi?.copy(networks = e.networks.sortedByDescending { it.rssi ?: -200 })) }
                 }
             }
-            _state.update { s -> s.copy(wifi = s.wifi?.copy(scanning = false, error = if (o.failed && !o.cancelled) explain(o).title else null)) }
+            _state.update { s -> s.copy(wifi = s.wifi?.copy(scanning = false, error = if (o.failed && !o.cancelled) explain(o).let { "${it.title}. ${it.hint}" } else null)) }
         }
     }
 
@@ -421,7 +450,7 @@ class Esp32Wizard(
             when {
                 o.cancelled -> _state.update { s -> s.copy(wifi = s.wifi?.copy(joining = null)) }
                 o.failed -> {
-                    val msg = if (o.error?.code == "wifi_failed") "Couldn't join $ssid. Check the password: the board is back on its own network."
+                    val msg = if (o.error?.code == "wifi_failed") "Couldn't join $ssid. Check the password, and that it's a 2.4 GHz network: the board is back on its own network."
                     else explain(o).let { "${it.title}. ${it.hint}" }
                     _state.update { s -> s.copy(wifi = s.wifi?.copy(joining = null, error = msg)) }
                     refreshStatus(port)
@@ -442,7 +471,7 @@ class Esp32Wizard(
             val o = run(args(port)) { e ->
                 if (e is Esp32Event.Done) _state.update { s -> s.copy(status = e.status ?: s.status?.copy(wifi = e.wifi ?: s.status.wifi)) }
             }
-            if (o.failed && !o.cancelled) _state.update { s -> s.copy(wifi = s.wifi?.copy(error = explain(o).title)) }
+            if (o.failed && !o.cancelled) _state.update { s -> s.copy(wifi = s.wifi?.copy(error = explain(o).let { "${it.title}. ${it.hint}" })) }
         }
     }
 
@@ -483,6 +512,7 @@ class Esp32Wizard(
         val port = s.port ?: return
         if (s.busy) return
         val gen = ++generation
+        stopAsked = false
         _state.update { it.copy(task = task, problem = null) }
         taskJob = scope.launch {
             try {
@@ -512,6 +542,11 @@ class Esp32Wizard(
         }
         stopping = false
         current = r
+        if (stopAsked) {
+            stopAsked = false
+            stopping = true
+            stop(r, _state.value.task)
+        }
         try {
             var error: Esp32Event.Error? = null
             r.stdout.collect { line ->
@@ -582,7 +617,12 @@ class Esp32Wizard(
             "flash_failed" -> Esp32Problem(e.code, "Installing the system failed", "Try again. If it keeps failing, hold BOOT while you plug the board in, or try another cable.", details)
             "install_failed" -> Esp32Problem(e.code, "Installing the model failed", "Try again: it goes on from what already arrived.", details)
             "timeout" -> Esp32Problem(e.code, "The board took too long to answer", "Try again. If it keeps happening, unplug it and plug it back in.", details)
-            "wifi_failed" -> Esp32Problem(e.code, "Couldn't join the network", "Check the password. The board is back on its own network.", details)
+            "wifi_failed" -> Esp32Problem(e.code, "Couldn't join the network", "Check the password, and that it's a 2.4 GHz network. The board is back on its own network.", details)
+            "wifi_off" -> Esp32Problem(e.code, "The board's Wi-Fi is off", "Turn its own network on to look for networks.", details)
+            "no_model" -> Esp32Problem(e.code, "No model runs on the board", "Add a model first.", details)
+            "not_in_store" -> Esp32Problem(e.code, "That model isn't on the board", "Add it to the board first.", details)
+            "board" -> Esp32Problem(e.code, "The board refused it", e.message.ifBlank { "Try again." }, details)
+            "usage" -> Esp32Problem(e.code, "CavChat asked the tool for something it doesn't do", "This is a bug in CavChat: please report it.", details)
             else -> Esp32Problem(e.code, "Something went wrong", "Try again. If it keeps happening, unplug the board and plug it back in.", details)
         }
     }

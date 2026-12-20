@@ -73,7 +73,17 @@ data class BoardInfo(
     val status: BoardStatus?,
 )
 
-data class StoredModel(val id: String, val version: Int?, val manifest: String?, val bytes: Long?, val whole: Boolean)
+data class StoredModel(
+    val id: String,
+    /** Null for a model the catalog lacks. */
+    val version: Int?,
+    val manifest: String?,
+    val bytes: Long?,
+    val whole: Boolean,
+    val name: String? = null,
+    /** The board runs it. */
+    val running: Boolean = false,
+)
 
 data class CatalogModel(
     val id: String,
@@ -93,7 +103,17 @@ data class CatalogModel(
 
 data class WifiNetwork(val ssid: String, val rssi: Int?, val secure: Boolean)
 
-data class AskStats(val tokens: Int?, val firstMs: Long?, val ms: Long?, val tokensPerSecond: Double?, val context: Int?, val stopped: Boolean)
+data class AskStats(
+    val tokens: Int?,
+    val firstMs: Long?,
+    val ms: Long?,
+    val tokensPerSecond: Double?,
+    val context: Int?,
+    val stopped: Boolean,
+    val promptTokens: Int? = null,
+    /** `stop` (the model ended it), `length` (the most tokens it may write), `cancel` (stopped). */
+    val finish: String? = null,
+)
 
 sealed interface Esp32Event {
     data class Ports(val ports: List<SerialPort>) : Esp32Event
@@ -101,7 +121,13 @@ sealed interface Esp32Event {
     data class Status(val status: BoardStatus) : Esp32Event
     data class Phase(val phase: String) : Esp32Event
     data class Progress(val phase: String, val done: Long, val total: Long, val tensorsDone: Int?, val tensorsTotal: Int?) : Esp32Event
-    data class Models(val running: String?, val store: List<StoredModel>, val catalog: List<CatalogModel>) : Esp32Event
+    data class Models(
+        val running: String?,
+        val store: List<StoredModel>,
+        val catalog: List<CatalogModel>,
+        val storeFree: Long? = null,
+        val ramBudget: Long? = null,
+    ) : Esp32Event
     data class Token(val text: String) : Esp32Event
     data class Networks(val networks: List<WifiNetwork>) : Esp32Event
     /** A command's end: what it carries depends on the command. */
@@ -135,6 +161,8 @@ object Esp32Json {
                 o.str("running"),
                 o.arr("store").mapNotNull { (it as? JsonObject)?.let(::stored) },
                 o.arr("catalog").mapNotNull { (it as? JsonObject)?.let(::catalog) },
+                o.long("store_free"),
+                o.long("ram_budget"),
             )
             "token" -> o.str("text")?.let { Esp32Event.Token(it) }
             "networks" -> Esp32Event.Networks(
@@ -147,7 +175,12 @@ object Esp32Json {
                 sentBytes = o.long("sent_bytes"),
                 seconds = o.double("seconds"),
                 ask = if ("tokens" in o || "stopped" in o) {
-                    AskStats(o.int("tokens"), o.long("first_ms"), o.long("ms"), o.double("tok_s"), o.int("context"), o.bool("stopped") ?: false)
+                    val finish = o.str("finish")
+                    AskStats(
+                        o.int("tokens"), o.long("first_ms"), o.long("ms"), o.double("tok_s"), o.int("context"),
+                        stopped = o.bool("stopped") == true || finish == "cancel",
+                        promptTokens = o.int("prompt_tokens"), finish = finish,
+                    )
                 } else null,
                 wifi = o.obj("wifi")?.let(::wifi),
             )
@@ -208,6 +241,7 @@ object Esp32Json {
 
     private fun stored(o: JsonObject): StoredModel? = StoredModel(
         o.str("id") ?: return null, o.int("version"), o.str("manifest"), o.long("bytes"), o.bool("whole") ?: false,
+        name = o.str("name"), running = o.bool("running") ?: false,
     )
 
     private fun catalog(o: JsonObject): CatalogModel? {
