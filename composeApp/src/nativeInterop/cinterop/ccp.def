@@ -1,0 +1,8 @@
+# The cavchat-p2p engine's C ABI (docs/ENGINE_API.md "C ABI", "iOS linking"). The header and the
+# static library come from the build (prepareP2pMobile, pinned in composeApp/p2p.json): the
+# header's folder and the slice's folder are passed with -I and -libraryPath.
+headers = ccp.h
+headerFilter = ccp.h
+package = com.bitlakelab.cavchat.p2p.ccp
+staticLibraries = libccp_ffi.a
+linkerOpts = -framework CoreFoundation -framework Security -framework SystemConfiguration

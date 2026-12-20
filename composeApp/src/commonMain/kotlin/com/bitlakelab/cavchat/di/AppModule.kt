@@ -7,6 +7,7 @@ import com.bitlakelab.cavchat.catalog.CatalogRepository
 import com.bitlakelab.cavchat.engine.EngineManager
 import com.bitlakelab.cavchat.engine.RuntimeOpener
 import com.bitlakelab.cavchat.engine.RuntimeSupport
+import com.bitlakelab.cavchat.p2p.stopP2pOnSignOut
 import com.bitlakelab.cavchat.resources.Res
 import com.bitlakelab.cavchat.settings.SettingsRepository
 import com.bitlakelab.cavchat.feature.chat.ConversationStore
@@ -107,13 +108,30 @@ val appModule = module {
             if (testSession != null && testToken != null) account.signInWith { testSession.signIn(testToken) }
         }
     }
+    // The p2p engine (cavchat-p2p): started on first use by a direct connection, stopped on
+    // sign-out with this device's key, which is kept per session (DIRECT.md §4, §5.1)
+    single {
+        val p = get<com.bitlakelab.cavchat.account.AccountPlatform>()
+        val account = get<com.bitlakelab.cavchat.account.AccountManager>()
+        val scope = get<CoroutineScope>(APP_SCOPE)
+        val keyStore = p.secureStore("p2p-key")
+        // a key without this installation's id is a previous install's (iOS keeps the Keychain)
+        if (get<SettingsRepository>().settings.value.installationId.isBlank()) runCatching { keyStore.clear() }
+        val engine = com.bitlakelab.cavchat.p2p.P2pEngine(
+            backends = getOrNull<com.bitlakelab.cavchat.p2p.P2pBackendFactory>() ?: com.bitlakelab.cavchat.p2p.P2pBackendFactory { null },
+            deviceKey = com.bitlakelab.cavchat.account.SessionBoundStore(keyStore) { account.sessionId },
+            scope = scope,
+        )
+        scope.stopP2pOnSignOut(engine, account.state)
+        engine
+    }
     // CavCode remote sessions: nothing connects until a signed-in user opens a computer
     single {
         val cloud = get<com.bitlakelab.cavchat.account.CloudApi>()
         val account = get<com.bitlakelab.cavchat.account.AccountManager>()
         val settings = get<SettingsRepository>()
         val scope = get<CoroutineScope>(APP_SCOPE)
-        // direct connections on the local network, while Settings allows them (DIRECT.md §3)
+        // direct connections while Settings allows them: the LAN first, then iroh (DIRECT.md §3, §4)
         val direct = com.bitlakelab.cavchat.cavcode.remote.DirectConfig(
             enabled = settings.settings.map { it.directConnections }.stateIn(scope, SharingStarted.Eagerly, settings.settings.value.directConnections),
             paths = listOf(
@@ -121,6 +139,7 @@ val appModule = module {
                     com.bitlakelab.cavchat.cavcode.remote.KtorStreamConnector(),
                     allowLoopback = get<com.bitlakelab.cavchat.account.AccountEndpoints>().isDevelopment,
                 ),
+                com.bitlakelab.cavchat.cavcode.remote.IrohPath(get()),
             ),
         )
         com.bitlakelab.cavchat.cavcode.CavCodeRemote(

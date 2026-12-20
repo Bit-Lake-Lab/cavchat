@@ -35,6 +35,12 @@ interface AccountPlatform {
 
     val secureStore: SecureStore
 
+    /**
+     * Another secret of this installation, kept like the account and apart from it: [name] is a
+     * short ASCII name (`p2p-key` …). Deleted with [SecureStore.clear].
+     */
+    fun secureStore(name: String): SecureStore
+
     /** The device object for [installationId]; may take a moment (it asks the OS for its name). */
     fun device(installationId: String, appVersion: String): DeviceInfo
 }

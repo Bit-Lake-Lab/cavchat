@@ -35,6 +35,8 @@ class AndroidAccountPlatform(private val context: Context) : AccountPlatform {
 
     override val secureStore: SecureStore = KeystoreFileStore(File(context.noBackupFilesDir, "account.bin"))
 
+    override fun secureStore(name: String): SecureStore = KeystoreFileStore(File(context.noBackupFilesDir, "$name.bin"), alias = "cavchat.$name")
+
     override fun device(installationId: String, appVersion: String): DeviceInfo {
         val name = runCatching { Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
         val model = if (Build.MODEL.startsWith(Build.MANUFACTURER, ignoreCase = true)) Build.MODEL else "${Build.MANUFACTURER} ${Build.MODEL}"

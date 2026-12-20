@@ -1,5 +1,6 @@
 package com.bitlakelab.cavchat.cavcode.remote
 
+import com.bitlakelab.cavchat.p2p.EngineRoute
 import io.ktor.network.selector.SelectorManager
 import io.ktor.network.sockets.InetSocketAddress
 import io.ktor.network.sockets.aSocket
@@ -17,10 +18,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
+import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
@@ -113,17 +116,23 @@ enum class Reach { ThisNetwork, Internet }
  * A direct connection that passed its handshake (`path.auth` both ways), before it carries the
  * channel's traffic. [conn] is the attempt's id (base64url); the keys stay inside [frames]. The
  * byte stream may be a TCP socket ([LanPath]) or a stream the p2p engine provides (an `iroh`
- * path): everything above it is the same.
+ * path, whose [route] says where its QUIC connection runs): everything above it is the same.
  */
 class Handshaken internal constructor(
     val kind: PathKind,
     val conn: String,
     internal val frames: FrameChannel,
     internal val stream: DuplexStream,
-    val reach: Reach = Reach.ThisNetwork,
+    internal val route: StateFlow<EngineRoute>? = null,
 ) {
+    /** This network for a LAN connection; for iroh, by the address of its direct path (§4.3). */
+    val reach: Reach get() = route?.value?.let(::reachOf) ?: Reach.ThisNetwork
+
     fun close() = stream.close()
 }
+
+/** Where a direct iroh path goes: a private address is this network, a public one the internet. */
+internal fun reachOf(route: EngineRoute): Reach = if (route.private) Reach.ThisNetwork else Reach.Internet
 
 /**
  * A live direct connection (DIRECT.md §3.7): delivers the tunnel messages it reads, answers
@@ -142,14 +151,28 @@ internal class DirectLink(
 ) {
     val kind: PathKind get() = connection.kind
     val conn: String get() = connection.conn
-    val reach: Reach get() = connection.reach
     val ended = CompletableDeferred<String>()
+
+    /** Where the connection runs now, on an iroh stream; null on LAN. */
+    val route: EngineRoute? get() = connection.route?.value
+
+    /** The reach of its last direct route (an iroh path may pass through a relay for a moment). */
+    @Volatile var reach: Reach = connection.reach
+        private set
 
     private val lastSent = AtomicLong(now())
     private val lastReceived = AtomicLong(now())
 
-    /** Starts reading and the keepalive in [scope]; [deliver] gets every message but ping and pong. */
-    fun start(scope: CoroutineScope, deliver: suspend (TunnelMessage, Int) -> Unit, onEnd: suspend (String) -> Unit) {
+    /**
+     * Starts reading and the keepalive in [scope]; [deliver] gets every message but ping and pong,
+     * [onRoute] every change of an iroh stream's route.
+     */
+    fun start(
+        scope: CoroutineScope,
+        deliver: suspend (TunnelMessage, Int) -> Unit,
+        onEnd: suspend (String) -> Unit,
+        onRoute: suspend (EngineRoute) -> Unit = {},
+    ) {
         val reader = scope.launch {
             try {
                 while (true) {
@@ -184,10 +207,19 @@ internal class DirectLink(
                 delay((minOf(nextPing, nextLoss) - now()).coerceAtLeast(1))
             }
         }
+        val routes = connection.route?.let { flow ->
+            scope.launch {
+                flow.collect { r ->
+                    if (r.direct) reach = reachOf(r)
+                    onRoute(r)
+                }
+            }
+        }
         scope.launch {
             val reason = ended.await()
             reader.cancel()
             keepalive.cancel()
+            routes?.cancel()
             onEnd(reason)
         }
     }
@@ -220,6 +252,12 @@ data class DirectTimings(
     val stagger: Long = 150,
     /** With several paths offered, each starts this long after the one before (`lan`, then `iroh`, §4.3). */
     val nextPathAfter: Long = 300,
+    /** How long the engine may take to dial an iroh offer. */
+    val irohDial: Long = 10_000,
+    /** An iroh path carries traffic only while direct: the wait for one after `path.auth`, and how long it may pass through an iroh relay (§4.3). */
+    val directWait: Long = 10_000,
+    /** Client choice: how long a path may take to get ready for `path.hello` (the engine starting). */
+    val pathPrepare: Long = 5_000,
     val handshake: Long = 5_000,
     val pingAfter: Long = 15_000,
     val lossAfter: Long = 45_000,

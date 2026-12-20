@@ -91,6 +91,9 @@ class AccountManager(
 
     val signedIn: Boolean get() = account != null
 
+    /** This device's CavChat session while signed in: what secrets tied to the session are kept under. */
+    val sessionId: String? get() = account?.sessionId
+
     init {
         val (stored, legacy) = load()
         val user = runCatching { firebase.currentUser() }.getOrNull()
