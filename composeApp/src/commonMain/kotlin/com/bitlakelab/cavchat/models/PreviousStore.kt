@@ -193,9 +193,11 @@ class PreviousStore(
         fun match(names: List<String>, entries: List<CatalogEntry>): Pair<List<CatalogEntry>, List<String>> {
             val found = mutableListOf<CatalogEntry>()
             val lost = mutableListOf<String>()
+            // a leftover is on the shared runtime already and offered nowhere: nothing to move
+            val offered = entries.filter { !it.leftover }
             names.forEach { name ->
-                val e = entries.firstOrNull { it.id == name }
-                    ?: entries.firstOrNull { it.ref?.substringBefore('@')?.substringBefore('#') == name }
+                val e = offered.firstOrNull { it.id == name }
+                    ?: offered.firstOrNull { it.ref?.substringBefore('@')?.substringBefore('#') == name }
                 if (e == null) lost += name else if (found.none { it.id == e.id }) found += e
             }
             return found to lost

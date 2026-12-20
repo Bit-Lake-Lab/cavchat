@@ -63,8 +63,20 @@ class CatalogRepository(
 
     private val _catalog = MutableStateFlow(Catalog())
 
-    /** The bundled or refreshed catalog plus the imported models. */
+    /** The bundled or refreshed catalog plus the imported models and the [leftOnDevice] ones. */
     val catalog: StateFlow<Catalog> = _catalog.asStateFlow()
+
+    private val leftovers = MutableStateFlow<List<CatalogEntry>>(emptyList())
+
+    /**
+     * The models on the device that the catalog does not name ([com.bitlakelab.cavchat.models.Leftovers]),
+     * listed after the catalog's own until they are removed.
+     */
+    fun leftOnDevice(entries: List<CatalogEntry>) {
+        if (leftovers.value == entries) return
+        leftovers.value = entries
+        recompute()
+    }
 
     init {
         scope.launch { settings.settings.collect { recompute() } }
@@ -73,7 +85,8 @@ class CatalogRepository(
     private fun recompute() {
         val c = base.value
         val imported = settings.settings.value.importedModels.filter { i -> c.models.none { it.id == i.id } }.map { it.normalized() }
-        _catalog.value = c.copy(models = c.models + imported)
+        val listed = c.models + imported
+        _catalog.value = c.copy(models = listed + leftovers.value.filter { l -> listed.none { it.id == l.id } })
     }
 
     /** Loads the cached catalog, or the bundled one. */

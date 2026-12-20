@@ -202,8 +202,17 @@ class ServeMeshClient(
 
     override suspend fun installed(): List<InstalledModel> = call { e -> installedOn(e) }
 
-    private suspend fun installedOn(e: ServeEndpoint): List<InstalledModel> =
-        (json(e, "/v1/models")["data"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::installedOf) }
+    private suspend fun installedOn(e: ServeEndpoint): List<InstalledModel> {
+        val listed = (json(e, "/v1/models")["data"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        names = listed.mapNotNull { o -> o.str("id")?.let { id -> o.str("name")?.let { id to it } } }.toMap()
+        return listed.mapNotNull(::installedOf)
+    }
+
+    /** The names serve gave the installed models, by id, as it listed them last. */
+    @Volatile
+    private var names: Map<String, String> = emptyMap()
+
+    override fun installedName(model: String): String? = names[model]
 
     private fun installedOf(o: JsonObject): InstalledModel? {
         val id = o.str("id") ?: return null
