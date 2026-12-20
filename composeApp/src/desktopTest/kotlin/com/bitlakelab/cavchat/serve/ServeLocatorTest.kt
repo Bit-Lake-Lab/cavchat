@@ -214,9 +214,106 @@ class ServeLocatorTest {
         old.status = """{"version":"0.6.0","loading":null,"pulls":[]}"""
         old.writeState(folder, withApi = false)
         val launcher = FakeLauncher()
-        val e = locator(launcher, own.copy(api = 0)).endpoint()
+        val e = locator(launcher, own.copy(api = 0, version = "0.6.0")).endpoint()
         assertEquals(old.url, e.url)
         assertTrue(launcher.stops.isEmpty() && launcher.launches.isEmpty())
+    }
+
+    /** This app's binary with model sources, at [version]. */
+    private fun ownAt(version: String) = own.copy(version = version, features = setOf("sources"))
+
+    /** A live serve of API 1 with model sources at [version], busy with [streams] requests. */
+    private fun sourcesServe(version: String, streams: Int = 0) = serve(version = version).also {
+        it.status = """{"api":1,"version":"$version","features":["sources"],"resident":[],"loading":null,"pulls":[],"streams":$streams}"""
+    }
+
+    @Test
+    fun anIdleServeOfAnOlderVersionIsReplaced() = runBlocking {
+        // the app was updated to 0.8.2 while the 0.8.1 it started before kept running
+        val old = sourcesServe("0.8.1")
+        old.writeState(folder, pid = 4242)
+        val next = sourcesServe("0.8.2")
+        Thread.sleep(20)
+        val launcher = FakeLauncher(onStop = { old.close() }) { next.writeState(folder); null }
+        val e = locator(launcher, ownAt("0.8.2")).endpoint()
+        assertEquals(listOf(4242L), launcher.stops)
+        assertEquals(1, launcher.launches.size)
+        assertEquals(next.url, e.url)
+    }
+
+    @Test
+    fun aBusyServeOfAnOlderVersionIsUsedAsItIs() = runBlocking {
+        val old = sourcesServe("0.8.1", streams = 1)
+        old.writeState(folder, pid = 4242)
+        val launcher = FakeLauncher()
+        val l = locator(launcher, ownAt("0.8.2"))
+        assertEquals(old.url, l.endpoint().url)
+        assertFalse(l.degraded)
+        assertTrue(launcher.stops.isEmpty() && launcher.launches.isEmpty())
+    }
+
+    @Test
+    fun aServeOfTheSameOrANewerVersionIsUsed() = runBlocking {
+        val launcher = FakeLauncher()
+        val same = sourcesServe("0.8.2")
+        same.writeState(folder, pid = 4242)
+        assertEquals(same.url, locator(launcher, ownAt("0.8.2")).endpoint().url)
+        // an app with an older binary uses the newer serve: the two never take turns
+        val newer = sourcesServe("0.9.0")
+        newer.writeState(folder, pid = 4343)
+        assertEquals(newer.url, locator(launcher, ownAt("0.8.2")).endpoint().url)
+        val release = sourcesServe("0.9.0")
+        release.writeState(folder, pid = 4444)
+        assertEquals(release.url, locator(launcher, ownAt("0.9.0-rc.1")).endpoint().url)
+        assertTrue(launcher.stops.isEmpty() && launcher.launches.isEmpty())
+    }
+
+    @Test
+    fun aVersionThatDoesNotParseIsNeverReplaced() = runBlocking {
+        val launcher = FakeLauncher()
+        for (live in listOf("dev", "0.8", "v0.8.1", "")) {
+            val s = sourcesServe(live)
+            s.writeState(folder, pid = 4242)
+            assertEquals(s.url, locator(launcher, ownAt("0.8.2")).endpoint().url, live)
+        }
+        // nor by a binary whose own version does not parse (CAVCHAT_MESH_BIN without a pin)
+        val old = sourcesServe("0.8.1")
+        old.writeState(folder, pid = 4242)
+        assertEquals(old.url, locator(launcher, ownAt("dev")).endpoint().url)
+        assertTrue(launcher.stops.isEmpty() && launcher.launches.isEmpty())
+    }
+
+    @Test
+    fun reconnectAppliesTheVersionRuleAgain() = runBlocking {
+        val old = sourcesServe("0.8.1", streams = 1)
+        old.writeState(folder, pid = 4242)
+        val next = sourcesServe("0.8.2")
+        val launcher = FakeLauncher(onStop = { old.close() }) { next.writeState(folder); null }
+        val l = locator(launcher, ownAt("0.8.2"))
+        val e = l.endpoint()
+        assertEquals(old.url, e.url)
+        // its answer ended, and the app attaches again
+        old.status = old.status.replace("\"streams\":1", "\"streams\":0")
+        Thread.sleep(20)
+        assertEquals(next.url, l.reconnect(e).url)
+        assertEquals(listOf(4242L), launcher.stops)
+    }
+
+    @Test
+    fun versionsCompareAsSemanticVersions() {
+        fun older(a: String, b: String) = (ServeLocator.compareVersions(a, b) ?: 0) < 0
+        assertTrue(older("0.8.1", "0.8.2"))
+        assertTrue(older("0.8.9", "0.10.0"))
+        assertTrue(older("0.9.0-rc.1", "0.9.0"))
+        assertTrue(older("1.0.0-alpha", "1.0.0-alpha.1"))
+        assertTrue(older("1.0.0-alpha.1", "1.0.0-alpha.beta"))
+        assertTrue(older("1.0.0-beta.2", "1.0.0-beta.11"))
+        assertEquals(0, ServeLocator.compareVersions("0.8.2+a2c56f6", "0.8.2"))
+        assertTrue(ServeLocator.compareVersions("0.10.0", "0.9.9")!! > 0)
+        for (bad in listOf("dev", "unknown", "0.8", "v0.8.1", "01.2.3", "", null)) {
+            assertEquals(null, ServeLocator.compareVersions(bad, "0.8.2"), bad)
+            assertEquals(null, ServeLocator.compareVersions("0.8.2", bad), bad)
+        }
     }
 
     @Test

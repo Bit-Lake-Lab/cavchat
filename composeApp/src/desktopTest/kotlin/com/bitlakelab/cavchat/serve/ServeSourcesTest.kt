@@ -35,7 +35,8 @@ class ServeSourcesTest {
         override fun launch(binary: File, args: List<String>, log: File): LaunchedServe = error("no serve should start")
         override fun stop(pid: Long) {}
     }
-    private val locator = ServeLocator(folder, { MeshBinary(File("/x"), "0.8.0", 1) }, http, noLaunch, startTimeout = 2.seconds, poll = 20.milliseconds, log = {})
+    // the app's binary is the version of the serve found (an older idle one would be replaced)
+    private val locator = ServeLocator(folder, { MeshBinary(File("/x"), "0.7.0", 1) }, http, noLaunch, startTimeout = 2.seconds, poll = 20.milliseconds, log = {})
     private val client = ServeMeshClient(locator, http, pollEvery = 50.milliseconds, upgradeEvery = 10.seconds, reconnectDelay = 50.milliseconds)
 
     @AfterTest
