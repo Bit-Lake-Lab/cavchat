@@ -15,12 +15,14 @@ import com.bitlakelab.cavchat.cavcode.remote.LanPath
 import com.bitlakelab.cavchat.cavcode.remote.PathKind
 import com.bitlakelab.cavchat.cavcode.remote.PathMessage
 import com.bitlakelab.cavchat.cavcode.remote.Reach
+import com.bitlakelab.cavchat.cavcode.remote.RelayClosed
 import com.bitlakelab.cavchat.cavcode.remote.RelayMessages
 import com.bitlakelab.cavchat.cavcode.remote.RemoteConnection
 import com.bitlakelab.cavchat.cavcode.remote.RemoteCrypto
 import com.bitlakelab.cavchat.cavcode.remote.RemoteState
 import com.bitlakelab.cavchat.cavcode.remote.RemoteUnavailable
 import com.bitlakelab.cavchat.cavcode.remote.TunnelMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -307,6 +309,38 @@ class DirectConnectionTest {
         assertIs<TunnelMessage.Sub>(second[1])
         assertIs<PathMessage.Hello>(second[2])
         assertEquals(2, r.lan.connects.size)
+        assertEquals("0.1.0", r.api.info().version)
+    }
+
+    @Test
+    fun theLanClosingWithTheRelayStartsAfresh() = runTest {
+        relayAndLanCloseTogether { RelayClosed("The relay connection closed.") }
+    }
+
+    @Test
+    fun aCancellationFromAClosedRelaySocketDoesNotStopTheSession() = runTest {
+        // what Ktor throws for a send on an ended session (KtorRelayTransport turns it into RelayClosed)
+        relayAndLanCloseTogether { CancellationException("WebSocket session is closed.") }
+    }
+
+    /**
+     * The relay drops this client and CavCode closes the LAN connection with the channel; the LAN's
+     * end reaches the app first, so its `path.lost` goes to a socket that already ended ([failure]).
+     */
+    private suspend fun TestScope.relayAndLanCloseTogether(failure: () -> Throwable) {
+        val r = rig()
+        r.connected()
+        r.onDirect()
+        until { r.connects == 1 }
+        val socket = r.relay.sockets.last()
+        socket.closing(failure)
+        r.direct.tunnels.single().dropLink()
+        delay(100)
+        socket.drop(RelayMessages.TIMEOUT)
+        // a fresh channel and a fresh session, back on the LAN
+        withTimeout(10.seconds) { r.connection.state.first { it == RemoteState.Connected("ch_2") } }
+        r.onDirect()
+        until { r.connects == 2 }
         assertEquals("0.1.0", r.api.info().version)
     }
 

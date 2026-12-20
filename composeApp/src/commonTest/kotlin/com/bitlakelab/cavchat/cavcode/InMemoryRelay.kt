@@ -46,6 +46,7 @@ class InMemoryRelay(
         private var hostSide: FakeCavCodeHost.Encrypted? = null
         private var endpoint: FakeDirectHost.RelayEndpoint? = null
         private var open: (suspend (ByteArray) -> ByteArray)? = null
+        private var sendFailure: (() -> Throwable)? = null
         val sentByClient = mutableListOf<String>()
 
         /** The tunnel messages the client sent on this socket, decrypted (with [direct] only). */
@@ -54,6 +55,7 @@ class InMemoryRelay(
         override val incoming: ReceiveChannel<String> = toClient
 
         override suspend fun send(text: String) {
+            sendFailure?.let { throw it() }
             sentByClient += text
             val m = RelayMessages.parse(text)
             when (RelayMessages.type(m)) {
@@ -100,6 +102,16 @@ class InMemoryRelay(
         override suspend fun close(code: Int, reason: String) {
             if (this.code == null) this.code = code
             toClient.close()
+            hostSide?.channel?.closed()
+            endpoint?.closed()
+        }
+
+        /**
+         * The relay is closing the socket: the host has heard, the client's sends fail with
+         * [failure], and the client reads the end only at [drop] (its close frame is on the way).
+         */
+        suspend fun closing(failure: () -> Throwable) {
+            sendFailure = failure
             hostSide?.channel?.closed()
             endpoint?.closed()
         }
