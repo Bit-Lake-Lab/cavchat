@@ -13,4 +13,8 @@ sealed interface Route {
     data class CavCodeHost(val hostId: String) : Route
     /** One CavCode session on a computer. */
     data class CavCodeSession(val hostId: String, val sessionId: String) : Route
+    /** Tools (desktop): the model converter. */
+    data object Tools : Route
+    /** Tools › Model converter: a model in another format made a CAVS DB model. */
+    data object Converter : Route
 }
