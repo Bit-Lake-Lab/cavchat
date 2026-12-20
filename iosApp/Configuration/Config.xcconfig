@@ -1,6 +1,7 @@
-// Set TEAM_ID to build for a device. Simulator builds need no signing:
+// The Apple developer team that signs the app: BitLake Lab's (not a secret: it is in every signed build).
+// Simulator builds need no signing:
 //   xcodebuild ... -destination 'id=<simulator udid>' CODE_SIGNING_ALLOWED=NO
-TEAM_ID=
+TEAM_ID=PG4M46AS57
 
 PRODUCT_NAME=CavChat
 PRODUCT_BUNDLE_IDENTIFIER=com.bitlakelab.cavchat

@@ -80,6 +80,30 @@ CAVCHAT_DATA_DIR=/tmp/cavchat ./gradlew :composeApp:snapshot --args="/tmp/shots 
   --cavchat-download=1 --cavchat-accept-license=1 '--cavchat-prompt=Explain how a rainbow forms.' --wait=120"
 ```
 
+### App Store builds (fastlane)
+
+fastlane (`fastlane/`) builds, signs and uploads the iOS app. The Apple account, signing and uploads are
+shared by BitLake Lab's apps and live outside this repo, in BitLake Lab's `stores` folder (its README),
+with the credentials in BitLake Lab's `.env`; nothing secret is in here.
+
+```sh
+bundle config set --local path vendor/bundle && bundle install   # once per checkout
+bundle exec fastlane ios build     # signed App Store .ipa in build/fastlane/ios
+bundle exec fastlane ios beta      # build and upload to TestFlight
+bundle exec fastlane ios release   # build and upload for an App Store version (submit:true sends it to review)
+```
+
+- The build number is the next one App Store Connect takes (or `build_number:N`); the version is
+  `MARKETING_VERSION` in `iosApp/Configuration/Config.xcconfig` (or `version:X.Y.Z`).
+- fastlane registers the App ID `com.bitlakelab.cavchat` with Sign in with Apple, makes the
+  certificate and the profile when they are missing, and signs manually for the build only: the Xcode
+  project keeps automatic signing for development.
+- The App Store Connect API cannot turn on the **Increased Memory Limit** capability that
+  `iosApp.entitlements` asks for: it is turned on once by hand, at developer.apple.com → Identifiers →
+  `com.bitlakelab.cavchat`. The app record in App Store Connect (My Apps → +) is made by hand too.
+- No Mac App Store build: the store only takes sandboxed apps, and the desktop app shares its model
+  runtime with CavCode outside any sandbox (below).
+
 ### Launch options
 
 Scripts open a screen, send a prompt and pick the engine without touching the UI. The keys are

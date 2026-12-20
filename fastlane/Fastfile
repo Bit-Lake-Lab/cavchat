@@ -1,0 +1,58 @@
+# CavChat's App Store releases. The Apple account, signing, builds and uploads are shared by BitLake Lab's
+# apps and live outside this repo, in the stores folder (its README); nothing secret is in here.
+#
+#   bundle exec fastlane ios build     signed App Store build of the iPhone/iPad app (build/fastlane/ios)
+#   bundle exec fastlane ios beta      ... and up to TestFlight
+#   bundle exec fastlane ios release   ... and up to the App Store, for a version (submit:true sends it to review)
+#
+# Options: build_number:N (default: the next one App Store Connect takes), version:X.Y.Z (default:
+# MARKETING_VERSION in iosApp/Configuration/Config.xcconfig).
+#
+# No Mac App Store lanes: the Mac App Store only takes sandboxed apps, and the desktop app shares its model
+# runtime and store with CavCode outside any sandbox (~/.local/share/cavchat/runtime, README).
+
+import File.join(ENV["BITLAKELAB_STORES"] || "/Volumes/Data/repository/bitlakelab/stores", "fastlane/Fastfile")
+
+def cavchat_id
+  "com.bitlakelab.cavchat"
+end
+
+# The App ID, with the capabilities iosApp.entitlements asks for: Sign in with Apple and the
+# increased memory limit (on-device models).
+def cavchat_app_id
+  bitlake_bundle_id(identifier: cavchat_id, name: "CavChat", capabilities: ["APPLE_ID_AUTH", "INCREASED_MEMORY_LIMIT"])
+end
+
+def cavchat_ios_ipa(options)
+  cavchat_app_id
+  root = bitlake_project_root
+  bitlake_ios_build(project: File.join(root, "iosApp/iosApp.xcodeproj"), scheme: "iosApp", target: "iosApp",
+                    app_identifier: cavchat_id, output_name: "CavChat",
+                    build_number: options[:build_number] || bitlake_next_build_number(cavchat_id, "ios"),
+                    version: options[:version])
+end
+
+default_platform(:ios)
+
+platform :ios do
+  desc "Registers the App ID and fetches the signing certificate and profile (every build does it too)"
+  lane :setup do
+    cavchat_app_id
+    bitlake_ios_signing(cavchat_id)
+  end
+
+  desc "Signed App Store build: build/fastlane/ios/CavChat.ipa"
+  lane :build do |options|
+    cavchat_ios_ipa(options)
+  end
+
+  desc "Builds and uploads to TestFlight"
+  lane :beta do |options|
+    bitlake_testflight(app_identifier: cavchat_id, ipa: cavchat_ios_ipa(options))
+  end
+
+  desc "Builds and uploads to the App Store for a version (submit:true also sends it to review)"
+  lane :release do |options|
+    bitlake_app_store(app_identifier: cavchat_id, ipa: cavchat_ios_ipa(options), submit: options[:submit].to_s == "true")
+  end
+end
