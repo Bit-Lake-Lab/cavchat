@@ -71,15 +71,21 @@ class ProcessLauncher : ServeLauncher {
 }
 
 /**
- * Finds the shared serve or starts it (MODELS.md §3), with the API-level rule both apps follow:
+ * Finds the shared serve or starts it (MODELS.md §3), with the rule both apps follow each time
+ * they attach to a live serve (at start and on every reconnect):
  *
- * - a live serve with [requiredApi] or more is used, whatever its version: never downgraded;
+ * - a live serve with [requiredApi] or more is used: never downgraded;
  * - one with less is replaced by this app's binary when that one serves a higher level and the
  *   live one is idle (no pull, nothing loading, no stream open but `/v1/events`);
  * - so is one at this app's level that lacks a feature this app's binary has (`sources`: models
  *   from their publishers), when idle: an older build of the same level would otherwise keep
  *   running for as long as an app holds its events open;
- * - otherwise it is used for what it supports, and [upgrade] tries again later.
+ * - so is one at this app's level with every feature but an older `version` (semver from
+ *   `/v1/status`; one that does not parse is never replaced), when idle: the engine fixes this
+ *   app ships reach the user without waiting for an idle exit. The same or a newer version is
+ *   used, so the rule only moves forward and two apps never take turns replacing it;
+ * - a busy serve is used for what it supports, and [upgrade] tries again later when it is below
+ *   [requiredApi].
  */
 class ServeLocator(
     val folder: File,
@@ -131,19 +137,32 @@ class ServeLocator(
             val status = status(live)
             val api = maxOf(live.api, status?.int("api") ?: 0)
             val found = live.copy(api = api)
-            val own = binary()
-            val lacking = if (status != null && own != null && own.api >= api) own.features - featuresOf(status) else emptySet()
-            if (api >= requiredApi && lacking.isEmpty()) return found
-            if (own == null || (own.api <= api && lacking.isEmpty())) return found
+            val own = binary() ?: return found
+            val why = replacement(api, status, own) ?: return found
             if (status == null || !isIdle(status)) {
-                log("the model runtime (${found.version}, API $api) is busy; using it until it is idle")
+                val until = if (api < requiredApi) "until it is idle" else "as it is"
+                log("the model runtime (${found.version}, API $api) is busy; using it $until")
                 return found
             }
-            val why = if (lacking.isEmpty()) "" else ", which adds ${lacking.sorted().joinToString()}"
             log("replacing the model runtime ${found.version} (API $api) with ${own.version} (API ${own.api}$why)")
             stop(found)
         }
         return start()
+    }
+
+    /**
+     * Why this app's binary [own] replaces the live serve at level [api] (reported by [status]) once
+     * it is idle, as the end of the log line; null: the live one is used.
+     */
+    private fun replacement(api: Int, status: JsonObject?, own: MeshBinary): String? {
+        if (api < requiredApi && own.api > api) return ""
+        // a higher level is never replaced, for a feature or a version
+        if (status == null || own.api < api) return null
+        val lacking = own.features - featuresOf(status)
+        if (lacking.isNotEmpty()) return ", which adds ${lacking.sorted().joinToString()}"
+        val live = (status["version"] as? JsonPrimitive)?.contentOrNull
+        if (own.api == api && (compareVersions(live, own.version) ?: 0) < 0) return ", a newer build"
+        return null
     }
 
     private suspend fun start(): ServeEndpoint {
@@ -227,6 +246,44 @@ class ServeLocator(
             (status["features"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.toSet()
 
         private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+
+        private val SEMVER = Regex(
+            "(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)" +
+                "(?:-((?:0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*))*))?" +
+                "(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?",
+        )
+
+        /** Two numbers without leading zeros, of any length. */
+        private fun compareNumbers(a: String, b: String): Int =
+            if (a.length != b.length) a.length.compareTo(b.length) else a.compareTo(b)
+
+        /**
+         * Semantic-versioning precedence of [a] against [b] (negative: [a] is older); null when
+         * either is missing or does not parse (`dev`, `unknown`, `0.8`).
+         */
+        fun compareVersions(a: String?, b: String?): Int? {
+            val x = a?.let { SEMVER.matchEntire(it.trim()) } ?: return null
+            val y = b?.let { SEMVER.matchEntire(it.trim()) } ?: return null
+            for (i in 1..3) compareNumbers(x.groupValues[i], y.groupValues[i]).let { if (it != 0) return it }
+            val p = x.groupValues[4]
+            val q = y.groupValues[4]
+            // a release follows its pre-releases
+            if (p.isEmpty() || q.isEmpty()) return (if (p.isEmpty()) 1 else 0) - (if (q.isEmpty()) 1 else 0)
+            val ps = p.split('.')
+            val qs = q.split('.')
+            for (i in 0 until minOf(ps.size, qs.size)) {
+                val m = ps[i].all(Char::isDigit)
+                val n = qs[i].all(Char::isDigit)
+                val c = when {
+                    m && n -> compareNumbers(ps[i], qs[i])
+                    m -> -1 // numeric identifiers come before alphanumeric ones
+                    n -> 1
+                    else -> ps[i].compareTo(qs[i])
+                }
+                if (c != 0) return c
+            }
+            return ps.size.compareTo(qs.size)
+        }
 
         fun randomToken(): String {
             val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }

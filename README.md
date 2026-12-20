@@ -179,8 +179,9 @@ is downloaded or removed for both, and each app shows the other's downloads as t
   built-in one. serve keeps `serve.json` (its address and token) and `serve.log` there.
 - The app finds serve through `serve.json`, or starts the `cavs-mesh` it ships. A serve below the
   API level the app needs is replaced when it is idle and used meanwhile, and so is one at the
-  same level that lacks a feature of the app's binary (`sources`, in `/v1/status` `features`);
-  a newer one is never replaced.
+  same level that lacks a feature of the app's binary (`sources`, in `/v1/status` `features`) or
+  has every feature but an older `version` (semver; one that does not parse is kept). This is
+  checked at start and on every reconnect. A newer one is never replaced.
 - The packaged app carries the binary for its OS, pinned in `composeApp/mesh.json`; the build
   (`prepareMeshBinary`) takes it from `-Pcavchat.mesh.dist` (default
   `/Volumes/Data/cavcode-dist/mesh`, `<commit>/<target>/cavs-mesh`), checks its sha256 and puts it
