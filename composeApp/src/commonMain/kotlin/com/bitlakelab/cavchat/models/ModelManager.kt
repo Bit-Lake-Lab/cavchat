@@ -37,6 +37,10 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 
 sealed interface ModelStatus {
@@ -404,14 +408,34 @@ class ModelManager(
     /**
      * The runtime's `ensure` for [entry], updating the entry's status as it goes: fetches what is
      * missing, then loads. Screens collect it to make a model ready before using it. A load the
-     * GPU fails is made again on the CPU (see [gpuFailed]).
+     * GPU fails is made again on the CPU (see [gpuFailed]); a failure of the install is not the
+     * GPU's ([isGpuFailure]).
+     *
+     * One at a time for a model: one asked for while another is under way (the chat readying the
+     * model while the person updates it) starts when that one ends. Two installs of one model at
+     * once would write the same download, and the one that ends first deletes it under the other.
      */
-    fun prepare(entry: CatalogEntry, options: EnsureOptions = ensureOptions(entry)): Flow<EnsureEvent> =
-        ensure(entry, options).catch { t ->
-            if (!picksDevice || options.device == Device.Cpu || !isGpuFailure(t)) throw t
-            markGpuFailed(entry, t)
-            emitAll(ensure(entry, options.copy(device = Device.Cpu)))
+    fun prepare(entry: CatalogEntry, options: EnsureOptions = ensureOptions(entry)): Flow<EnsureEvent> = flow {
+        flight(entry.id).withLock {
+            // an ensure starts by resolving, and says `load` before it loads
+            var phase = InstallPhase.RESOLVE
+            emitAll(
+                ensure(entry, options)
+                    .onEach { if (it is EnsureEvent.Progress) phase = InstallPhase.normalize(it.phase) }
+                    .catch { t ->
+                        if (!picksDevice || options.device == Device.Cpu || !isGpuFailure(t, phase)) throw t
+                        markGpuFailed(entry, t)
+                        emitAll(ensure(entry, options.copy(device = Device.Cpu)))
+                    },
+            )
         }
+    }
+
+    /** What lets one [prepare] of a model run at a time, by catalog id. */
+    private val flights = MutableStateFlow<Map<String, Mutex>>(emptyMap())
+
+    private fun flight(id: String): Mutex =
+        flights.updateAndGet { if (id in it) it else it + (id to Mutex()) }.getValue(id)
 
     /**
      * After a call on [entry] failed with [t]: true when the GPU it ran on failed. Then the model
@@ -498,11 +522,26 @@ class ModelManager(
         private val CPU_ONLY = listOf(Capability.EMBED, Capability.TRANSCRIBE, Capability.SPEAK, Capability.SEGMENT)
 
         /**
-         * The runtime failed on the GPU: its driver, its memory or a kernel (the native engine says
-         * "the GPU failed"), a panic in the runtime, or the GPU refusing the model.
+         * Whether [t] means the GPU failed under a model: its driver, its memory or a kernel (the
+         * native engine's "the GPU failed: …"), the GPU refusing the model (an error naming it), or
+         * a panic in the runtime (MESH-E-INTERNAL), but not an I/O error (`os error N`), which is
+         * about files.
+         *
+         * [phase] is where an ensure was when it failed: only a failure while loading counts, never
+         * one of the install (resolve, download, verify, convert, check, cleanup), whose errors are
+         * about the network and files. An update that raced another install of the same model
+         * ended there with MESH-E-INTERNAL for the download the other had deleted. `null`: while
+         * generating.
          */
-        fun isGpuFailure(t: Throwable): Boolean =
-            t is CavsMeshException && (t.code == "MESH-E-INTERNAL" || t.message.orEmpty().contains("GPU"))
+        fun isGpuFailure(t: Throwable, phase: String? = null): Boolean {
+            if (t !is CavsMeshException) return false
+            if (phase != null && InstallPhase.normalize(phase) != InstallPhase.LOAD) return false
+            val message = t.message.orEmpty()
+            if (message.contains("GPU")) return true
+            return t.code == "MESH-E-INTERNAL" && !IO_ERROR.containsMatchIn(message)
+        }
+
+        private val IO_ERROR = Regex("""\(os error \d+\)""")
 
         fun describe(t: Throwable): String = when (t) {
             is CavsMeshException -> "${t.message} (${t.code})"
