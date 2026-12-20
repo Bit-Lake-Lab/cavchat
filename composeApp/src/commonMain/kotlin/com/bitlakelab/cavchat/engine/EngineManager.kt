@@ -32,10 +32,13 @@ fun interface RuntimeOpener {
         /** The runtime embedded in the app, on [MeshConfig.dataDir]. */
         val Embedded = embedded { emptyMap() }
 
-        /** The embedded runtime, told the catalog's references ([SdkMeshClient.refs]). */
+        /**
+         * The embedded runtime, told the catalog's references ([SdkMeshClient.refs]) and the
+         * backend's model catalog ([MeshConfig.catalog]).
+         */
         fun embedded(refs: () -> Map<String, String>) = RuntimeOpener {
             Files.mkdirs(it.dataDir)
-            SdkMeshClient(CavsMesh.open(it), refs)
+            SdkMeshClient(CavsMesh.open(it), hasCatalog = it.catalog != null, refs = refs)
         }
     }
 }
@@ -80,7 +83,7 @@ class EngineManager(
 
     val meshDir: String = Files.join(platform.dataDir, "mesh")
 
-    private var openedKey: Pair<String, String>? = null
+    private var openedKey: Triple<String, String, String?>? = null
     private val opening = Mutex()
     private val requests = Channel<Unit>(Channel.CONFLATED)
 
@@ -91,7 +94,7 @@ class EngineManager(
         scope.launch {
             if (held) reopenNow()
             val changed = settings.settings
-                .map { settings.sourceUrl to it.sourceToken }
+                .map { Triple(settings.sourceUrl, it.sourceToken, settings.modelsCatalog) }
                 .distinctUntilChanged()
                 .filter { it != openedKey }
                 .map { }
@@ -118,19 +121,20 @@ class EngineManager(
     private fun open(final: Boolean): Boolean {
         val source = settings.sourceUrl
         val token = settings.settings.value.sourceToken
+        val catalog = settings.modelsCatalog
         // Before the next one opens: the runtime lets go of its data directory when closed,
         // after the calls in flight have returned.
         runCatching { current.close() }
         var reason: String? = null
         val next: MeshClient = try {
-            openRuntime(MeshConfig(dataDir = meshDir, source = source, token = token.ifBlank { null }))
+            openRuntime(MeshConfig(dataDir = meshDir, source = source, token = token.ifBlank { null }, catalog = catalog))
         } catch (t: Throwable) {
             if (!final && isHeld(t)) return false
             reason = t.message ?: t::class.simpleName ?: "the model runtime could not be opened"
             UnavailableMeshClient(reason)
         }
         current = next
-        openedKey = source to token
+        openedKey = Triple(source, token, catalog)
         _state.value = State(next.kind, next.runtimeVersion, source, reason, _state.value.generation + 1)
         return true
     }

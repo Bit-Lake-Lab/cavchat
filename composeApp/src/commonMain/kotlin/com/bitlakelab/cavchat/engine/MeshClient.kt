@@ -98,6 +98,16 @@ interface EmbeddedMesh : AutoCloseable {
 
     /** A `files` object read from the source now (nothing cached); fails offline. */
     suspend fun readTextFile(key: String): String
+
+    /**
+     * The backend's catalog v5 the runtime was given (`MeshConfig.catalog`), verified, with what
+     * is installed, as JSON (the shape of serve's `/v1/catalog`); the copy kept on the device
+     * when offline. Fails when no catalog was given or none was ever fetched.
+     */
+    suspend fun sourcesCatalog(): String = throw com.bitlakelab.cavs.mesh.CavsMeshException("MESH-E-NO-CATALOG", "no model catalog")
+
+    /** A catalog v5 model's licence text as its publisher ships it; null when it ships none. */
+    suspend fun licenseText(id: String): String? = null
     fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent>
     suspend fun installed(): List<InstalledModel>
     suspend fun remove(model: String): Long
@@ -114,6 +124,8 @@ interface EmbeddedMesh : AutoCloseable {
         override val runtimeVersion: String get() = CavsMesh.runtimeVersion
         override suspend fun catalog() = mesh.catalog()
         override suspend fun readTextFile(key: String) = mesh.readTextFile(key)
+        override suspend fun sourcesCatalog() = mesh.sourcesCatalog().json
+        override suspend fun licenseText(id: String) = mesh.licenseText(id)
         override fun ensure(model: String, options: EnsureOptions) = mesh.ensure(model, options)
         override suspend fun installed() = mesh.installed()
         override suspend fun remove(model: String) = mesh.remove(model)
@@ -139,13 +151,21 @@ interface EmbeddedMesh : AutoCloseable {
  */
 class SdkMeshClient(
     private val mesh: EmbeddedMesh,
+    /** Whether the runtime was given the backend's model catalog (`MeshConfig.catalog`). */
+    private val hasCatalog: Boolean = false,
     /**
      * Catalog id → the reference the source has it under. Ids missing here are references
-     * already (catalogs before the unified one).
+     * already (catalogs before the unified one), or catalog v5 ids, which the runtime takes as
+     * they are.
      */
     private val refs: () -> Map<String, String> = { emptyMap() },
 ) : MeshClient {
-    constructor(mesh: CavsMesh, refs: () -> Map<String, String> = { emptyMap() }) : this(EmbeddedMesh.Sdk(mesh), refs)
+    constructor(mesh: CavsMesh, hasCatalog: Boolean = false, refs: () -> Map<String, String> = { emptyMap() }) :
+        this(EmbeddedMesh.Sdk(mesh), hasCatalog, refs)
+
+    /** What the last catalog read said: catalog v5 (and its importer), or the hub's. */
+    @kotlin.concurrent.Volatile
+    private var info: RuntimeInfo? = null
 
     override val kind = "cavs-mesh"
     override val runtimeVersion: String get() = mesh.runtimeVersion
@@ -157,8 +177,36 @@ class SdkMeshClient(
 
     override suspend fun catalog() = mesh.catalog()
 
-    /** The hub's unified catalog, read from the source; offline it fails and the app keeps its copy. */
-    override suspend fun hubCatalog(): String = mesh.readTextFile(Hub.CATALOG_KEY)
+    /**
+     * The backend's catalog v5 when the runtime was given one and has it (fetched now, or the
+     * copy kept on the device); else the hub's unified catalog, read from the source (offline it
+     * fails and the app keeps its copy).
+     */
+    override suspend fun hubCatalog(): String {
+        if (hasCatalog) {
+            val v5 = try {
+                mesh.sourcesCatalog()
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (_: Throwable) {
+                // no catalog fetched yet (the backend has none, or this device was never online)
+                null
+            }
+            if (v5 != null) {
+                info = RuntimeInfo(setOf(RuntimeInfo.SOURCES), importerIn(v5))
+                return v5
+            }
+        }
+        info = RuntimeInfo()
+        return mesh.readTextFile(Hub.CATALOG_KEY)
+    }
+
+    /** With model sources once the backend's catalog was read ([hubCatalog]). */
+    override suspend fun runtimeInfo(): RuntimeInfo =
+        info ?: if (hasCatalog) runCatching { hubCatalog() }.let { info ?: RuntimeInfo() } else RuntimeInfo().also { info = it }
+
+    override suspend fun licenseText(model: String): String? =
+        if (runtimeInfo().sources) mesh.licenseText(model) else null
 
     override fun ensure(model: String, options: EnsureOptions) =
         mesh.ensure(ref(model), options.copy(engineArgs = options.engineArgs - EnsureArgs.UPDATE)).reported(model, local)
@@ -187,6 +235,12 @@ class SdkMeshClient(
     override fun events() = local.stream()
     override fun close() = mesh.close()
 }
+
+/** The runtime's importer version, beside the catalog's models (`"importer": 1`). */
+internal fun importerIn(catalog: String): Int? = runCatching {
+    val o = kotlinx.serialization.json.Json.parseToJsonElement(catalog) as kotlinx.serialization.json.JsonObject
+    (o["importer"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()
+}.getOrNull()
 
 object ModelRefs {
     /** A reference's model name: without its version or digest (`pocket-tts-en@v1` → `pocket-tts-en`). */

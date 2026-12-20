@@ -22,6 +22,9 @@ class SettingsRepository(private val platform: Platform) {
 
     val catalogUrl: String get() = effectiveCatalogUrl(state.value, platform.defaultSourceUrl)
 
+    /** The model catalog the embedded runtime reads ([AppSettings.modelsCatalog]); null: none. */
+    val modelsCatalog: String? get() = effectiveModelsCatalog(state.value.modelsCatalog)
+
     fun update(change: (AppSettings) -> AppSettings) {
         state.update(change)
         save(state.value)
@@ -66,6 +69,16 @@ class SettingsRepository(private val platform: Platform) {
                 accelerator = accel,
             )
         }
+
+        /** `hub` (or a build without one): no catalog v5; empty: the build's. */
+        fun effectiveModelsCatalog(setting: String, built: String = com.bitlakelab.cavchat.BuildConfig.MODELS_CATALOG): String? =
+            when (val c = setting.trim().ifBlank { built.trim() }) {
+                "", HUB -> null
+                else -> c
+            }
+
+        /** [AppSettings.modelsCatalog] for the source's catalog only (no catalog v5). */
+        const val HUB = "hub"
 
         fun effectiveCatalogUrl(s: AppSettings, defaultSource: String): String =
             s.catalogUrl.ifBlank { catalogUrlFor(s.sourceUrl.ifBlank { defaultSource }) }

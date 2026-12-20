@@ -54,7 +54,14 @@ private class KeyedSdk(val pins: MutableSet<String> = mutableSetOf()) : Embedded
         timings = Timings(0, 0, 0, 0, 0.0, 0.0, 0), engine = "test", device = "cpu", rawJson = "{}",
     )
 
+    /** The backend's catalog v5 as the runtime returns it; null: none fetched yet. */
+    var sources: String? = null
+    val licences = mutableMapOf<String, String>()
+
     override suspend fun catalog() = emptyList<RemoteModel>()
+    override suspend fun sourcesCatalog(): String =
+        sources ?: throw CavsMeshException("MESH-E-SOURCE-UNREACHABLE", "MESH-E-SOURCE-UNREACHABLE: no catalog fetched yet")
+    override suspend fun licenseText(id: String): String? = licences[id]
     override suspend fun readTextFile(key: String): String {
         reads += key
         val f = files ?: throw CavsMeshException("MESH-E-NETWORK", "the source cannot be reached")
@@ -178,6 +185,56 @@ class SdkMeshClientTest {
         restarted.load()
         assertIs<CatalogRepository.RefreshState.Failed>(restarted.refresh())
         assertEquals(listOf("smollm2-135m-instruct", "pocket-tts-100m"), restarted.catalog.value.models.map { it.id })
+    }
+
+    @Test
+    fun withTheBackendsCatalogModelsComeFromTheirPublishers() = runTest {
+        val sdk = KeyedSdk().apply {
+            files = mapOf("cavchat/catalog.json" to EMPTY_V4)
+            sources = SOURCES_CATALOG.trimEnd().removeSuffix("}") + ""","importer": 1, "offline": false}"""
+            licences["qwen3-0.6b"] = "Apache License"
+        }
+        val client = SdkMeshClient(sdk, hasCatalog = true)
+        val app = TestApp(backgroundScope, catalogJson = EMPTY_V4, runtime = { client }).start()
+        assertIs<CatalogRepository.RefreshState.Done>(app.catalog.refresh())
+        assertTrue(sdk.reads.isEmpty(), "the hub's catalog is not read")
+        assertEquals(5, app.catalog.catalog.value.version)
+        val qwen = app.catalog.entry("qwen3-0.6b")!!
+        assertEquals("Ollama", qwen.sourceName)
+        val info = client.runtimeInfo()
+        assertTrue(info.sources)
+        assertEquals(1, info.importer)
+        assertEquals("Apache License", client.licenseText("qwen3-0.6b"))
+        // a catalog model is installed by its id
+        app.models.download(qwen)
+        app.models.status.first { it["qwen3-0.6b"] is com.bitlakelab.cavchat.models.ModelStatus.Installed }
+        assertTrue("qwen3-0.6b" in sdk.pins)
+    }
+
+    @Test
+    fun withNoCatalogFetchedYetTheHubsIsRead() = runTest {
+        val hub = """{"version":4,"models":[{"id":"smollm2-135m-instruct","ref":"smollm2-135m-instruct@v1","kind":"chat","products":["chat"],"capabilities":{"text":true}}]}"""
+        val sdk = KeyedSdk().apply { files = mapOf("cavchat/catalog.json" to hub) }
+        val client = SdkMeshClient(sdk, hasCatalog = true) { REFS }
+        assertEquals(hub, client.hubCatalog())
+        assertTrue(!client.runtimeInfo().sources)
+        assertEquals(null, client.licenseText("smollm2-135m-instruct"))
+        // once the backend has one, it is used
+        sdk.sources = SOURCES_CATALOG
+        assertEquals(SOURCES_CATALOG, client.hubCatalog())
+        assertTrue(client.runtimeInfo().sources)
+        // a runtime not given the catalog reads the hub's only
+        assertEquals(hub, SdkMeshClient(sdk) { REFS }.hubCatalog())
+    }
+
+    @Test
+    fun whichModelCatalogTheRuntimeIsGiven() {
+        val built = "https://cavchat-api.bitlakelab.com/v1/models/catalog"
+        assertEquals(built, com.bitlakelab.cavchat.settings.SettingsRepository.effectiveModelsCatalog("", built))
+        assertEquals(null, com.bitlakelab.cavchat.settings.SettingsRepository.effectiveModelsCatalog("hub", built))
+        assertEquals("/data/local/tmp/c.json", com.bitlakelab.cavchat.settings.SettingsRepository.effectiveModelsCatalog("/data/local/tmp/c.json", built))
+        assertEquals(null, com.bitlakelab.cavchat.settings.SettingsRepository.effectiveModelsCatalog("", ""))
+        assertEquals("hub", com.bitlakelab.cavchat.LaunchOptions.parse(listOf("--cavchat-models-catalog=hub")).modelsCatalog)
     }
 }
 

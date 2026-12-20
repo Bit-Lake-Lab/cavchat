@@ -18,6 +18,11 @@ data class LaunchOptions(
     val token: String? = null,
     /** A catalog URL or a file path on this machine; loaded at start. */
     val catalog: String? = null,
+    /**
+     * The model catalog the embedded runtime reads (`models-catalog`: a catalog v5 URL, a path on
+     * this device, or `hub` for none); kept in the settings.
+     */
+    val modelsCatalog: String? = null,
     /** Every `--cavchat-*` pair as given, for features that read their own keys. */
     val values: Map<String, String> = emptyMap(),
 ) {
@@ -36,6 +41,7 @@ data class LaunchOptions(
             prompt = values["prompt"]?.takeIf { it.isNotBlank() },
             source = values["source"]?.takeIf { it.isNotBlank() },
             catalog = values["catalog"]?.takeIf { it.isNotBlank() },
+            modelsCatalog = values["models-catalog"]?.takeIf { it.isNotBlank() },
             token = values["token"]?.takeIf { it.isNotBlank() }
                 ?: values["token-file"]?.let { com.bitlakelab.cavchat.platform.Files.readText(it)?.trim() },
             values = values,

@@ -29,6 +29,13 @@ data class AppSettings(
     val sourceToken: String = "",
     /** Where the catalog is refreshed from. Empty: `<source>/catalog.json`. */
     val catalogUrl: String = "",
+    /**
+     * The backend's model catalog the embedded runtime (phones) reads (catalog v5: a URL, a
+     * `file://` URL or a path). Empty: the build's ([com.bitlakelab.cavchat.BuildConfig.MODELS_CATALOG]);
+     * `hub`: none, the source's catalog only. The desktop's shared runtime reads its own
+     * `config.json` instead.
+     */
+    val modelsCatalog: String = "",
     val theme: ThemeMode = ThemeMode.System,
     val threads: Int = 0,
     val acceptedLicenses: Set<String> = emptySet(),
