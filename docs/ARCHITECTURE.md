@@ -255,7 +255,7 @@ NDJSON events on stdout (`Esp32Json`; unknown fields and events are ignored), st
   flash first (`erase-flash --yes`), `CAVCHAT_ESP32_SHOTS=<dir>` keeps a picture of each state, and
   `CAVCHAT_ESP32_WIFI_SSID` / `CAVCHAT_ESP32_WIFI_PASSWORD` make the UI test join that network
   through the Wi-Fi sheet.
-- Bundling: `composeApp/esp32.json` (iag-esp32 0.2.1, `5905cf5`) pins the tool per target, the firmware files and the ESP32
+- Bundling: `composeApp/esp32.json` (iag-esp32 0.2.2, `c926ad3`) pins the tool per target, the firmware files and the ESP32
   hub's static copy, with sha256 and size (copied verbatim from `<dist>/<commit>/esp32.json`).
   `prepareEsp32Desktop` takes them from `-Pcavchat.esp32.dist` (default
   `/Volumes/Data/cavcode-dist/esp32`), checks them and lays them out in the app's resources as
