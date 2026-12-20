@@ -14,19 +14,39 @@ import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 /**
+ * What a tunnel session runs on besides any direct path: a channel through the relay (§3), or a
+ * local session's stream (§5.4), which offers no direct paths. [send] writes one tunnel message or
+ * fragment.
+ */
+internal interface TunnelChannel : RelaySender {
+    val id: String
+
+    /** The relay's features (DIRECT.md §2.1); none on a local session. */
+    val features: Set<String>
+
+    /** The iroh relays the relay hands out with `iroh` (§2.1); none on a local session. */
+    val irohRelays: List<String>
+
+    /** Ends the channel: the session on it cannot go on. */
+    suspend fun close()
+}
+
+/**
  * One open `cavcode-remote/1` channel through the relay (cavchat-cloud docs/CAVCODE.md §4): the
  * socket, its cipher, and what the relay said in `opened` — its [features] and, with `iroh`, the
  * [irohRelays] to use (DIRECT.md §2.1; unknown features are ignored).
  */
 @OptIn(ExperimentalAtomicApi::class)
 internal class RelayChannel private constructor(
-    val id: String,
+    override val id: String,
     val socket: RelaySocket,
     private val cipher: FrameCipher,
-    val features: Set<String>,
-    val irohRelays: List<String>,
-) : RelaySender {
+    override val features: Set<String>,
+    override val irohRelays: List<String>,
+) : TunnelChannel {
     private val sending = Mutex()
+
+    override suspend fun close() = socket.close(1000, "")
 
     /** Seals one tunnel message (or fragment) as a `data` message; sealing and sending stay in order. */
     override suspend fun send(part: String) = sending.withLock {

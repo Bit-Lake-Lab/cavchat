@@ -62,4 +62,10 @@ data class AppSettings(
      * network), instead of keeping it on the relay. Still end-to-end encrypted.
      */
     val directConnections: Boolean = true,
+    /**
+     * CavCode: look for this account's computers on the local network, and reach them there when
+     * the internet or the relay is out of reach (local sessions). Only computers of the same
+     * account can answer.
+     */
+    val findComputersNearby: Boolean = true,
 )

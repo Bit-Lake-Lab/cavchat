@@ -47,4 +47,8 @@ val iosModule = module {
     single<com.bitlakelab.cavchat.account.AccountPlatform> { com.bitlakelab.cavchat.account.IosAccountPlatform() }
     single<NetworkMonitor> { IosNetworkMonitor() }
     single<com.bitlakelab.cavchat.p2p.P2pBackendFactory> { com.bitlakelab.cavchat.p2p.NativeBackend.factory }
+    // iOS browses for CavCode with Network.framework and feeds the engine (DIRECT.md §5.3)
+    single<com.bitlakelab.cavchat.cavcode.local.LocalBrowser> {
+        com.bitlakelab.cavchat.p2p.BonjourFeedBrowser(get(com.bitlakelab.cavchat.di.APP_SCOPE))
+    }
 }

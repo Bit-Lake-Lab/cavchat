@@ -5,6 +5,8 @@
     <!-- CavCode remote sessions try a direct connection again when the network changes -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- CavCode local sessions: finding the account's computers on this network (DNS-SD) -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 

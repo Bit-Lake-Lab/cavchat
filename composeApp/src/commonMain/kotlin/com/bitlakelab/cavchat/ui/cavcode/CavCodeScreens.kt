@@ -212,13 +212,14 @@ private fun HostCard(h: RemoteHost, onClick: () -> Unit, onDetails: () -> Unit) 
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(h.name.ifBlank { h.deviceName ?: "Computer" }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    listOfNotNull(h.platformLabel, h.appVersion?.let { "CavCode $it" }).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                // a computer found only on this network has no platform or version yet
+                listOfNotNull(h.platformLabel, h.appVersion?.let { "CavCode $it" }).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 val since = h.connectedSince?.let { "Online for ${onlineFor(it)}" }
+                val here = "On this network".takeIf { h.nearby }
                 Text(
-                    listOfNotNull(h.project?.takeIf { it.isNotBlank() }?.let { "Last project: $it" }, since).joinToString(" · "),
+                    listOfNotNull(here, h.project?.takeIf { it.isNotBlank() }?.let { "Last project: $it" }, since).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
@@ -417,6 +418,8 @@ internal fun statusLine(s: RemoteState, version: String?, path: ConnectionPath? 
 internal fun pathLabel(p: ConnectionPath): String = when (p) {
     ConnectionPath.Relay -> "Through CavChat"
     is ConnectionPath.Direct -> if (p.reach == Reach.ThisNetwork) "Direct · this network" else "Direct · internet"
+    // a local session: on this network, without the relay or the internet (§5.4)
+    ConnectionPath.Local -> "Local · offline"
 }
 
 /** A strip under the top bar when the connection is not up, with what the user can do. */

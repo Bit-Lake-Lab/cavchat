@@ -83,6 +83,12 @@ class CavCodeHostsViewModel(private val remote: CavCodeRemote, val account: Acco
                 if (account.state.value is AccountState.SignedIn) remote.refresh()
             }
         }
+        // and the account's computers on this network join it while it shows (DIRECT.md §5.3)
+        remote.watchNearby()
+    }
+
+    override fun onCleared() {
+        remote.unwatchNearby()
     }
 
     fun refresh() {

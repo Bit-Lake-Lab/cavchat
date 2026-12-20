@@ -125,6 +125,47 @@ val appModule = module {
         scope.stopP2pOnSignOut(engine, account.state)
         engine
     }
+    // Local sessions with CavCode (DIRECT.md §5): this device's certificate, the account's computers
+    // on this network and sessions with them, while a CavCode screen or connection uses them
+    single {
+        val p = get<com.bitlakelab.cavchat.account.AccountPlatform>()
+        val account = get<com.bitlakelab.cavchat.account.AccountManager>()
+        val cloud = get<com.bitlakelab.cavchat.account.CloudApi>()
+        val settings = get<SettingsRepository>()
+        val scope = get<CoroutineScope>(APP_SCOPE)
+        val engine = get<com.bitlakelab.cavchat.p2p.P2pEngine>()
+        val certStore = p.secureStore("p2p-cert")
+        // a certificate without this installation's id is a previous install's (iOS keeps the Keychain)
+        if (settings.settings.value.installationId.isBlank()) runCatching { certStore.clear() }
+        // the contract's test authority only for a debuggable build pointed at a development API (§5.2)
+        val trustTest = p.allowsEndpointOverride && get<com.bitlakelab.cavchat.account.AccountEndpoints>().isDevelopment
+        val identity = com.bitlakelab.cavchat.cavcode.local.LocalIdentity(
+            engine = engine,
+            api = object : com.bitlakelab.cavchat.cavcode.local.CertificateApi {
+                override suspend fun issue(proof: String) =
+                    account.authorizedOrThrow { cloud.remoteCertificate(it, proof) } ?: error("signed out")
+                override suspend fun revocations() =
+                    account.authorizedOrThrow { cloud.remoteRevocations(it) } ?: error("signed out")
+            },
+            store = com.bitlakelab.cavchat.account.SessionBoundStore(certStore) { account.sessionId },
+            authorities = com.bitlakelab.cavchat.cavcode.local.TrustAnchors.forBuild(trustTest),
+            sessionId = { account.sessionId },
+            now = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
+        )
+        com.bitlakelab.cavchat.cavcode.local.LocalNetwork(
+            engine = engine,
+            identity = identity,
+            browser = getOrNull<com.bitlakelab.cavchat.cavcode.local.LocalBrowser>() ?: com.bitlakelab.cavchat.cavcode.local.EngineBrowser(),
+            enabled = settings.settings.map { it.findComputersNearby }
+                .stateIn(scope, SharingStarted.Eagerly, settings.settings.value.findComputersNearby),
+            accountStates = account.state,
+            info = {
+                val device = p.device(settings.installationId(), com.bitlakelab.cavchat.AppInfo.VERSION)
+                com.bitlakelab.cavchat.cavcode.remote.LocalClientInfo(name = device.name, platform = p.client)
+            },
+            scope = scope,
+        )
+    }
     // CavCode remote sessions: nothing connects until a signed-in user opens a computer
     single {
         val cloud = get<com.bitlakelab.cavchat.account.CloudApi>()
@@ -152,6 +193,7 @@ val appModule = module {
             pauseInBackground = get<com.bitlakelab.cavchat.account.AccountPlatform>().client in setOf("android", "ios"),
             direct = direct,
             networkChanges = getOrNull<com.bitlakelab.cavchat.platform.NetworkMonitor>()?.changes() ?: emptyFlow(),
+            local = get(),
         )
     }
     // "Report a problem": tickets for Bit Lake Lab Support; nothing is sent until the user sends one

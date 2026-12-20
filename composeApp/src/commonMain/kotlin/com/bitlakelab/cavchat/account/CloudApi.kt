@@ -69,8 +69,27 @@ internal data class ApiErrorBody(val error: ApiErrorDetail? = null)
 @Serializable
 internal data class ApiErrorDetail(val code: String = "", val message: String = "")
 
-/** A non-2xx answer of the API: [code] is the contract's error code (`session_revoked`, ...). */
-class CloudApiException(val status: Int, val code: String, message: String) : Exception(message)
+/**
+ * A non-2xx answer of the API: [code] is the contract's error code (`session_revoked`, ...);
+ * [retryAfterSeconds] is the `Retry-After` it gave (seconds), if any.
+ */
+class CloudApiException(
+    val status: Int,
+    val code: String,
+    message: String,
+    val retryAfterSeconds: Long? = null,
+) : Exception(message)
+
+/** `POST /v1/remote/certificate`'s answer (DIRECT.md §5.2); its `authorities` are never trusted. */
+@Serializable
+data class IssuedCertificate(
+    val certificate: String,
+    @SerialName("expires_at") val expiresAt: String,
+    @SerialName("discovery_key") val discoveryKey: String,
+)
+
+@Serializable
+internal data class RevocationList(val revoked: List<String> = emptyList())
 
 /** What a signed-in call carries. */
 data class CloudAuth(val idToken: String, val sessionId: String)
@@ -114,6 +133,23 @@ class CloudApi(
             call(HttpMethod.Get, "/v1/remote/hosts", auth.idToken, auth.sessionId, null),
         ).hosts
 
+    /**
+     * A certificate for this device's p2p key (DIRECT.md §5.2): [proof] is the engine's
+     * `cert_proof` answer, the request body as it is.
+     */
+    suspend fun remoteCertificate(auth: CloudAuth, proof: String): IssuedCertificate =
+        AccountJson.decodeFromString(
+            IssuedCertificate.serializer(),
+            call(HttpMethod.Post, "/v1/remote/certificate", auth.idToken, auth.sessionId, proof),
+        )
+
+    /** The account's sessions that ended in the last 7 days (DIRECT.md §5.2), at most [MAX_REVOKED]. */
+    suspend fun remoteRevocations(auth: CloudAuth): List<String> =
+        AccountJson.decodeFromString(
+            RevocationList.serializer(),
+            call(HttpMethod.Get, "/v1/remote/revocations", auth.idToken, auth.sessionId, null),
+        ).revoked.take(MAX_REVOKED)
+
     private suspend fun call(method: HttpMethod, path: String, idToken: String?, sessionId: String?, body: String?): String {
         val response = http.request(base + path) {
             this.method = method
@@ -130,6 +166,7 @@ class CloudApi(
                 response.status.value,
                 error?.code.orEmpty(),
                 error?.message?.takeIf { it.isNotBlank() } ?: "HTTP ${response.status.value}",
+                retryAfterSeconds = response.headers[HttpHeaders.RetryAfter]?.trim()?.toLongOrNull()?.takeIf { it >= 0 },
             )
         }
         return text
@@ -138,5 +175,8 @@ class CloudApi(
     companion object {
         /** The product of the app's sessions (CavCode, the terminal program, opens `cavcode` ones). */
         const val PRODUCT = "cavchat"
+
+        /** The most revoked sessions the engine takes (DIRECT.md §5.2). */
+        const val MAX_REVOKED = 4096
     }
 }

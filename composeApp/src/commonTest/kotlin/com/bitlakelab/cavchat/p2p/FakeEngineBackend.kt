@@ -1,5 +1,6 @@
 package com.bitlakelab.cavchat.p2p
 
+import com.bitlakelab.cavchat.cavcode.local.CertificatePayload
 import com.bitlakelab.cavchat.cavcode.remote.DuplexStream
 import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.readAvailable
@@ -25,7 +26,9 @@ import kotlinx.serialization.json.put
  * An in-memory cavchat-p2p engine for tests, answering as the real one does (ENGINE_API.md) the
  * commands a client sends, while the test plays the network: [onDial] decides what a dial reaches
  * and gets the host's end of the stream; [Stream.route] changes where it runs; [die] makes the
- * engine vanish like a sidecar that exited.
+ * engine vanish like a sidecar that exited. For local sessions (§5) it takes certificates
+ * ([refuseCertificate]), browses, reports [peerFound] and [peerLost], and [onDialLocal] decides
+ * what a `dial_local` reaches and which certificate the host shows.
  */
 class FakeEngineBackend(
     private val scope: CoroutineScope,
@@ -49,6 +52,20 @@ class FakeEngineBackend(
     /** A dial waits for this before it replies (its `stream_opened` already sent), when set. */
     var holdDialReply: CompletableDeferred<Unit>? = null
 
+    /** A reason `local_config` refuses a certificate with (`CERT_INVALID`), or null to take it. */
+    var refuseCertificate: (String) -> String? = { null }
+
+    /** What a `dial_local` reaches: the host's certificate fields and what it does with its end, or null for `UNREACHABLE`. */
+    var onDialLocal: (suspend (Dial) -> LocalAnswer?)? = null
+
+    /** The certificate the engine holds, as `local_config` took it. */
+    var certificate: String? = null
+        private set
+    var revoked: List<String> = emptyList()
+        private set
+    var browsing = false
+        private set
+
     var closed = false
         private set
     var started = false
@@ -64,7 +81,10 @@ class FakeEngineBackend(
     /** A host that took a dial: the route the connection starts on, and what it does with its end. */
     class Answer(val route: EngineRoute = EngineRoute("direct", "private"), val accept: suspend (DuplexStream) -> Unit)
 
-    inner class Stream(val id: Long, val tag: String?, val dial: Dial, var route: EngineRoute) {
+    /** A host that took a local dial: its verified certificate fields (`acct`, `dev`, `sid`, `role`, `exp`) and what it does with its end. */
+    class LocalAnswer(val peer: JsonObject, val accept: suspend (DuplexStream) -> Unit)
+
+    inner class Stream(val id: Long, val tag: String?, val dial: Dial, var route: EngineRoute, val peer: JsonObject? = null) {
         private val toHost = ByteChannel()
         private val toClient = ByteChannel()
         var open = true
@@ -131,7 +151,8 @@ class FakeEngineBackend(
 
         internal fun description(): JsonObjectBuilder.() -> Unit = {
             put("stream_id", id)
-            put("alpn", "path")
+            put("alpn", if (peer != null) "local" else "path")
+            peer?.let { put("peer", it) }
             put("endpoint_id", dial.endpointId)
             put("dialed", true)
             put("path", route.path)
@@ -140,6 +161,15 @@ class FakeEngineBackend(
             tag?.let { put("tag", it) }
         }
     }
+
+    /** A host of this account showed up on this network (its local endpoint). */
+    fun peerFound(endpointId: String, name: String, dev: String, addrs: List<String>) =
+        event("peer_found") {
+            put("endpoint_id", endpointId); put("name", name); put("dev", dev)
+            put("addrs", kotlinx.serialization.json.buildJsonArray { addrs.forEach { add(JsonPrimitive(it)) } })
+        }
+
+    fun peerLost(endpointId: String) = event("peer_lost") { put("endpoint_id", endpointId) }
 
     /** Commands received with [method]. */
     fun calls(method: String) = calls.filter { it.first == method }.map { it.second }
@@ -169,6 +199,8 @@ class FakeEngineBackend(
             }
             "shutdown" -> {
                 started = false
+                certificate = null
+                browsing = false
                 streams.values.filter { it.open }.forEach { it.closedByClient(0) }
                 ok {}
             }
@@ -188,6 +220,68 @@ class FakeEngineBackend(
                 s.startPump()
                 scope.launch { answer.accept(s.hostEnd) }
                 holdDialReply?.await()
+                ok(s.description())
+            }
+            "status" -> ok {
+                put("started", started)
+                val held = certificate?.let { CertificatePayload.of(it) }
+                put("local", buildJsonObject {
+                    put("configured", held != null)
+                    if (held != null) {
+                        put("acct", held.acct); put("dev", held.dev); put("sid", held.sid); put("exp", held.exp)
+                    }
+                })
+            }
+            "cert_proof" -> {
+                if (!started) return error("NOT_STARTED")
+                ok { put("public_key", "device-key"); put("role", "client"); put("proof", "proof-for-${p.text("session_id")}") }
+            }
+            "local_config" -> {
+                if (!started) return error("NOT_STARTED")
+                val cert = p.text("certificate") ?: return error("INVALID_ARGS")
+                refuseCertificate(cert)?.let { return error("CERT_INVALID") }
+                val payload = CertificatePayload.of(cert) ?: return error("CERT_INVALID")
+                certificate = cert
+                revoked = p["revoked"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+                ok {
+                    put("acct", payload.acct); put("dev", payload.dev); put("sid", payload.sid)
+                    put("role", payload.role); put("exp", payload.exp); put("closed", 0)
+                }
+            }
+            "set_revoked" -> {
+                revoked = p["revoked"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+                ok { put("closed", 0) }
+            }
+            "local_clear" -> {
+                certificate = null
+                revoked = emptyList()
+                browsing = false
+                ok { put("closed", 0) }
+            }
+            "browse_start" -> {
+                if (certificate == null) return error("NOT_CONFIGURED")
+                browsing = true
+                ok {}
+            }
+            "browse_stop" -> {
+                browsing = false
+                ok {}
+            }
+            "dial_local" -> {
+                if (!started) return error("NOT_STARTED")
+                if (certificate == null) return error("NOT_CONFIGURED")
+                val dial = Dial(
+                    endpointId = p.text("endpoint_id")!!,
+                    relayUrl = null,
+                    directAddrs = p["addrs"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty(),
+                    tag = p.text("tag"),
+                )
+                val answer = onDialLocal?.invoke(dial) ?: return error("UNREACHABLE")
+                val s = Stream(next++, dial.tag, dial, EngineRoute("direct", "private"), answer.peer)
+                streams[s.id] = s
+                event("stream_opened", null, s.description())
+                s.startPump()
+                scope.launch { answer.accept(s.hostEnd) }
                 ok(s.description())
             }
             "finish" -> {

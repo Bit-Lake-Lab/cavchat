@@ -49,6 +49,9 @@ fun monotonicMillis(): () -> Long {
 sealed interface ConnectionPath {
     data object Relay : ConnectionPath
     data class Direct(val kind: PathKind, val reach: Reach) : ConnectionPath
+
+    /** A local session on this network, without the relay (DIRECT.md §5.4). */
+    data object Local : ConnectionPath
 }
 
 /**
@@ -64,7 +67,7 @@ sealed interface ConnectionPath {
 @OptIn(ExperimentalAtomicApi::class)
 internal class TunnelSession(
     private val parent: CoroutineScope,
-    relay: RelayChannel,
+    relay: TunnelChannel,
     private val direct: DirectConfig,
     private val ids: AtomicInt,
     private val eventTypes: List<String>,
@@ -83,7 +86,7 @@ internal class TunnelSession(
     private val timings get() = direct.timings
 
     // The actor's state: read elsewhere only where marked.
-    @Volatile private var relayChannel: RelayChannel = relay
+    @Volatile private var relayChannel: TunnelChannel = relay
     @Volatile private var link: DirectLink? = null
     private var relayUp = true
     private var eventsId = 0
@@ -104,12 +107,9 @@ internal class TunnelSession(
     private val retired = ArrayDeque<String>()
     private var path: ConnectionPath = ConnectionPath.Relay
 
-    /** The relay socket in use (read by the connection to pause or close it). */
-    val relaySocket: RelaySocket get() = relayChannel.socket
-
     private sealed interface Input {
         data object Open : Input
-        class FromRelay(val channel: RelayChannel, val message: TunnelMessage, val size: Int) : Input
+        class FromRelay(val channel: TunnelChannel, val message: TunnelMessage, val size: Int) : Input
         class FromDirect(val link: DirectLink, val message: TunnelMessage, val size: Int) : Input
         class LinkEnded(val link: DirectLink, val reason: String) : Input
         class Connected(val made: Handshaken, val offer: PathMessage.Offer) : Input
@@ -126,7 +126,7 @@ internal class TunnelSession(
         class RouteTimeout(val link: DirectLink) : Input
         class RelayLost(val reply: CompletableDeferred<Boolean>) : Input
         class ResumeWith(val channel: String, val reply: CompletableDeferred<PathMessage.Resume?>) : Input
-        class RelayBack(val channel: RelayChannel) : Input
+        class RelayBack(val channel: TunnelChannel) : Input
     }
 
     /**
@@ -173,7 +173,7 @@ internal class TunnelSession(
     }
 
     /** A tunnel message read on relay channel [channel]. */
-    suspend fun fromRelay(channel: RelayChannel, message: TunnelMessage, size: Int) = post(Input.FromRelay(channel, message, size))
+    suspend fun fromRelay(channel: TunnelChannel, message: TunnelMessage, size: Int) = post(Input.FromRelay(channel, message, size))
 
     /**
      * The relay socket closed with a code that keeps direct paths (§3.8): true when this session
@@ -194,7 +194,7 @@ internal class TunnelSession(
     }
 
     /** The host resumed this session on [channel]: it becomes the session's relay channel. */
-    suspend fun relayBack(channel: RelayChannel) {
+    suspend fun relayBack(channel: TunnelChannel) {
         post(Input.RelayBack(channel))
     }
 
@@ -646,8 +646,8 @@ internal class TunnelSession(
 
     /** The session cannot go on (its direct connection is gone and so is the relay). */
     private fun end(reason: String) {
-        val socket = relayChannel.socket
-        parent.launch { socket.close(1000, "") }
+        val channel = relayChannel
+        parent.launch { channel.close() }
         onEnded(this, reason)
     }
 

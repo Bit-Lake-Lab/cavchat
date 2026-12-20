@@ -115,6 +115,15 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, onOpenSkills: () -
                 )
             }
             Note("Connect straight to your computer when it's on the same network. Always end-to-end encrypted.")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Find my computers on this network", modifier = Modifier.weight(1f))
+                Switch(
+                    checked = s.findComputersNearby,
+                    onCheckedChange = { v -> vm.update { it.copy(findComputersNearby = v) } },
+                    modifier = Modifier.testTag("settings-find-computers-nearby"),
+                )
+            }
+            Note("Reach your computers on this network even without internet. Only computers signed in to your account can answer.")
 
             Divider()
             SectionHeader("Storage")

@@ -146,6 +146,19 @@ class P2pEngine(
         }
 
     /**
+     * Opens a local session (DIRECT.md §5.4) with a host found on this network: [endpointId] is
+     * its local endpoint id and [addrs] its private addresses, both from `peer_found`. The stream
+     * comes back after both certificates were checked, with the host's in [EngineStream.peer].
+     * Throws [P2pException] (`NOT_CONFIGURED`, `CERT_INVALID`, `UNREACHABLE`, `TIMEOUT` …).
+     */
+    suspend fun dialLocal(endpointId: String, addrs: List<String>, timeoutMs: Long): EngineStream =
+        dial("dial_local") {
+            put("endpoint_id", endpointId)
+            put("addrs", buildJsonArray { addrs.take(MAX_DIRECT_ADDRS).forEach { add(JsonPrimitive(it)) } })
+            put("timeout_ms", timeoutMs)
+        }
+
+    /**
      * A dial: the stream it returns is handed over exactly once; one the engine opens for a dial
      * that failed or was cancelled meanwhile is closed, whichever of reply and `stream_opened`
      * comes first.
