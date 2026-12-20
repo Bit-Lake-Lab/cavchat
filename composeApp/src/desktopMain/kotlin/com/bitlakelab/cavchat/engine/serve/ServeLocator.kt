@@ -28,8 +28,11 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-/** The `cavs-mesh` binary this app carries, and the API level it serves. */
-data class MeshBinary(val file: File, val version: String, val api: Int)
+/**
+ * The `cavs-mesh` binary this app carries, the API level it serves and its features
+ * (`sources`: catalog v5 and installs from the publishers, SOURCES.md §6).
+ */
+data class MeshBinary(val file: File, val version: String, val api: Int, val features: Set<String> = emptySet())
 
 /** Starts and stops serve processes (a stand-in in the tests). */
 interface ServeLauncher {
@@ -145,8 +148,9 @@ class ServeLocator(
         val before = stateFile.lastModified()
         val source = SharedRuntime.source(folder)
         val logFile = File(folder, SharedRuntime.LOG_FILE)
+        val catalog = if (com.bitlakelab.cavchat.engine.RuntimeInfo.SOURCES in own.features) SharedRuntime.catalog(folder) else null
         val process = withContext(Dispatchers.IO) {
-            launcher.launch(own.file, SharedRuntime.serveArgs(folder, source, newToken()), logFile)
+            launcher.launch(own.file, SharedRuntime.serveArgs(folder, source, newToken(), catalog), logFile)
         }
         val started = TimeSource.Monotonic.markNow()
         while (started.elapsedNow() < startTimeout) {

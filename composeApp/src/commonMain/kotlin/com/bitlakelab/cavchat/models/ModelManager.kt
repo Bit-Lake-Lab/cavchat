@@ -11,7 +11,11 @@ import com.bitlakelab.cavchat.catalog.DeviceFit
 import com.bitlakelab.cavchat.catalog.UnifiedCatalog
 import com.bitlakelab.cavchat.engine.EngineManager
 import com.bitlakelab.cavchat.engine.EnsureArgs
+import com.bitlakelab.cavchat.engine.InstallErrors
+import com.bitlakelab.cavchat.engine.InstallPhase
 import com.bitlakelab.cavchat.engine.RuntimeEvent
+import com.bitlakelab.cavchat.engine.RuntimeInfo
+import com.bitlakelab.cavchat.engine.meshCode
 import com.bitlakelab.cavs.mesh.InstalledModel
 import com.bitlakelab.cavchat.platform.Platform
 import com.bitlakelab.cavchat.settings.Accelerator
@@ -37,12 +41,21 @@ import kotlinx.coroutines.launch
 
 sealed interface ModelStatus {
     data object NotInstalled : ModelStatus
+    /** An install under way; [phase] is one of [InstallPhase.ALL]. */
     data class Downloading(val phase: String, val done: Long, val total: Long) : ModelStatus {
-        val fraction: Float? get() = if (phase == "fetch" && total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
+        val fraction: Float? get() = if (InstallPhase.counted(phase) && total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
     }
     /** [version]: the version installed (`v2`), empty when the runtime does not say. */
     data class Installed(val bytesOnDisk: Long, val loaded: Boolean, val manifestId: String, val version: String = "") : ModelStatus
-    data class Failed(val message: String) : ModelStatus
+    /**
+     * The install failed: [message] in plain words, [code] the runtime's, [action] what the user
+     * can do about it ([InstallErrors]).
+     */
+    data class Failed(
+        val message: String,
+        val code: String? = null,
+        val action: InstallErrors.Action = InstallErrors.Action.Retry,
+    ) : ModelStatus
 }
 
 /**
@@ -96,11 +109,43 @@ class ModelManager(
      */
     val updates: StateFlow<Set<String>> = combine(_status, catalog.catalog, catalog.runtimeUpdates) { st, c, fromRuntime ->
         c.models.filter { e ->
+            // a retired model is offered no new version: removal only
+            if (e.retired) return@filter false
             val s = st[e.id] as? ModelStatus.Installed ?: return@filter false
-            val wanted = e.ref?.let(UnifiedCatalog::versionOf)
+            val wanted = e.wantedVersion
             e.id in fromRuntime || (wanted != null && s.version.isNotEmpty() && s.version != wanted)
         }.map { it.id }.toSet()
     }.stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    private val _runtime = MutableStateFlow(RuntimeInfo())
+
+    /**
+     * What the runtime open now says it can do: with [RuntimeInfo.sources], models come from
+     * their publishers and the screens show where from, the licence text and the install steps.
+     */
+    val runtime: StateFlow<RuntimeInfo> = _runtime.asStateFlow()
+
+    private suspend fun refreshRuntimeInfo() {
+        _runtime.value = try {
+            engines.client.runtimeInfo()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            RuntimeInfo()
+        }
+    }
+
+    /** Whether this runtime is too old to install [entry] (it asks for a newer importer). */
+    fun needsNewerRuntime(entry: CatalogEntry): Boolean = entry.needsNewerImporter(_runtime.value.importer)
+
+    /** The licence text [entry]'s publisher ships, read through the runtime; null when it cannot say. */
+    suspend fun licenseText(entry: CatalogEntry): String? = try {
+        engines.client.licenseText(entry.model)?.takeIf { it.isNotBlank() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        null
+    }
 
     fun updateAvailable(entry: CatalogEntry): Boolean = entry.id in updates.value
 
@@ -119,7 +164,10 @@ class ModelManager(
 
     init {
         scope.launch {
-            engines.state.distinctUntilChangedBy { it.generation }.collect { refresh() }
+            engines.state.distinctUntilChangedBy { it.generation }.collect {
+                refresh()
+                refreshRuntimeInfo()
+            }
         }
         scope.launch {
             catalog.catalog.distinctUntilChangedBy { c -> c.models.map { it.id to it.model } }.collect { refresh() }
@@ -150,8 +198,12 @@ class ModelManager(
         when (ev) {
             is RuntimeEvent.Connection -> {
                 _connected.value = ev.connected
-                // a snapshot follows; the downloads still running report again
-                if (ev.connected) activePulls.value = emptySet()
+                // a snapshot follows; the downloads still running report again. The runtime may be
+                // another one now (an upgrade), with other features.
+                if (ev.connected) {
+                    activePulls.value = emptySet()
+                    scope.launch { refreshRuntimeInfo() }
+                }
             }
             is RuntimeEvent.Installed -> {
                 _connected.value = true
@@ -160,7 +212,8 @@ class ModelManager(
             is RuntimeEvent.Pull -> {
                 val e = entryFor(ev.model) ?: return
                 activePulls.update { it + e.id }
-                if (!isInstalled(e.id) || ev.phase == "fetch") set(e.id, ModelStatus.Downloading(ev.phase, ev.done, ev.total))
+                val phase = InstallPhase.normalize(ev.phase)
+                if (!isInstalled(e.id) || phase in InstallPhase.INSTALL_ONLY) set(e.id, ModelStatus.Downloading(phase, ev.done, ev.total))
             }
             is RuntimeEvent.PullDone -> {
                 val e = entryFor(ev.model) ?: return
@@ -173,7 +226,9 @@ class ModelManager(
                 // this app's own download reports its failure itself
                 if (jobs[e.id]?.isActive == true) return
                 if (statusOf(e.id) is ModelStatus.Downloading) {
-                    set(e.id, if (ev.code == "cancelled") ModelStatus.NotInstalled else ModelStatus.Failed(ev.message))
+                    set(e.id, if (ev.code == "cancelled") ModelStatus.NotInstalled else failed(
+                        InstallErrors.describe(ev.code, ev.message, e, ev.bytesNeeded, ev.bytesFree, ev.reason), ev.code,
+                    ))
                 }
                 scope.launch { refresh() }
             }
@@ -263,23 +318,76 @@ class ModelManager(
 
     private fun download(entry: CatalogEntry, options: EnsureOptions) {
         if (jobs[entry.id]?.isActive == true) return
+        // remembered until it ends, so an app closed mid-install goes on with it when it starts again
+        setPending(entry.id, true)
         jobs[entry.id] = scope.launch {
             try {
                 prepare(entry, options).collect {}
+                setPending(entry.id, false)
             } catch (e: CancellationException) {
+                // the user cancelled (a scope that ends with the app keeps it pending)
+                if (cancelled.remove(entry.id)) setPending(entry.id, false)
                 set(entry.id, ModelStatus.NotInstalled)
                 refresh()
                 throw e
             } catch (t: Throwable) {
-                set(entry.id, ModelStatus.Failed(describe(t)))
+                val code = t.meshCode()
+                if (!InstallErrors.resumable(code)) setPending(entry.id, false)
+                set(entry.id, failed(InstallErrors.describe(t, entry), code))
             } finally {
                 jobs.remove(entry.id)
             }
         }
     }
 
+    /** Ids whose download the user cancelled, so its end forgets it rather than resuming it. */
+    private val cancelled = mutableSetOf<String>()
+
+    /**
+     * Stops the install of [entry]. One another app started (CavCode, on the shared runtime) is
+     * stopped too, as both apps do it: by removing the model, which it is not yet (MODELS.md §4).
+     */
     fun cancel(entry: CatalogEntry) {
-        jobs[entry.id]?.cancel()
+        val job = jobs[entry.id]
+        if (job == null) {
+            setPending(entry.id, false)
+            val name = CatalogRepository.modelName(entry.model)
+            val installedNow = lastInstalled?.let { name in it || entry.id in it } ?: true
+            if (statusOf(entry.id) is ModelStatus.Downloading && !installedNow) {
+                scope.launch { runCatching { engines.client.remove(entry.model) } }
+            }
+            return
+        }
+        cancelled += entry.id
+        job.cancel()
+    }
+
+    private fun setPending(id: String, pending: Boolean) = settings.update { s ->
+        when {
+            pending && id !in s.pendingInstalls -> s.copy(pendingInstalls = s.pendingInstalls + id)
+            !pending && id in s.pendingInstalls -> s.copy(pendingInstalls = s.pendingInstalls - id)
+            else -> s
+        }
+    }
+
+    /**
+     * Goes on with the installs this app had started when it last closed (SOURCES.md §5: the
+     * runtime resumes from the partial downloads it kept). Run once the catalog is in. An id the
+     * catalog no longer offers, or already installed, is forgotten.
+     */
+    suspend fun resumeInstalls() {
+        val pending = settings.settings.value.pendingInstalls
+        // no runtime to resume them with (it could not open): they stay for the next start
+        if (pending.isEmpty() || !engines.state.value.available) return
+        refresh()
+        for (id in pending) {
+            val e = catalog.entry(id)
+            when {
+                e == null || !e.downloadable || isInstalled(id) -> setPending(id, false)
+                jobs[id]?.isActive == true -> Unit
+                else -> download(e)
+            }
+        }
     }
 
     /**
@@ -323,8 +431,10 @@ class ModelManager(
     private fun ensure(entry: CatalogEntry, options: EnsureOptions): Flow<EnsureEvent> =
         engines.client.ensure(entry.model, options).onEach { ev ->
             when (ev) {
-                is EnsureEvent.Progress -> if (!isInstalled(entry.id) || ev.phase == "fetch") {
-                    set(entry.id, ModelStatus.Downloading(ev.phase, ev.done, ev.total))
+                is EnsureEvent.Progress -> InstallPhase.normalize(ev.phase).let { phase ->
+                    if (!isInstalled(entry.id) || phase in InstallPhase.INSTALL_ONLY) {
+                        set(entry.id, ModelStatus.Downloading(phase, ev.done, ev.total))
+                    }
                 }
                 is EnsureEvent.Ready -> {
                     val installed = runCatching { engines.client.installed() }.getOrNull()
@@ -352,6 +462,8 @@ class ModelManager(
 
     private fun set(id: String, s: ModelStatus) = _status.update { it + (id to s) }
 
+    private fun failed(p: InstallErrors.Problem, code: String?) = ModelStatus.Failed(p.text, code, p.action)
+
     companion object {
         /** The context the app asks for at most: enough for every feature, kind to phone memory. */
         const val MAX_CONTEXT = 8192
@@ -361,7 +473,11 @@ class ModelManager(
          * one names the model by the reference it resolved (`gemma-4-e4b-it@v2#…`).
          */
         fun versionOf(i: InstalledModel): String =
-            UnifiedCatalog.versionOf(i.model) ?: i.manifestId.takeIf { it.matches(Regex("v\\d+")) }.orEmpty()
+            UnifiedCatalog.versionOf(i.model)
+                ?: i.manifestId.takeIf { it.matches(Regex("v\\d+")) }
+                // catalog v5 numbers versions (`1`); the runtime may say so as a bare number
+                ?: i.manifestId.takeIf { it.matches(Regex("\\d+")) }?.let { "v$it" }
+                ?: ""
 
         /** How long to wait before listening to the runtime's events again after they stopped. */
         const val EVENTS_RETRY_MS = 1_000L

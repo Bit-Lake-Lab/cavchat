@@ -70,7 +70,9 @@ class RuntimeEventsTest {
         app.models.status.first { it["vision"] is ModelStatus.Downloading }
         runtime.other.emit(RuntimeEvent.PullError("vision@latest", "source_unreachable", "the hub does not answer"))
         val failed = app.models.status.first { it["vision"] is ModelStatus.Failed }["vision"]
-        assertEquals("the hub does not answer", (failed as ModelStatus.Failed).message)
+        // in plain words, with the runtime's code kept
+        assertEquals("source_unreachable", (failed as ModelStatus.Failed).code)
+        assertTrue(failed.message.startsWith("Could not reach"), failed.message)
     }
 
     @Test

@@ -256,7 +256,7 @@ if (sdkMode == "maven") {
  * The `cavs-mesh` binary the desktop app starts as the computer's shared model runtime
  * (cavchat-cloud docs/MODELS.md §4), pinned in `mesh.json` as CavCode pins its own: the binary for
  * this OS, from `<cavchat.mesh.dist>/<commit>/<file>`, checked against its sha256 and put in the
- * app's resources with `cavs-mesh.json` (its version and API level) beside it.
+ * app's resources with `cavs-mesh.json` (its version, API level and features) beside it.
  */
 abstract class PrepareMeshBinary : DefaultTask() {
     @get:InputFile abstract val pin: RegularFileProperty
@@ -289,7 +289,9 @@ abstract class PrepareMeshBinary : DefaultTask() {
         binary.copyTo(dest, overwrite = true)
         dest.setExecutable(true, false)
         File(dir, "cavs-mesh.json").writeText(
-            groovy.json.JsonOutput.toJson(mapOf("version" to json["version"], "commit" to commit, "api" to json["api"])) + "\n",
+            groovy.json.JsonOutput.toJson(
+                mapOf("version" to json["version"], "commit" to commit, "api" to json["api"], "features" to (json["features"] ?: emptyList<String>())),
+            ) + "\n",
         )
     }
 }

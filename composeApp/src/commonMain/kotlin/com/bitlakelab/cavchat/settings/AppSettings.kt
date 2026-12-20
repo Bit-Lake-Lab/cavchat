@@ -54,6 +54,11 @@ data class AppSettings(
     val defaultModel: String = "",
     /** The chat model picked last in the model picker. */
     val lastModel: String = "",
+    /**
+     * Catalog ids whose install this app started and that had not ended when it last ran: they
+     * go on when the app starts again, from what the runtime already has on disk.
+     */
+    val pendingInstalls: List<String> = emptyList(),
     /** The name and email typed in "Report a problem" last time, offered again (signed out only). */
     val reportName: String = "",
     val reportEmail: String = "",

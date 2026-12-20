@@ -39,6 +39,8 @@ class FakeServe(
     @Volatile var chatError: Pair<Int, String>? = null
     @Volatile var transcription: String = """{"text":"hello"}"""
     @Volatile var speech: ByteArray = ByteArray(0)
+    /** Licence texts by model id (`GET /v1/models/{id}/license`, a serve with model sources). */
+    @Volatile var licenses: Map<String, String> = emptyMap()
 
     private val eventQueues = CopyOnWriteArrayList<LinkedBlockingQueue<String>>()
     @Volatile var eventSnapshot: List<Pair<String, String>> = listOf(
@@ -93,6 +95,11 @@ class FakeServe(
                 put("object", "list"); put("data", buildJsonArray { models.forEach { add(it) } })
             }.toString())
             path == "/v1/status" -> text(ex, 200, status)
+            path.startsWith("/v1/models/") && path.endsWith("/license") && req.method == "GET" -> {
+                val id = java.net.URLDecoder.decode(path.removePrefix("/v1/models/").removeSuffix("/license"), "UTF-8")
+                licenses[id]?.let { text(ex, 200, it) }
+                    ?: text(ex, 404, """{"error":{"message":"no licence","type":"invalid_request_error","code":"not_found"}}""")
+            }
             path == "/v1/models/pull" -> sse(ex) { send ->
                 pullEvents.forEach { (n, d) -> if (pullStepMs > 0) Thread.sleep(pullStepMs); send("event: $n\ndata: $d\n\n") }
             }

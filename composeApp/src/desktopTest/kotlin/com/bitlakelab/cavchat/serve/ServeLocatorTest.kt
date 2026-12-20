@@ -97,6 +97,32 @@ class ServeLocatorTest {
     }
 
     @Test
+    fun aServeWithModelSourcesIsGivenTheConfiguredCatalog() = runBlocking {
+        File(folder, SharedRuntime.CONFIG_FILE).writeText("""{"source": "http://127.0.0.1:8787", "catalog": "http://127.0.0.1:8788/v1/models/catalog"}""")
+        val sources = own.copy(features = setOf("sources"))
+        val next = serve()
+        Thread.sleep(20)
+        val launcher = FakeLauncher { next.writeState(folder); null }
+        locator(launcher, sources).endpoint()
+        val args = launcher.launches.single()
+        assertEquals(listOf("--catalog", "http://127.0.0.1:8788/v1/models/catalog"), args.takeLast(2))
+        assertEquals("http://127.0.0.1:8787", args[args.indexOf("--source") + 1])
+    }
+
+    @Test
+    fun aServeWithoutModelSourcesIsNotGivenACatalog() = runBlocking {
+        File(folder, SharedRuntime.CONFIG_FILE).writeText("""{"catalog": "http://127.0.0.1:8788/v1/models/catalog"}""")
+        val next = serve()
+        Thread.sleep(20)
+        val launcher = FakeLauncher { next.writeState(folder); null }
+        locator(launcher).endpoint()
+        val args = launcher.launches.single()
+        assertFalse("--catalog" in args)
+        // without a source in config.json: the built-in one
+        assertEquals(SharedRuntime.DEFAULT_SOURCE, args[args.indexOf("--source") + 1])
+    }
+
+    @Test
     fun anOlderIdleServeIsReplaced() = runBlocking {
         val old = serve(api = 0, version = "0.6.0")
         old.status = """{"version":"0.6.0","loaded_model":null,"loading":null,"device":null,"pulls":[]}"""

@@ -33,10 +33,21 @@ interface MeshClient : AutoCloseable {
     suspend fun catalog(): List<RemoteModel>
 
     /**
-     * The unified catalog (cavchat-cloud docs/MODELS.md §2) as this runtime reads it from its hub,
-     * as JSON; null where this runtime cannot read it (the app then keeps the copy it has).
+     * The catalog as this runtime reads it, as JSON: catalog v5 from our backend when the runtime
+     * has model sources ([RuntimeInfo.sources]), else the hub's unified catalog (cavchat-cloud
+     * docs/MODELS.md §2); null where this runtime cannot read it (the app keeps the copy it has).
      */
     suspend fun hubCatalog(): String? = null
+
+    /** What this runtime can do ([RuntimeInfo]); nothing beyond the basics when it does not say. */
+    suspend fun runtimeInfo(): RuntimeInfo = RuntimeInfo()
+
+    /**
+     * The licence text of [model] as its publisher ships it (the Ollama licence layer, the
+     * Hugging Face licence file), read by the runtime; null when the runtime cannot read it or
+     * the model has none.
+     */
+    suspend fun licenseText(model: String): String? = null
 
     /**
      * Downloads what [model] lacks and makes it ready. With [EnsureArgs.UPDATE] in the options'
@@ -58,6 +69,20 @@ interface MeshClient : AutoCloseable {
      * every change. Collect it for as long as the screen shows models; it does not end on its own.
      */
     fun events(): Flow<RuntimeEvent>
+}
+
+/**
+ * What a runtime says it can do (serve's `/v1/status` `features` and `importer`, SOURCES.md §6).
+ * Apps go by features, not by version numbers.
+ */
+data class RuntimeInfo(val features: Set<String> = emptySet(), val importer: Int? = null) {
+    /** Catalog v5: models downloaded from their publishers and converted on the device. */
+    val sources: Boolean get() = SOURCES in features
+
+    companion object {
+        const val SOURCES = "sources"
+        const val RANGE_INSTALL = "range-install"
+    }
 }
 
 /** Keys of [EnsureOptions.engineArgs] the app's clients read themselves (never passed on). */
@@ -181,7 +206,9 @@ internal fun Flow<EnsureEvent>.reported(model: String, local: LocalRuntimeEvents
     try {
         collect { ev ->
             when (ev) {
-                is EnsureEvent.Progress -> if (ev.phase in RuntimeEvent.PHASES) local.emit(RuntimeEvent.Pull(model, ev.phase, ev.done, ev.total))
+                is EnsureEvent.Progress -> InstallPhase.normalize(ev.phase).let { phase ->
+                    if (phase in RuntimeEvent.PHASES) local.emit(RuntimeEvent.Pull(model, phase, ev.done, ev.total))
+                }
                 is EnsureEvent.Ready -> {
                     local.emit(RuntimeEvent.PullDone(model, ev.manifestId))
                     local.installedChanged()
@@ -194,7 +221,8 @@ internal fun Flow<EnsureEvent>.reported(model: String, local: LocalRuntimeEvents
         kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { local.installedChanged() }
         throw e
     } catch (t: Throwable) {
-        local.emit(RuntimeEvent.PullError(model, (t as? com.bitlakelab.cavs.mesh.CavsMeshException)?.code ?: "internal_error", t.message ?: "failed"))
+        val f = t as? InstallFailure
+        local.emit(RuntimeEvent.PullError(model, t.meshCode() ?: "internal_error", t.message ?: "failed", f?.bytesNeeded, f?.bytesFree, f?.reason))
         throw t
     }
 }
