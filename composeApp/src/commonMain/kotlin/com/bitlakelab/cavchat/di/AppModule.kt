@@ -131,7 +131,7 @@ val appModule = module {
         val account = get<com.bitlakelab.cavchat.account.AccountManager>()
         val settings = get<SettingsRepository>()
         val scope = get<CoroutineScope>(APP_SCOPE)
-        // direct connections on the local network, while Settings allows them (DIRECT.md §3)
+        // direct connections while Settings allows them: the LAN first, then iroh (DIRECT.md §3, §4)
         val direct = com.bitlakelab.cavchat.cavcode.remote.DirectConfig(
             enabled = settings.settings.map { it.directConnections }.stateIn(scope, SharingStarted.Eagerly, settings.settings.value.directConnections),
             paths = listOf(
@@ -139,6 +139,7 @@ val appModule = module {
                     com.bitlakelab.cavchat.cavcode.remote.KtorStreamConnector(),
                     allowLoopback = get<com.bitlakelab.cavchat.account.AccountEndpoints>().isDevelopment,
                 ),
+                com.bitlakelab.cavchat.cavcode.remote.IrohPath(get()),
             ),
         )
         com.bitlakelab.cavchat.cavcode.CavCodeRemote(

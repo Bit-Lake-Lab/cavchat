@@ -45,6 +45,7 @@ Mobile Actions and Tiny Garden still show in the history and open in the chat.
 | `composeApp/` | the Compose Multiplatform app: `commonMain` (the app), `androidMain`, `iosMain`, `desktopMain` (thin platform code) |
 | `composeApp/src/sdkShim/` | the SDK's types without a runtime, compiled in when `cavchat.sdk=shim` |
 | `composeApp/mesh.json` | the `cavs-mesh` binary the desktop app ships, pinned per target (version, commit, API level, sha256) |
+| `composeApp/p2p.json` | the `cavchat-p2p` engine the apps ship (desktop sidecar per target, Android `.so` per ABI, iOS static library and header), pinned with sha256 |
 | `iosApp/` | the Xcode project that hosts the Compose framework |
 | `models/` | the model catalog and the CAVS DB repository scripts (models track) |
 | `benchmarks/` | the comparison with Google's stack (comparison track) |
@@ -242,9 +243,24 @@ its details), so the relay sees neither code nor conversation. The contract is
 `docs/CAVCODE.md` of cavchat-cloud and `docs/remote-api.md` of CavCode; the code is in
 `composeApp/src/commonMain/kotlin/com/bitlakelab/cavchat/cavcode` and `ui/cavcode`.
 
+Direct connections (Settings → "Direct connections", on by default; cavchat-cloud
+`docs/DIRECT.md`) move a session off the relay when they can: to the computer's LAN listener
+(§3), then, 300 ms later, over iroh (§4), QUIC between the two devices' keys, hole-punched on the
+network or across the internet and used only while the path is direct. iroh runs in the
+`cavchat-p2p` engine (`p2p/`): the desktop app starts the sidecar it ships, checked against the
+sha256 compiled in, with an empty environment (`CAVCHAT_P2P_BIN`, and `CAVCHAT_P2P_SHA256` to
+check it, name another one for development); Android loads `libccp_ffi.so` through JNI; iOS
+links `libccp_ffi.a` through cinterop. The build (`prepareP2pDesktop`, `prepareP2pAndroid`,
+`prepareP2pIos`) takes the files `composeApp/p2p.json` pins from `-Pcavchat.p2p.dist` (default
+`/Volumes/Data/cavcode-dist/p2p`, `<commit>/<file>`) and checks their sha256; packaging fails if
+it changes the sidecar's bytes. One engine per app, started by the first iroh attempt and stopped
+on sign-out, when this device's key (kept with the account's session) is deleted.
+
 Tests: the encryption against the shared vectors (`src/remoteVectorsTest`, also run on an
 Android device as an instrumented test), the tunnel, the connection and the session's state
-against a fake CavCode on an in-memory relay, and the screens in the app shell (`CavCodeUiTest`).
+against a fake CavCode on an in-memory relay (with a scripted engine for iroh), the real sidecar
+when the dist is on the computer (`SidecarBackendTest`), and the screens in the app shell
+(`CavCodeUiTest`).
 `./gradlew :composeApp:fakeCavCodeHost` runs that fake CavCode on the real relay with a throwaway
 user, to try the screens on any platform (see `LiveFakeHost.kt`).
 

@@ -3,6 +3,7 @@ package com.bitlakelab.cavchat.cavcode
 import com.bitlakelab.cavchat.cavcode.remote.B64Url
 import com.bitlakelab.cavchat.cavcode.remote.DuplexStream
 import com.bitlakelab.cavchat.cavcode.remote.FrameChannel
+import com.bitlakelab.cavchat.cavcode.remote.IrohOffer
 import com.bitlakelab.cavchat.cavcode.remote.LanCandidate
 import com.bitlakelab.cavchat.cavcode.remote.PathCrypto
 import com.bitlakelab.cavchat.cavcode.remote.PathKind
@@ -22,7 +23,8 @@ import kotlin.random.Random
 /**
  * CavCode's side of `cavcode-path/1` (cavchat-cloud docs/DIRECT.md §3), for tests, in front of a
  * [FakeCavCodeHost]: answers `path.hello` with offers listing [candidates] (or refuses, or stays
- * silent like an older CavCode), accepts LAN connections handed to [accept], switches both
+ * silent like an older CavCode), accepts LAN and iroh connections handed to [accept] (iroh ones
+ * only from the endpoint the client's `path.hello` announced, §4.2), switches both
  * directions, reports and handles losses, keeps sessions detached when the relay drops while on a
  * direct path, and resumes them.
  */
@@ -37,6 +39,12 @@ class FakeDirectHost(private val host: FakeCavCodeHost, private val scope: Corou
 
     var mode: Mode = Mode.Offer
     var candidates: List<LanCandidate> = listOf(LanCandidate("192.168.0.62", 50731))
+
+    /** The host's iroh part of an offer, given to clients that listed `iroh` (§4.2); null for a LAN-only host. */
+    var iroh: IrohOffer? = null
+
+    /** The endpoint ids clients announced in `path.hello`: the only ones the host's engine lets in. */
+    val allowedEndpoints = mutableSetOf<String>()
 
     /** Delay between the host's `path.auth` and its `path.switch` reaching the relay (ordering tests). */
     var relaySwitchDelay: Long = 0
@@ -117,16 +125,22 @@ class FakeDirectHost(private val host: FakeCavCodeHost, private val scope: Corou
         }
     }
 
-    /** A LAN connection to the host's listener (§3.5). */
-    suspend fun accept(stream: DuplexStream) {
+    /**
+     * A connection to the host: a LAN one to its listener (§3.5), or an iroh stream ([from] is
+     * then the client's endpoint id, which iroh's TLS proved) whose preamble must say `iroh`.
+     * [direct] is the wait for a direct route after `path.auth` (§4.3 step 3): false closes it.
+     */
+    suspend fun accept(stream: DuplexStream, from: String? = null, direct: suspend () -> Boolean = { true }) {
+        val kind = if (from == null) PathKind.Lan else PathKind.Iroh
         val made = withTimeoutOrNull(5_000) {
+            if (from != null && from !in allowedEndpoints) return@withTimeoutOrNull null
             val preamble = stream.input.readByteArray(PathCrypto.PREAMBLE_SIZE)
-            if (preamble.copyOfRange(0, 4).decodeToString() != "CVP1" || preamble[4] != PathKind.Lan.preambleType) return@withTimeoutOrNull null
+            if (preamble.copyOfRange(0, 4).decodeToString() != "CVP1" || preamble[4] != kind.preambleType) return@withTimeoutOrNull null
             val offer = SecretBytes(preamble.copyOfRange(5, 21))
             val conn = preamble.copyOfRange(21, 37)
             val entry = lock.withLock { offers[B64Url.encode(offer.bytes())] } ?: return@withTimeoutOrNull null
             if (entry.used) return@withTimeoutOrNull null
-            val frames = FrameChannel(stream, PathCrypto.keys(entry.secret, offer, conn, PathKind.Lan).hostFrames())
+            val frames = FrameChannel(stream, PathCrypto.keys(entry.secret, offer, conn, kind).hostFrames())
             val auth = frames.read().message
             if (auth !is PathMessage.Auth || auth.role != PathMessage.ROLE_CLIENT) return@withTimeoutOrNull null
             if (lock.withLock { entry.used.also { entry.used = true } }) return@withTimeoutOrNull null
@@ -139,10 +153,14 @@ class FakeDirectHost(private val host: FakeCavCodeHost, private val scope: Corou
             return
         }
         val (tunnel, frames, conn) = made
-        tunnel.switchToDirect(Link(conn, frames, stream))
+        if (!direct()) {
+            stream.close()
+            return
+        }
+        tunnel.switchToDirect(Link(conn, frames, stream, kind))
     }
 
-    class Link(val conn: String, val frames: FrameChannel, val stream: DuplexStream)
+    class Link(val conn: String, val frames: FrameChannel, val stream: DuplexStream, val kind: PathKind = PathKind.Lan)
 
     /** One client's tunnel: the paths each direction is on, and the fake host's channel behind it. */
     inner class HostTunnel(var relay: suspend (String) -> Unit) {
@@ -169,7 +187,7 @@ class FakeDirectHost(private val host: FakeCavCodeHost, private val scope: Corou
                     lostFromClient += m
                     if (link?.conn == m.conn) lose(tellClient = false)
                 }
-                is PathMessage.Switch -> if (readingDirect == null && m.path == PathKind.Lan) {
+                is PathMessage.Switch -> if (readingDirect == null && m.path != PathKind.Relay) {
                     readingDirect = m.conn
                     flush(direct = true)
                 }
@@ -220,13 +238,14 @@ class FakeDirectHost(private val host: FakeCavCodeHost, private val scope: Corou
 
         private suspend fun offer(hello: PathMessage.Hello) {
             hellos += hello
+            if (PathKind.Iroh in hello.paths) hello.irohEndpointId?.let { allowedEndpoints += it }
             val answer = when (val m = mode) {
                 is Mode.Refuse -> PathMessage.Refused(m.reason)
                 else -> {
                     val offer = SecretBytes(Random.nextBytes(16))
                     val secret = SecretBytes(Random.nextBytes(32))
                     lock.withLock { offers[B64Url.encode(offer.bytes())] = OfferEntry(this, secret, used = false) }
-                    PathMessage.Offer(offer, secret, 60, candidates)
+                    PathMessage.Offer(offer, secret, 60, candidates, iroh?.takeIf { PathKind.Iroh in hello.paths })
                 }
             }
             channel.send(answer)
@@ -238,7 +257,7 @@ class FakeDirectHost(private val host: FakeCavCodeHost, private val scope: Corou
                 // from now on the host writes on the direct connection; its path.switch is the
                 // relay's last message, possibly delayed on the way (relaySwitchDelay)
                 writingDirect = true
-                val sw = Tunnel.encode(PathMessage.Switch(PathKind.Lan, l.conn))
+                val sw = Tunnel.encode(PathMessage.Switch(l.kind, l.conn))
                 if (relaySwitchDelay > 0) scope.launch { delay(relaySwitchDelay); relay(sw) } else relay(sw)
             }
             scope.launch {

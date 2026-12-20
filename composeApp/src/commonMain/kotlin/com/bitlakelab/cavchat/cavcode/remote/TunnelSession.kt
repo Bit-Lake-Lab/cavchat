@@ -1,5 +1,6 @@
 package com.bitlakelab.cavchat.cavcode.remote
 
+import com.bitlakelab.cavchat.p2p.EngineRoute
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ensureActive
@@ -92,6 +93,9 @@ internal class TunnelSession(
     private var switchBackTimer: Job? = null
     private var graceTimer: Job? = null
 
+    // An iroh link passing through an iroh relay: back to the relay if it lasts (§4.3 step 3).
+    private var routeTimer: Job? = null
+
     // A connection both sides switched away from, open until the host closes it (read by close()).
     @Volatile private var retiring: DirectLink? = null
     private var retireTimer: Job? = null
@@ -118,6 +122,8 @@ internal class TunnelSession(
         data object SwitchBackTimeout : Input
         data object GraceOver : Input
         class RetireTimeout(val link: DirectLink) : Input
+        class RouteChanged(val link: DirectLink, val route: EngineRoute) : Input
+        class RouteTimeout(val link: DirectLink) : Input
         class RelayLost(val reply: CompletableDeferred<Boolean>) : Input
         class ResumeWith(val channel: String, val reply: CompletableDeferred<PathMessage.Resume?>) : Input
         class RelayBack(val channel: RelayChannel) : Input
@@ -265,6 +271,16 @@ internal class TunnelSession(
                 input.link === retiring -> endRetiring()
             }
             is Input.RetireTimeout -> if (input.link === retiring) endRetiring()
+            is Input.RouteChanged -> if (input.link === link) onRoute(input.route)
+            is Input.RouteTimeout -> if (input.link === link) {
+                routeTimer = null
+                // still through an iroh relay after the wait: back to the relay, planned, and ask
+                // again later (once the host followed, onSwitched schedules that)
+                if (input.link.route?.direct == false) {
+                    switchBack()
+                    if (link == null) scheduleRetry()
+                }
+            }
             is Input.Connected -> onConnected(input.made, input.offer)
             Input.ConnectFailed -> {
                 connecting = null
@@ -362,10 +378,43 @@ internal class TunnelSession(
         retryTimer?.cancel()
         retryTimer = null
         if (!direct.enabled.value || !relayUp || link != null || connecting != null || offerTimer != null || negotiator.hostSilent) return
-        val kinds = direct.paths.map { it.kind }.distinct()
+        val relay = RelayFeatures(relayChannel.features, relayChannel.irohRelays)
+        val entries = direct.paths.mapNotNull { path -> helloOf(path, relay) }
+        val kinds = entries.map { it.kind }.distinct()
         if (kinds.isEmpty()) return
-        runCatching { outbound.send(Tunnel.encode(PathMessage.Hello(kinds))) }.onFailure { return }
+        val hello = PathMessage.Hello(kinds, entries.firstNotNullOfOrNull { it.endpointId })
+        runCatching { outbound.send(Tunnel.encode(hello)) }.onFailure { return }
         offerTimer = timer(timings.offerWait, Input.OfferTimeout)
+    }
+
+    /** A path's `path.hello` entry; a path that is not ready in time (the engine starting) is left out. */
+    private suspend fun helloOf(path: DirectPath, relay: RelayFeatures): PathHello? = try {
+        withTimeoutOrNull(timings.pathPrepare) { path.hello(relay) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * An iroh link's route changed (§4.3 step 3): traffic stays on it only while it is direct; a
+     * route through an iroh relay that lasts [DirectTimings.directWait] sends it back to the relay.
+     * The interface follows its reach (this network or the internet).
+     */
+    private fun onRoute(route: EngineRoute) {
+        if (route.direct) {
+            routeTimer?.cancel()
+            routeTimer = null
+        } else if (routeTimer == null) {
+            val l = link ?: return
+            routeTimer = timer(timings.directWait, Input.RouteTimeout(l))
+        }
+        updatePath()
+    }
+
+    private fun stopRouteTimer() {
+        routeTimer?.cancel()
+        routeTimer = null
     }
 
     private fun stopAsking() {
@@ -420,6 +469,7 @@ internal class TunnelSession(
                 scope,
                 deliver = { m, size -> post(Input.FromDirect(created, m, size)) },
                 onEnd = { reason -> post(Input.LinkEnded(created, reason)) },
+                onRoute = { route -> post(Input.RouteChanged(created, route)) },
             )
             outbound.toDirect(created)
             // a link started in a cancelled scope never runs its reader, which would close it
@@ -499,6 +549,7 @@ internal class TunnelSession(
      */
     private fun retire(l: DirectLink) {
         if (link === l) link = null
+        stopRouteTimer()
         retiring?.takeIf { it !== l }?.close("switched back")
         retiring = l
         retired.remove(l.conn)
@@ -540,6 +591,7 @@ internal class TunnelSession(
         val l = link
         link = null
         l?.close(reason)
+        stopRouteTimer()
         switchBackTimer?.cancel()
         switchBackTimer = null
         if (!relayUp) {

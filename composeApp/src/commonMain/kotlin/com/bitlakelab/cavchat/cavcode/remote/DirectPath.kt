@@ -9,12 +9,18 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * One way to reach the host directly with an offer (cavchat-cloud docs/DIRECT.md §3): the
- * strategy behind each `paths` entry of `path.hello`. [LanPath] now; UDP and local sessions
- * plug in the same way.
+ * One way to reach the host directly with an offer (cavchat-cloud docs/DIRECT.md §3, §4): the
+ * strategy behind each `paths` entry of `path.hello`. [LanPath] and [IrohPath].
  */
 interface DirectPath {
     val kind: PathKind
+
+    /**
+     * What this path adds to `path.hello` on a channel whose relay said [relay] (§2.1), or null
+     * to leave it out: the iroh path needs the relay's `iroh` feature and a running engine, and
+     * announces its endpoint id (§4.2).
+     */
+    suspend fun hello(relay: RelayFeatures): PathHello? = PathHello(kind)
 
     /** Whether [offer] lists anything this path can try. */
     fun canTry(offer: PathMessage.Offer): Boolean
@@ -22,6 +28,16 @@ interface DirectPath {
     /** Connects and authenticates; null when no candidate answered. Cancellable. */
     suspend fun connect(offer: PathMessage.Offer): Handshaken?
 }
+
+/** What the relay said in `opened` (DIRECT.md §2.1): its features and, with `iroh`, the iroh relays to use. */
+data class RelayFeatures(val features: Set<String> = emptySet(), val irohRelays: List<String> = emptyList()) {
+    companion object {
+        const val IROH = "iroh"
+    }
+}
+
+/** One path's entry in `path.hello`: its kind and, for `iroh`, this client's endpoint id. */
+data class PathHello(val kind: PathKind, val endpointId: String? = null)
 
 /**
  * The LAN path (§3.5): TCP to every `lan` candidate, [DirectTimings.stagger] apart and at most
