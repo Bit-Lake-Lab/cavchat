@@ -134,7 +134,10 @@ internal class TunnelSession(
                 try {
                     handle(input)
                 } catch (e: CancellationException) {
-                    throw e
+                    // only the session's own cancellation ends the actor: any other (one a library
+                    // throws for a closed channel) would leave inputs that nobody reads, and whoever
+                    // waits on a reply waiting forever
+                    currentCoroutineContext().ensureActive()
                 } catch (_: Exception) {
                     // one input failing (a socket that just closed) must not stop the session
                 }

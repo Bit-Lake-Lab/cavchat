@@ -13,6 +13,10 @@ interface RelaySocket {
     /** Text messages as they arrive; closed when the socket ends. */
     val incoming: ReceiveChannel<String>
 
+    /**
+     * Throws [RelayClosed] once the socket has ended, never a CancellationException: callers tell
+     * their own cancellation apart from a socket that went away by that.
+     */
     suspend fun send(text: String)
 
     suspend fun close(code: Int = 1000, reason: String = "")
@@ -29,6 +33,9 @@ fun interface RelayTransport {
 
 /** The relay did not open the socket: [status] is the HTTP status when there was one. */
 class RelayRefused(val status: Int?, message: String) : Exception(message)
+
+/** A send on a socket that has ended. */
+class RelayClosed(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** The relay's own messages around the encrypted data (cavchat-cloud docs/API.md). */
 object RelayMessages {

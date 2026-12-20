@@ -14,7 +14,10 @@ import io.ktor.websocket.close
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ClosedSendChannelException
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -62,7 +65,19 @@ class KtorRelayTransport(
         }
         return object : RelaySocket {
             override val incoming: ReceiveChannel<String> = incoming
-            override suspend fun send(text: String) = session.send(Frame.Text(text))
+            override suspend fun send(text: String) {
+                try {
+                    session.send(Frame.Text(text))
+                } catch (e: CancellationException) {
+                    // Ktor closes an ended session's outgoing channel with a CancellationException:
+                    // unless this caller was cancelled, the socket ended, and a caller that took it for
+                    // its own cancellation would stop where it should fall back
+                    currentCoroutineContext().ensureActive()
+                    throw RelayClosed("The relay connection closed.", e)
+                } catch (e: ClosedSendChannelException) {
+                    throw RelayClosed("The relay connection closed.", e)
+                }
+            }
             override suspend fun close(code: Int, reason: String) {
                 runCatching { session.close(CloseReason(code.toShort(), reason)) }
             }
