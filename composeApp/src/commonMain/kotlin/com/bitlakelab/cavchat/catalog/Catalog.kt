@@ -99,6 +99,13 @@ data class CatalogEntry(
     val catalogVersion: Int? = null,
     /** Catalog v5: the oldest runtime importer that can install this version. */
     val importerMin: Int? = null,
+    /**
+     * On this device, but no entry of the catalog the runtime reads now names it: installed from
+     * an earlier catalog (v4's Pocket TTS `pocket-tts-en` is v5's `pocket-tts-100m`) or dropped
+     * from it. Made by the app, never by a catalog ([com.bitlakelab.cavchat.models.Leftovers]):
+     * it can only be removed.
+     */
+    val leftover: Boolean = false,
 ) {
     fun supports(task: String): Boolean = task in tasks
     /** Whether the model has [capability]; also accepts the names Gallery's allowlist uses. */

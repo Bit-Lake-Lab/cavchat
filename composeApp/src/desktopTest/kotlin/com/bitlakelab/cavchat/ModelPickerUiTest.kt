@@ -25,6 +25,12 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.bitlakelab.cavchat.di.initKoin
+import com.bitlakelab.cavchat.engine.MeshClient
+import com.bitlakelab.cavchat.engine.RuntimeEvent
+import com.bitlakelab.cavs.mesh.InstalledModel
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import com.bitlakelab.cavchat.models.ModelManager
 import com.bitlakelab.cavchat.models.ModelStatus
 import com.bitlakelab.cavchat.platform.desktopModule
@@ -157,6 +163,57 @@ class ModelPickerUiTest {
         onNodeWithTag("remove-smollm2-135m-instruct").performClick()
         waitUntil(timeoutMillis = 5_000) { exists("remove-confirm") }
         assertTrue(!exists("remove-shared-warning"))
+    }
+
+    @Test
+    fun aModelNoEntryNamesIsNoLongerOfferedAndCanOnlyBeRemoved() = runComposeUiTest {
+        val dir = Files.createTempDirectory("cavchat-picker-leftover").toString()
+        System.setProperty("cavchat.dataDir", dir)
+        val catalogFile = File(dir, "test-catalog.json").apply { writeText(SOURCES_CATALOG) }
+        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.absolutePath}"}""")
+        // a phone's store after catalog v4: Pocket TTS under its old name, which catalog v5 does not have
+        val runtime = object : MeshClient by FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1) {
+            var installedNow = listOf(InstalledModel("qwen3-0.6b@v2", "m1", 600_000_000, false), InstalledModel("pocket-tts-en@v2", "m2", 170_000_000, false))
+            val removed = mutableListOf<String>()
+            override suspend fun installed() = installedNow
+            override fun events(): Flow<RuntimeEvent> = flow { emit(RuntimeEvent.Installed(installedNow)); awaitCancellation() }
+            override suspend fun remove(model: String): Long {
+                removed += model
+                installedNow = installedNow.filter { it.model != model }
+                return 170_000_000
+            }
+        }
+        initKoin(desktopModule, LaunchOptions(), fakeEngine(runtime))
+        val manager = KoinPlatform.getKoin().get<ModelManager>()
+        val owner = object : ViewModelStoreOwner, LifecycleOwner {
+            override val viewModelStore = ViewModelStore()
+            val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+            override val lifecycle: Lifecycle get() = registry
+        }
+        setContent {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner) { App() }
+        }
+        waitUntil(timeoutMillis = 10_000) { exists("model-selector") }
+        waitUntil(timeoutMillis = 10_000) { manager.statusOf("pocket-tts-en") is ModelStatus.Installed }
+        onNodeWithTag("model-selector").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("model-pocket-tts-en") }
+        assertTrue(textShown("No longer offered"))
+        assertTrue(textShown("On this device"))
+        // only to remove: no star, no Use, no menu
+        assertTrue(exists("remove-leftover-pocket-tts-en"))
+        assertTrue(!exists("use-pocket-tts-en") && !exists("favourite-pocket-tts-en") && !exists("more-pocket-tts-en"))
+        // the catalog's own model is installed as usual (and in use: the chat picked it)
+        assertTrue(exists("model-qwen3-0.6b") && manager.statusOf("qwen3-0.6b") is ModelStatus.Installed)
+        shot("model-picker-leftover")
+
+        onNodeWithTag("remove-leftover-pocket-tts-en").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("remove-confirm") }
+        assertTrue(onAllNodes(hasText("It is no longer offered, so it cannot be downloaded again.", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        shot("model-picker-leftover-remove")
+        onNodeWithTag("remove-confirm").performClick()
+        waitUntil(timeoutMillis = 10_000) { !exists("model-pocket-tts-en") }
+        assertEquals(listOf("pocket-tts-en@v2"), runtime.removed)
+        assertTrue(exists("model-qwen3-0.6b") && manager.statusOf("qwen3-0.6b") is ModelStatus.Installed)
     }
 
     @Test

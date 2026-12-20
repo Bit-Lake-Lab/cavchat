@@ -50,6 +50,12 @@ interface MeshClient : AutoCloseable {
     suspend fun licenseText(model: String): String? = null
 
     /**
+     * The name [model] was installed under, as the runtime last listed it (the shared runtime
+     * keeps the catalog entry a model came from); null where the runtime does not say.
+     */
+    fun installedName(model: String): String? = null
+
+    /**
      * Downloads what [model] lacks and makes it ready. With [EnsureArgs.UPDATE] in the options'
      * `engineArgs`, an installed model whose catalog entry moved to a new version is updated.
      */

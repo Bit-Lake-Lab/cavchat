@@ -268,8 +268,12 @@ class ModelManager(
         apply(installed)
     }
 
-    /** The statuses for [installed], what the runtime says is on the device now. */
+    /**
+     * The statuses for [installed], what the runtime says is on the device now. A model no entry
+     * names first becomes an entry of its own ([Leftovers]), to be removed.
+     */
     private fun apply(installed: List<InstalledModel>) {
+        catalog.leftOnDevice(Leftovers.of(catalog.catalog.value, installed, engines.client::installedName))
         val byName = installed.associateBy { CatalogRepository.modelName(it.model) }
         lastInstalled = byName
         val pulling = activePulls.value

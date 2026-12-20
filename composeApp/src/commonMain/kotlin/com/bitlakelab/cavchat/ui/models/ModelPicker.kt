@@ -164,9 +164,10 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
 
     val chatModels by host.models.collectAsStateWithLifecycle()
     // the chat models this chat can use, and the speech models; a retired model only while it is
-    // on this device (to use or remove it)
+    // on this device (to use or remove it), and those no catalog entry names (to remove them)
     val candidates = remember(chatModels, catalog) {
-        (chatModels + catalog.models.filter { !ModelTrait.isChat(it) && (ModelTrait.Dictation.of(it) || ModelTrait.ReadAloud.of(it)) })
+        (chatModels + catalog.models.filter { !ModelTrait.isChat(it) && (ModelTrait.Dictation.of(it) || ModelTrait.ReadAloud.of(it)) } +
+            catalog.models.filter { it.leftover })
             .filter { !it.isSystem && !it.isFileObject }
     }
     val search = remember(candidates) { ModelSearch(candidates) }
@@ -178,6 +179,7 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
     val placed = remember { HashMap<String, String>() }
     fun sectionOf(e: CatalogEntry): String = placed.getOrPut(e.id) {
         when {
+            e.leftover -> ON_DEVICE
             ModelTrait.Dictation.of(e) -> DICTATION
             ModelTrait.ReadAloud.of(e) -> READ_ALOUD
             e.id in favourites -> FAVOURITES
@@ -276,7 +278,7 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
                                     fit = manager.fit(e), runtimeTooOld = e.needsNewerImporter(runtime.importer),
                                     onClick = {
                                         when (statusOf(e)) {
-                                            is ModelStatus.Installed -> use(e)
+                                            is ModelStatus.Installed -> if (!e.leftover) use(e)
                                             is ModelStatus.Downloading -> Unit
                                             else -> if (e.downloadable && !e.needsNewerImporter(runtime.importer)) startDownload(e)
                                         }
@@ -387,7 +389,8 @@ private fun ModelRow(
             .testTag("model-${e.id}"),
         verticalAlignment = Alignment.Top,
     ) {
-        IconButton(onClick = onFavourite, modifier = Modifier.size(40.dp).testTag("favourite-${e.id}")) {
+        // a leftover is only there to be removed: nothing to star or to use
+        if (e.leftover) Spacer(Modifier.size(40.dp)) else IconButton(onClick = onFavourite, modifier = Modifier.size(40.dp).testTag("favourite-${e.id}")) {
             Icon(
                 if (favourite) Icons.Outlined.Star else Icons.Outlined.StarOutline,
                 if (favourite) "Remove ${e.displayName} from favourites" else "Add ${e.displayName} to favourites",
@@ -457,7 +460,11 @@ private fun ModelRow(
                     if (update && !runtimeTooOld) {
                         TextButton(onClick = onUpdate, modifier = Modifier.testTag("update-${e.id}")) { Text("Update") }
                     }
-                    if (inUse) {
+                    if (e.leftover) {
+                        TextButton(onClick = onRemove, modifier = Modifier.testTag("remove-leftover-${e.id}")) {
+                            Text("Remove", color = MaterialTheme.colorScheme.error)
+                        }
+                    } else if (inUse) {
                         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(4.dp))
@@ -468,7 +475,7 @@ private fun ModelRow(
                             Text(when { ModelTrait.Dictation.of(e) -> "Use for dictation"; ModelTrait.ReadAloud.of(e) -> "Use to read aloud"; else -> "Use" })
                         }
                     }
-                    Box {
+                    if (!e.leftover) Box {
                         IconButton(onClick = { menu = true }, modifier = Modifier.testTag("more-${e.id}")) { Icon(Icons.Outlined.MoreVert, "More for ${e.displayName}") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(
