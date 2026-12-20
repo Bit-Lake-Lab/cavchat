@@ -230,6 +230,8 @@ val appModule = module {
     // the catalog (and with it the engine) made after the launch options are in the settings
     single {
         AppStartup({ get<CatalogRepository>() }, get(), get(), get(APP_SCOPE)) {
+            // installs the app was doing when it last closed go on from what is on disk
+            runCatching { get<ModelManager>().resumeInstalls() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             getOrNull<com.bitlakelab.cavchat.models.PreviousStore>()?.migrate()
         }
     }

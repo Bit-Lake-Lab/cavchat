@@ -88,6 +88,7 @@ import com.bitlakelab.cavchat.catalog.DeviceFit
 import com.bitlakelab.cavchat.catalog.Product
 import com.bitlakelab.cavchat.catalog.formatBytes
 import com.bitlakelab.cavchat.engine.EngineManager
+import com.bitlakelab.cavchat.engine.InstallErrors
 import com.bitlakelab.cavchat.models.ModelHost
 import com.bitlakelab.cavchat.ui.common.Banner
 import com.bitlakelab.cavchat.ui.common.BannerKind
@@ -137,6 +138,8 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
     var query by rememberSaveable { mutableStateOf("") }
     var filters by remember { mutableStateOf(emptySet<ModelTrait>()) }
     var removing by remember { mutableStateOf<CatalogEntry?>(null) }
+    var licenseFor by remember { mutableStateOf<CatalogEntry?>(null) }
+    val runtime by manager.runtime.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val startDownload = rememberDownloadFlow(downloadStarter(manager))
     val favourites = settings.favoriteModels.toSet()
@@ -160,9 +163,15 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
     }
 
     val chatModels by host.models.collectAsStateWithLifecycle()
-    // the chat models this chat can use, and the speech models
-    val shown = (chatModels + catalog.models.filter { !ModelTrait.isChat(it) && (ModelTrait.Dictation.of(it) || ModelTrait.ReadAloud.of(it)) })
-        .filter { !it.isSystem && !it.isFileObject && ModelTrait.matches(it, filters) && ModelTrait.search(it, query) }
+    // the chat models this chat can use, and the speech models; a retired model only while it is
+    // on this device (to use or remove it)
+    val candidates = remember(chatModels, catalog) {
+        (chatModels + catalog.models.filter { !ModelTrait.isChat(it) && (ModelTrait.Dictation.of(it) || ModelTrait.ReadAloud.of(it)) })
+            .filter { !it.isSystem && !it.isFileObject }
+    }
+    val search = remember(candidates) { ModelSearch(candidates) }
+    val matching = remember(search, candidates, query, filters) { search.filter(candidates, query, filters) }
+    val shown = matching.filter { !it.retired || onDevice(it) }
     // Where a model sits is decided when it first shows and kept while the picker is open: starring
     // or downloading a model does not move it away from under the pointer. Favourites come first,
     // then what is on this device, then the rest, in the catalog's order within each.
@@ -256,14 +265,15 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
                             items(list, key = { "$title-${it.id}" }) { e ->
                                 ModelRow(
                                     e, statusOf(e), inUse = inUse(e), favourite = e.id in favourites, update = e.id in updates,
-                                    fit = manager.fit(e),
+                                    fit = manager.fit(e), runtimeTooOld = e.needsNewerImporter(runtime.importer),
                                     onClick = {
                                         when (statusOf(e)) {
                                             is ModelStatus.Installed -> use(e)
                                             is ModelStatus.Downloading -> Unit
-                                            else -> if (e.downloadable) startDownload(e)
+                                            else -> if (e.downloadable && !e.needsNewerImporter(runtime.importer)) startDownload(e)
                                         }
                                     },
+                                    onLicense = { licenseFor = e },
                                     onFavourite = { toggleFavourite(e) },
                                     onDownload = { startDownload(e) },
                                     onCancel = { manager.cancel(e) },
@@ -279,6 +289,8 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
         }
     }
 
+    licenseFor?.let { e -> LicenseDialog(e, manager::licenseText) { licenseFor = null } }
+
     removing?.let { e ->
         val bytes = (statusOf(e) as? ModelStatus.Installed)?.bytesOnDisk?.takeIf { it > 0 } ?: e.sizeBytes
         AlertDialog(
@@ -287,7 +299,10 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
             title = { Text("Remove ${e.displayName}?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("This frees ${formatBytes(bytes)} on this device. You can download it again at any time.")
+                    Text(
+                        "This frees ${formatBytes(bytes)} on this device. " +
+                            if (e.retired) "It is no longer offered, so it cannot be downloaded again." else "You can download it again at any time.",
+                    )
                     if (desktop && e.sharedWithCode) {
                         Text(
                             "CavCode uses this model too: removing it here also removes it from CavCode.",
@@ -343,7 +358,10 @@ private fun ModelRow(
     favourite: Boolean,
     update: Boolean,
     fit: DeviceFit.Result,
+    /** The runtime is too old to install it: only a newer CavChat can. */
+    runtimeTooOld: Boolean,
     onClick: () -> Unit,
+    onLicense: () -> Unit,
     onFavourite: () -> Unit,
     onDownload: () -> Unit,
     onCancel: () -> Unit,
@@ -374,17 +392,30 @@ private fun ModelRow(
                 if (e.recommendedFor(Product.CHAT) != null && chat) Tag("Recommended", strong = true)
                 if (e.sharedWithCode) Tag("Also in CavCode")
                 if (update && status is ModelStatus.Installed) Tag("Update available", strong = true)
+                if (e.retired) Tag("No longer offered")
             }
             if (e.description.isNotBlank()) {
                 Text(e.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // size, publisher, licence and fit: on a phone they go on to a second line
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 val facts = buildList {
                     val size = (status as? ModelStatus.Installed)?.bytesOnDisk?.takeIf { it > 0 } ?: e.sizeBytes
                     if (size > 0) add(formatBytes(size))
                     if (e.voices.isNotEmpty()) add("${e.voices.size} voices" + e.voices.mapNotNull { it.language }.distinct().take(3).joinToString(", ").let { if (it.isEmpty()) "" else " · $it" })
+                    e.sourceName?.let { add("From $it") }
                 }
-                if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("facts-${e.id}"))
+                if (e.license != null || e.sourceName != null) {
+                    Text(
+                        licenseLabel(e), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable(role = Role.Button, onClick = onLicense).testTag("license-${e.id}")
+                            .semantics { contentDescription = "Read the licence of ${e.displayName}" },
+                    )
+                }
                 when (fit) {
                     DeviceFit.Result.Fits -> if (status !is ModelStatus.Installed) Text("Fits this device", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                     is DeviceFit.Result.TooLittleRam -> Text(
@@ -393,7 +424,6 @@ private fun ModelRow(
                     )
                     DeviceFit.Result.Unknown -> Unit
                 }
-                Spacer(Modifier.weight(1f, fill = false))
             }
             val badges = ModelTrait.badges(e)
             if (badges.isNotEmpty()) {
@@ -401,16 +431,22 @@ private fun ModelRow(
                 ChipLines(Modifier.testTag("traits-${e.id}")) { badges.forEach { TraitIcon(it) } }
             }
             when (status) {
-                is ModelStatus.Downloading -> DownloadProgress(status, Modifier.padding(top = 2.dp).testTag("download-${e.id}"))
-                is ModelStatus.Failed -> Text(status.message, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                else -> Unit
+                is ModelStatus.Downloading -> DownloadProgress(status, Modifier.padding(top = 2.dp).testTag("download-${e.id}"), entry = e)
+                is ModelStatus.Failed -> Text(
+                    status.message, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error,
+                    maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("failed-${e.id}"),
+                )
+                else -> if (runtimeTooOld && status !is ModelStatus.Installed) Text(
+                    "This model needs a newer version of CavChat. Update CavChat to install it.",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("needs-update-${e.id}"),
+                )
             }
         }
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             when (status) {
                 is ModelStatus.Downloading -> IconButton(onClick = onCancel, modifier = Modifier.testTag("cancel-${e.id}")) { Icon(Icons.Outlined.Close, "Cancel the download of ${e.displayName}") }
                 is ModelStatus.Installed -> {
-                    if (update) {
+                    if (update && !runtimeTooOld) {
                         TextButton(onClick = onUpdate, modifier = Modifier.testTag("update-${e.id}")) { Text("Update") }
                     }
                     if (inUse) {
@@ -435,14 +471,18 @@ private fun ModelRow(
                         }
                     }
                 }
-                else -> if (e.downloadable) {
-                    OutlinedButton(onClick = onDownload, contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.testTag("get-${e.id}")) {
-                        Icon(Icons.Outlined.CloudDownload, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (status is ModelStatus.Failed) "Retry" else "Download")
+                else -> when {
+                    runtimeTooOld || (status as? ModelStatus.Failed)?.action == InstallErrors.Action.UpdateApp ->
+                        Text("Update CavChat", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 8.dp))
+                    e.downloadable && (status as? ModelStatus.Failed)?.action != InstallErrors.Action.None -> {
+                        OutlinedButton(onClick = onDownload, contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.testTag("get-${e.id}")) {
+                            Icon(Icons.Outlined.CloudDownload, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (status is ModelStatus.Failed) "Retry" else "Download")
+                        }
                     }
-                } else {
-                    Text("Coming soon", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 8.dp))
+                    status is ModelStatus.Failed -> Unit
+                    else -> Text("Coming soon", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 8.dp))
                 }
             }
         }

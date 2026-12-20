@@ -26,8 +26,9 @@ class TestApp(
     ramGb: Long = 8,
     /** A runtime stand-in; without it the app runs on [FakeMeshClient]. */
     runtime: ((com.bitlakelab.cavs.mesh.MeshConfig) -> com.bitlakelab.cavchat.engine.MeshClient)? = null,
+    /** Another app's platform, to start again on its data (a restart). */
+    val platform: TestPlatform = TestPlatform(totalRamBytes = ramGb * 1024 * 1024 * 1024),
 ) {
-    val platform = TestPlatform(totalRamBytes = ramGb * 1024 * 1024 * 1024)
     val settings = com.bitlakelab.cavchat.settings.SettingsRepository(platform)
     val engines = com.bitlakelab.cavchat.engine.EngineManager(
         settings, platform, scope, runtime ?: { FakeMeshClient(Files.join(platform.dataDir, "fake-installed.json")) },

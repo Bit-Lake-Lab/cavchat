@@ -61,13 +61,33 @@ enum class ModelTrait(val label: String, val icon: ImageVector, val description:
             else speech.any { it.of(e) }
         }
 
-        /** Whether [e] matches [query]: its name, id, family, author or description. */
-        fun search(e: CatalogEntry, query: String): Boolean {
-            val q = query.trim()
-            if (q.isEmpty()) return true
-            return q.split(Regex("\\s+")).all { w ->
-                listOfNotNull(e.displayName, e.id, e.family, e.author, e.description).any { it.contains(w, ignoreCase = true) }
-            }
+        /** Whether [e] matches [query]: its name, id, family, author, publisher or description. */
+        fun search(e: CatalogEntry, query: String): Boolean = searchWords(query).let { w -> w.isEmpty() || haystack(e).let { h -> w.all { it in h } } }
+
+        /** [query]'s words, lower-cased, as [ModelSearch] matches them. */
+        fun searchWords(query: String): List<String> = query.trim().lowercase().split(WHITESPACE).filter { it.isNotEmpty() }
+
+        /** The text a search looks in, lower-cased once. */
+        fun haystack(e: CatalogEntry): String =
+            listOfNotNull(e.displayName, e.id, e.family, e.author, e.sourceName, e.description).joinToString("\n").lowercase()
+
+        private val WHITESPACE = Regex("\\s+")
+    }
+}
+
+/**
+ * The picker's search and filters over a catalog that may list hundreds of models: each entry's
+ * text is lower-cased once per catalog, and a query is split once, so typing stays quick.
+ */
+class ModelSearch(entries: List<CatalogEntry>) {
+    private val text = HashMap<String, String>(entries.size * 2).apply { entries.forEach { put(it.id, ModelTrait.haystack(it)) } }
+
+    /** [entries] that match [query] and pass [filters], in their order. */
+    fun filter(entries: List<CatalogEntry>, query: String, filters: Set<ModelTrait>): List<CatalogEntry> {
+        val words = ModelTrait.searchWords(query)
+        return entries.filter { e ->
+            ModelTrait.matches(e, filters) &&
+                (words.isEmpty() || (text[e.id] ?: ModelTrait.haystack(e)).let { h -> words.all { it in h } })
         }
     }
 }

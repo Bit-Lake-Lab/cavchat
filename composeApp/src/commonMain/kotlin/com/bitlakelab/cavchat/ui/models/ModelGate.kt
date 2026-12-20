@@ -124,7 +124,11 @@ fun ModelGateStatus(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Modi
                     Icon(Icons.Outlined.CloudDownload, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
                     Text(entry.displayName, style = MaterialTheme.typography.titleLarge)
                     if (entry.description.isNotBlank()) Text(entry.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Size: ${formatBytes(entry.bytes)}" + (entry.minRamGb?.let { " · needs $it GB RAM" } ?: ""), style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        "Size: ${formatBytes(entry.bytes)}" + (entry.minRamGb?.let { " · needs $it GB RAM" } ?: "") +
+                            (entry.sourceName?.let { " · from $it" } ?: ""),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                     if (!entry.downloadable) {
                         Text("Not in the model repository yet (${entry.status}).", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     } else if (!entry.runnable) {
@@ -148,7 +152,7 @@ fun ModelGateStatus(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Modi
         is ModelHost.Readiness.Preparing -> Centered(modifier) {
             val s = status[entry?.id ?: ""]
             if (s is ModelStatus.Downloading) {
-                DownloadProgress(s, Modifier.widthIn(max = 360.dp))
+                DownloadProgress(s, Modifier.widthIn(max = 360.dp), entry = entry)
                 TextButton(onClick = { entry?.let(manager::cancel) }) { Text("Cancel") }
             } else {
                 CircularProgressIndicator()

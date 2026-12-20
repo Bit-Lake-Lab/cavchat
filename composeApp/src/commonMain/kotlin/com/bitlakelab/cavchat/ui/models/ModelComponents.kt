@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.bitlakelab.cavchat.catalog.CatalogEntry
 import com.bitlakelab.cavchat.catalog.formatBytes
+import com.bitlakelab.cavchat.engine.InstallPhase
 import com.bitlakelab.cavchat.models.ModelStatus
 
 @Composable
@@ -56,24 +57,30 @@ fun StatusChip(status: ModelStatus, entry: CatalogEntry, served: Boolean?) {
     )
 }
 
-fun phaseLabel(phase: String): String = when (phase) {
-    "resolve" -> "Resolving"
-    "fetch" -> "Downloading"
-    "verify" -> "Verifying"
-    "materialize" -> "Unpacking"
-    "load" -> "Loading"
-    else -> phase.replaceFirstChar { it.uppercase() }
+fun phaseLabel(phase: String): String = InstallPhase.label(phase)
+
+/**
+ * What an install is doing, in words: the step, where the bytes come from while they come in
+ * ("Downloading from Ollama"), and how many of them. A model from a publisher (catalog v5) also
+ * says which of its steps this is: download, verify, convert, check.
+ */
+fun progressText(status: ModelStatus.Downloading, entry: CatalogEntry? = null): String = buildString {
+    val phase = status.phase
+    val fromPublisher = entry?.sources?.isNotEmpty() == true
+    if (fromPublisher) InstallPhase.step(phase)?.let { (n, of) -> append("Step $n of $of · ") }
+    append(phaseLabel(phase))
+    if (phase == InstallPhase.FETCH) entry?.sourceName?.let { append(" from $it") }
+    if (InstallPhase.counted(phase) && status.total > 0) append(" · ${formatBytes(status.done)} of ${formatBytes(status.total)}")
 }
 
 @Composable
-fun DownloadProgress(status: ModelStatus.Downloading, modifier: Modifier = Modifier) {
+fun DownloadProgress(status: ModelStatus.Downloading, modifier: Modifier = Modifier, entry: CatalogEntry? = null) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val f = status.fraction
         if (f != null) LinearProgressIndicator(progress = { f }, modifier = Modifier.fillMaxWidth())
         else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         Text(
-            phaseLabel(status.phase) + if (status.phase == "fetch" && status.total > 0)
-                " · ${formatBytes(status.done)} of ${formatBytes(status.total)}" else "",
+            progressText(status, entry),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

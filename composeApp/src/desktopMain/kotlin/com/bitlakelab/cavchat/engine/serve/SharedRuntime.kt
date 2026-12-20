@@ -52,14 +52,25 @@ object SharedRuntime {
     }
 
     /** The hub to pass to serve: `config.json`'s `source`, else [DEFAULT_SOURCE]. */
-    fun source(folder: File): String {
-        val config = File(folder, CONFIG_FILE).takeIf { it.isFile } ?: return DEFAULT_SOURCE
+    fun source(folder: File): String = config(folder, "source") ?: DEFAULT_SOURCE
+
+    /**
+     * The catalog to pass to a serve with model sources (SOURCES.md §9): `config.json`'s
+     * `catalog`; null without one, and serve reads our backend's.
+     */
+    fun catalog(folder: File): String? = config(folder, "catalog")
+
+    private fun config(folder: File, key: String): String? {
+        val config = File(folder, CONFIG_FILE).takeIf { it.isFile } ?: return null
         val json = runCatching { Json.parseToJsonElement(config.readText()) as? JsonObject }.getOrNull()
-        return (json?.get("source") as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_SOURCE
+        return (json?.get(key) as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
     }
 
-    /** The flags both apps start serve with (MODELS.md §3), so whichever starts it, it is the same server. */
-    fun serveArgs(folder: File, source: String, token: String): List<String> = listOf(
+    /**
+     * The flags both apps start serve with (MODELS.md §3), so whichever starts it, it is the same
+     * server; [catalog] (`--catalog`) only for a serve with model sources.
+     */
+    fun serveArgs(folder: File, source: String, token: String, catalog: String? = null): List<String> = listOf(
         "serve",
         "--source", source,
         "--data-dir", folder.path,
@@ -69,7 +80,7 @@ object SharedRuntime {
         "--require", "signed-by $SIGNING_KEY",
         "--catalog-key", CATALOG_KEY,
         "--idle-exit", IDLE_EXIT_S.toString(),
-    )
+    ) + (catalog?.let { listOf("--catalog", it) } ?: emptyList())
 }
 
 /** Where a running serve answers: its state file, `{"pid","url","token","version","api"}`. */

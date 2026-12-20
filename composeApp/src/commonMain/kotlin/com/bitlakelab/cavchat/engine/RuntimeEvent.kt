@@ -20,16 +20,26 @@ sealed interface RuntimeEvent {
     data class Installed(val models: List<InstalledModel>) : RuntimeEvent
 
     /**
-     * A download's progress, for any app's download. [phase] is one of `resolve`, `fetch`,
-     * `verify`, `materialize`; [done] and [total] are bytes during `fetch`.
+     * A download's progress, for any app's download. [phase] is one of [InstallPhase.ALL];
+     * [done] and [total] are bytes during `fetch` (and `convert`, when the runtime counts it).
      */
     data class Pull(val model: String, val phase: String, val done: Long, val total: Long) : RuntimeEvent
 
     /** A download finished: the model is installed ([Installed] follows). */
     data class PullDone(val model: String, val version: String?) : RuntimeEvent
 
-    /** A download failed or was cancelled (code `cancelled`). */
-    data class PullError(val model: String, val code: String, val message: String) : RuntimeEvent
+    /**
+     * A download failed or was cancelled (code `cancelled`). [bytesNeeded], [bytesFree] and
+     * [reason] are what the runtime adds to some errors (SOURCES.md §10), when it does.
+     */
+    data class PullError(
+        val model: String,
+        val code: String,
+        val message: String,
+        val bytesNeeded: Long? = null,
+        val bytesFree: Long? = null,
+        val reason: String? = null,
+    ) : RuntimeEvent
 
     /** The models in memory now, and the one being loaded. */
     data class Status(val resident: List<String>, val loading: String?) : RuntimeEvent
@@ -41,8 +51,8 @@ sealed interface RuntimeEvent {
     data class Connection(val connected: Boolean) : RuntimeEvent
 
     companion object {
-        /** The phases a download reports, in order (the SDK's names). */
-        val PHASES = listOf("resolve", "fetch", "verify", "materialize")
+        /** The phases a download reports, in order, in the app's words ([InstallPhase]). */
+        val PHASES = InstallPhase.ALL
     }
 }
 

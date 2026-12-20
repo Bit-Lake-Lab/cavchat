@@ -11,7 +11,7 @@
    ├── SdkMeshClient                 → phones: cavs-kmp → CAVS Mesh runtime (C ABI) → CAVS DB source
    ├── ServeMeshClient (desktopMain) → desktop: HTTP → the computer's shared `cavs-mesh serve`
    └── UnavailableMeshClient         → while the runtime cannot be opened: every call says why
- Catalog (commonMain/catalog)        the hub's unified catalog (cavchat/catalog.json), cached
+ Catalog (commonMain/catalog)        catalog v5 from our backend (or the hub's v4 catalog), cached
  Platform (android/ios/desktopMain)  files dir, RAM, pickers, recorder, speech, device actions
 ```
 
@@ -34,11 +34,24 @@
   `DELETE`), removal, chat (text, images, `input_audio`), transcription, speech, status.
   `/v1/events` feeds `ModelManager`, so downloads and removals made by CavCode show at once. The
   old store of the previous version (`<data>/mesh`) is moved by `models/PreviousStore`.
-- **The catalog lives on the hub.** Nothing is bundled. It is the unified catalog
-  `cavchat/catalog.json` (version 4), read by the runtime (`MeshClient.hubCatalog`): through serve on
-  the desktop, by the embedded SDK from the source on phones; the copy fetched last is kept in `<data>/catalog.json`. With no
-  model installed, the chat starts on the catalog's `recommended` tier that fits the device
-  (`FirstPick`).
+- **The catalog comes from our backend.** Nothing is bundled. A runtime with model sources
+  (serve's `/v1/status` `features` has `sources`) reads catalog v5, signed, from
+  `cavchat-api.bitlakelab.com/v1/models/catalog` (cavchat-cloud `docs/SOURCES.md`): its models are
+  downloaded from their publishers (Ollama, Hugging Face), checked against the catalog's digests,
+  converted into the runtime's CAVS DB store and the download deleted. An older runtime reads the
+  hub's unified catalog `cavchat/catalog.json` (version 4). Either way the app reads it through the
+  runtime (`MeshClient.hubCatalog`): through serve on the desktop, by the embedded SDK on phones;
+  the copy fetched last is kept in `<data>/catalog.json`. With no model installed, the chat starts
+  on the catalog's `recommended` tier that fits the device (`FirstPick`).
+- **Installs in steps.** `engine/Install.kt` names the steps every runtime reports
+  (`InstallPhase`: download, verify, convert, check, cleanup; the older `fetch`, `materialize`)
+  and turns SOURCES.md §10's error codes into plain words and an action (`InstallErrors`: retry,
+  update CavChat, nothing). The model picker shows the step, the publisher and the bytes; the
+  licence text the publisher ships is read through the runtime (`MeshClient.licenseText`).
+  A retired model is listed only while it is on the device, to use or remove. An install this
+  app started and that had not ended is resumed when the app starts again
+  (`AppSettings.pendingInstalls`, `ModelManager.resumeInstalls`): the runtime goes on from the
+  partial download it kept.
 - **Capabilities gate features.** A catalog entry lists `tasks` and `capabilities` (`text`,
   `image`, `audio`, `tools`, `thinking`, `embed`, `embed_image`, `transcribe`, `speak`,
   `segment`). A feature shows its full UI and says "not supported by this model yet" until a

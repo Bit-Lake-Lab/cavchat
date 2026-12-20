@@ -1,6 +1,5 @@
 package com.bitlakelab.cavchat.engine
 
-import com.bitlakelab.cavs.mesh.CavsMeshException
 import com.bitlakelab.cavchat.catalog.CatalogEntry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +36,6 @@ class RuntimeSupport {
 
         /** Whether [t] says the runtime or the model cannot do what was asked (rather than failing at it). */
         fun isUnsupported(t: Throwable): Boolean =
-            (t is CavsMeshException && t.code == "MESH-E-UNSUPPORTED") || UNSUPPORTED.containsMatchIn(t.message.orEmpty())
+            t.meshCode() == "MESH-E-UNSUPPORTED" || UNSUPPORTED.containsMatchIn(t.message.orEmpty())
     }
 }

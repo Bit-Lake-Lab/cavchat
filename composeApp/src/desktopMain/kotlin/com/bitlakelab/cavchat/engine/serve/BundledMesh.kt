@@ -7,8 +7,9 @@ import java.io.File
 /**
  * The `cavs-mesh` binary the app carries: the packaged app has it in its resources
  * (`compose.application.resources.dir`, put there by the build from `composeApp/mesh.json`,
- * with `cavs-mesh.json` beside it saying its version and API level). `CAVCHAT_MESH_BIN` names
- * another one (development), with `CAVCHAT_MESH_API` its API level.
+ * with `cavs-mesh.json` beside it saying its version, API level and features). `CAVCHAT_MESH_BIN`
+ * names another one (development), with `CAVCHAT_MESH_API` its API level and
+ * `CAVCHAT_MESH_FEATURES` its features (comma-separated) when no `cavs-mesh.json` is beside it.
  */
 object BundledMesh {
     const val PIN_FILE = "cavs-mesh.json"
@@ -25,13 +26,14 @@ object BundledMesh {
         env("CAVCHAT_MESH_BIN")?.takeIf { it.isNotBlank() }?.let { path ->
             val f = File(path).takeIf { it.isFile } ?: return null
             val pin = pin(File(f.parentFile, PIN_FILE))
-            return MeshBinary(f, pin?.first ?: "dev", env("CAVCHAT_MESH_API")?.toIntOrNull() ?: pin?.second ?: 0)
+            val features = env("CAVCHAT_MESH_FEATURES")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
+            return MeshBinary(f, pin?.version ?: "dev", env("CAVCHAT_MESH_API")?.toIntOrNull() ?: pin?.api ?: 0, features ?: pin?.features.orEmpty())
         }
         val dir = property("compose.application.resources.dir")?.takeIf { it.isNotBlank() }?.let(::File) ?: return null
         val f = File(dir, fileName(property("os.name").orEmpty())).takeIf { it.isFile } ?: return null
         val pin = pin(File(dir, PIN_FILE))
-        val version = pin?.first ?: "unknown"
-        return MeshBinary(executable(f, version, spare), version, pin?.second ?: 0)
+        val version = pin?.version ?: "unknown"
+        return MeshBinary(executable(f, version, spare), version, pin?.api ?: 0, pin?.features.orEmpty())
     }
 
     /**
@@ -51,9 +53,13 @@ object BundledMesh {
         return copy
     }
 
-    /** `{"version", "commit", "api"}`: the version and the API level. */
-    private fun pin(file: File): Pair<String, Int>? = runCatching {
+    private class Pin(val version: String, val api: Int, val features: Set<String>)
+
+    /** `{"version", "commit", "api", "features"}`: the version, the API level and the features. */
+    private fun pin(file: File): Pin? = runCatching {
         val o = Json.parseToJsonElement(file.readText()) as JsonObject
-        (o.str("version") ?: "unknown") to (o.int("api") ?: 0)
+        val features = (o["features"] as? kotlinx.serialization.json.JsonArray).orEmpty()
+            .mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.toSet()
+        Pin(o.str("version") ?: "unknown", o.int("api") ?: 0, features)
     }.getOrNull()
 }

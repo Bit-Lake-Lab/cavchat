@@ -2,6 +2,7 @@ package com.bitlakelab.cavchat.serve
 
 import com.bitlakelab.cavchat.catalog.parseCatalog
 import com.bitlakelab.cavchat.engine.EnsureArgs
+import com.bitlakelab.cavchat.engine.InstallFailure
 import com.bitlakelab.cavchat.engine.RuntimeEvent
 import com.bitlakelab.cavchat.engine.serve.LaunchedServe
 import com.bitlakelab.cavchat.engine.serve.MeshBinary
@@ -126,7 +127,7 @@ class ServeMeshClientTest {
     @Test
     fun aFailedPullSaysWhy() = runBlocking {
         serve.pullEvents = listOf("error" to """{"code":"source_unreachable","message":"the hub does not answer"}""")
-        val e = assertFailsWith<CavsMeshException> { client.ensure("m").toList() }
+        val e = assertFailsWith<InstallFailure> { client.ensure("m").toList() }
         assertEquals("source_unreachable", e.code)
         assertEquals("the hub does not answer", e.message)
     }

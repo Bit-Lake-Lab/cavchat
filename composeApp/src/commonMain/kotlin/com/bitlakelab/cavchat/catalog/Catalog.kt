@@ -14,10 +14,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 
 /**
- * The model catalog the app shows. It reads two formats into the same entries:
+ * The model catalog the app shows. It reads three formats into the same entries:
  *
+ * - catalog v5 (cavchat-cloud docs/SOURCES.md §4): our backend's signed catalog, whose models are
+ *   downloaded from their publishers (Ollama, Hugging Face) and converted on the device;
  * - the unified catalog of the model hub (`cavchat/catalog.json`, `"version": 4`, cavchat-cloud
- *   docs/MODELS.md §2), shared with CavCode: what every build uses now;
+ *   docs/MODELS.md §2), shared with CavCode: the local hub and older runtimes;
  * - the app's former catalog (`"schema": 1`, cavs-kmp docs/API.md §3), still read for imported
  *   entries and the tests.
  *
@@ -32,6 +34,10 @@ data class Catalog(
     val version: Int = 0,
     /** The key the hub signs every model with (unified catalog). */
     val signingKey: String? = null,
+    /** Catalog v5: the backend's serial for this catalog (it only grows). */
+    val serial: Long? = null,
+    /** Catalog v5: the newest importer version the catalog knows. */
+    val importerLatest: Int? = null,
 )
 
 @Serializable
@@ -74,6 +80,20 @@ data class CatalogEntry(
     /** Who made it, for credits: the original model's author and page. */
     val author: String? = null,
     val modelUrl: String? = null,
+    /**
+     * Catalog v5: no longer offered. A copy already on the device stays usable and can be
+     * removed; it cannot be installed or updated.
+     */
+    val retired: Boolean = false,
+    /**
+     * Catalog v5: where the bytes come from, in order of preference ([ModelSource]): `ollama`,
+     * `hf` or `cavsdb`. Empty for older catalogs (the hub itself).
+     */
+    val sources: List<String> = emptyList(),
+    /** Catalog v5: the model's version (an integer that grows with every new upstream digest). */
+    val catalogVersion: Int? = null,
+    /** Catalog v5: the oldest runtime importer that can install this version. */
+    val importerMin: Int? = null,
 ) {
     fun supports(task: String): Boolean = task in tasks
     /** Whether the model has [capability]; also accepts the names Gallery's allowlist uses. */
@@ -81,7 +101,7 @@ data class CatalogEntry(
 
     /** Whether the source serves this model now. */
     val downloadable: Boolean
-        get() = !isSystem && !isFileObject && (status == null || status.lowercase() in SERVED_STATUSES)
+        get() = !retired && !isSystem && !isFileObject && (status == null || status.lowercase() in SERVED_STATUSES)
 
     /** Whether the runtime runs it (as far as the catalog knows). */
     val runnable: Boolean get() = status == null || status.lowercase() in READY_STATUSES
@@ -100,6 +120,16 @@ data class CatalogEntry(
 
     /** The tier it is recommended at for [product], null when it is not a first pick there. */
     fun recommendedFor(product: String = Product.CHAT): String? = recommended[product]
+
+    /** The publisher the bytes come from first, as people know it ("Ollama"); null for our hub. */
+    val sourceName: String? get() = sources.firstNotNullOfOrNull(ModelSource::displayName)
+
+    /** The version the runtime installs it at, as the runtime names versions (`v2`); null when unknown. */
+    val wantedVersion: String?
+        get() = ref?.let(UnifiedCatalog::versionOf) ?: catalogVersion?.let { "v$it" }
+
+    /** Whether a runtime whose importer is [importer] is too old to install it (SOURCES.md §6). */
+    fun needsNewerImporter(importer: Int?): Boolean = importer != null && importerMin != null && importer < importerMin
 
     companion object {
         val READY_STATUSES = setOf("ready", "available", "published", "served", "ok")
@@ -137,6 +167,20 @@ object ModelKind {
 object Product {
     const val CHAT = "chat"
     const val CODE = "code"
+}
+
+/** Catalog v5's source kinds (SOURCES.md §3). */
+object ModelSource {
+    const val OLLAMA = "ollama"
+    const val HUGGING_FACE = "hf"
+    const val CAVSDB = "cavsdb"
+
+    /** The publisher a kind names, as people know it; null for our own hub. */
+    fun displayName(kind: String): String? = when (kind) {
+        OLLAMA -> "Ollama"
+        HUGGING_FACE -> "Hugging Face"
+        else -> null
+    }
 }
 
 @Serializable
@@ -209,9 +253,18 @@ val CatalogJson = Json {
     prettyPrint = true
 }
 
-/** Reads either catalog format (see [Catalog]). */
+/**
+ * Reads any catalog format (see [Catalog]). The backend's signed envelope (`{payload, signature,
+ * key}`, SOURCES.md §4) is read for its payload: the runtime checks the signature of the catalog
+ * it installs from, and this copy only says what to show.
+ */
 fun parseCatalog(text: String): Catalog {
-    val root = CatalogJson.parseToJsonElement(text).jsonObject
+    var root = CatalogJson.parseToJsonElement(text).jsonObject
+    val payload = (root["payload"] as? JsonPrimitive)?.contentOrNull
+    if (payload != null && root["models"] == null) {
+        @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+        root = CatalogJson.parseToJsonElement(kotlin.io.encoding.Base64.decode(payload).decodeToString()).jsonObject
+    }
     val version = (root["version"] as? JsonPrimitive)?.intOrNull ?: 0
     if (version >= UnifiedCatalog.MIN_VERSION) return UnifiedCatalog.read(root, version)
     val c = CatalogJson.decodeFromJsonElement(Catalog.serializer(), root)
@@ -240,13 +293,30 @@ fun CatalogEntry.normalized(): CatalogEntry {
 object UnifiedCatalog {
     const val MIN_VERSION = 2
 
+    /** Catalog v5: models whose bytes come from their publishers (SOURCES.md §4). */
+    const val SOURCES_VERSION = 5
+
     fun read(root: JsonObject, version: Int): Catalog {
         val models = (root["models"] as? JsonArray).orEmptyList().mapNotNull { (it as? JsonObject)?.let(::entry) }
-        return Catalog(schema = 1, version = version, models = models, signingKey = root.string("signing_key"))
+        return Catalog(
+            schema = 1, version = version, models = models, signingKey = root.string("signing_key"),
+            serial = root.long("serial"), importerLatest = root.int("importer_latest"),
+        )
+    }
+
+    /**
+     * Whether the catalog lists [m] for the apps: never a model the registry keeps hidden or the
+     * runtime does not run (`support.native: false`), whatever a catalog says around it.
+     */
+    private fun listed(m: JsonObject): Boolean {
+        if (m.string("state") == "hidden") return false
+        val support = m["support"] as? JsonObject ?: return true
+        return (support["native"] as? JsonPrimitive)?.booleanOrNull != false
     }
 
     fun entry(m: JsonObject): CatalogEntry? {
         val id = m.string("id") ?: return null
+        if (!listed(m)) return null
         val caps = (m["capabilities"] as? JsonObject).orEmptyObject()
             .filterValues { (it as? JsonPrimitive)?.booleanOrNull == true }.keys
         val kind = m.string("kind") ?: when {
@@ -301,8 +371,17 @@ object UnifiedCatalog {
             ref = m.string("ref"),
             author = source?.string("author"),
             modelUrl = source?.string("model_url"),
+            retired = (m["retired"] as? JsonPrimitive)?.booleanOrNull == true || m.string("state") == "retired",
+            sources = sourceKinds(m),
+            // v5's `version` is the model's (an integer); older catalogs have none per model
+            catalogVersion = (m["version"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull,
+            importerMin = m.int("importer_min"),
         )
     }
+
+    /** v5 `sources[].kind`, in order of preference; none for older catalogs (our hub's). */
+    private fun sourceKinds(m: JsonObject): List<String> =
+        (m["sources"] as? JsonArray).orEmptyList().mapNotNull { (it as? JsonObject)?.string("kind") }.distinct()
 
     /** The ids the shared runtime's copy of the catalog marks `update_available`. */
     fun updatesIn(text: String): Set<String> = runCatching {

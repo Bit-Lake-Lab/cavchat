@@ -1,8 +1,11 @@
 package com.bitlakelab.cavchat.engine.serve
 
 import com.bitlakelab.cavchat.engine.EnsureArgs
+import com.bitlakelab.cavchat.engine.InstallFailure
+import com.bitlakelab.cavchat.engine.InstallPhase
 import com.bitlakelab.cavchat.engine.MeshClient
 import com.bitlakelab.cavchat.engine.RuntimeEvent
+import com.bitlakelab.cavchat.engine.RuntimeInfo
 import com.bitlakelab.cavchat.media.Wav
 import com.bitlakelab.cavs.mesh.CavsMeshException
 import com.bitlakelab.cavs.mesh.ChatEvent
@@ -137,7 +140,36 @@ class ServeMeshClient(
 
     // ---- catalog and models
 
-    /** The catalog as serve has it: the hub's unified catalog plus what is installed. */
+    /** What serve said it can do last ([runtimeInfo]). */
+    @Volatile
+    private var info = RuntimeInfo()
+
+    /** Serve's `features` and `importer` (`/v1/status`, SOURCES.md §6); none for a serve without them. */
+    override suspend fun runtimeInfo(): RuntimeInfo = call { e ->
+        val s = json(e, "/v1/status")
+        RuntimeInfo(
+            features = (s["features"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.toSet(),
+            importer = s.int("importer"),
+        ).also { info = it }
+    }
+
+    /**
+     * The licence text serve reads from [model]'s source (the Ollama licence layer, the Hugging
+     * Face licence file): `GET /v1/models/{id}/license`. Null on a serve without model sources,
+     * or when the model has none.
+     */
+    override suspend fun licenseText(model: String): String? {
+        if (!info.sources && !runtimeInfo().sources) return null
+        return call { e ->
+            val r = http.get("${e.url}/v1/models/${model.encodeURLPathPart()}/license") { auth(e); short() }
+            if (r.status.value == 404) null else r.ok().bodyAsText()
+        }
+    }
+
+    /**
+     * The catalog as serve has it, plus what is installed: catalog v5 from our backend on a serve
+     * with model sources, the hub's unified catalog on an older one.
+     */
     override suspend fun hubCatalog(): String = call { e ->
         val r = http.get("${e.url}/v1/catalog") { auth(e); short() }.ok()
         val o = Json.parseToJsonElement(r.bodyAsText()) as? JsonObject ?: throw CavsMeshException("MESH-E-SERVE", "the runtime's catalog is not JSON")
@@ -207,8 +239,9 @@ class ServeMeshClient(
                     when (ev.event) {
                         "progress" -> {
                             val total = o.long("bytes_total") ?: 0L
-                            if (total > 0) bytes = total
-                            send(EnsureEvent.Progress(phase(o.str("phase")), o.long("bytes_done") ?: 0L, total))
+                            val p = phase(o.str("phase"))
+                            if (total > 0 && p == InstallPhase.FETCH) bytes = total
+                            send(EnsureEvent.Progress(p, o.long("bytes_done") ?: 0L, total))
                         }
                         "done" -> {
                             ended = true
@@ -216,7 +249,7 @@ class ServeMeshClient(
                         }
                         "error" -> {
                             ended = true
-                            throw CavsMeshException(o.str("code") ?: "internal_error", o.str("message") ?: "the download failed")
+                            throw installFailure(o)
                         }
                     }
                 }
@@ -375,7 +408,9 @@ class ServeMeshClient(
             "installed" -> RuntimeEvent.Installed((o["models"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::installedOf) })
             "pull" -> RuntimeEvent.Pull(o.str("model") ?: return null, phase(o.str("phase")), o.long("bytes_done") ?: 0L, o.long("bytes_total") ?: 0L)
             "pull_done" -> RuntimeEvent.PullDone(o.str("model") ?: return null, o.str("version"))
-            "pull_error" -> RuntimeEvent.PullError(o.str("model") ?: return null, o.str("code") ?: "internal_error", o.str("message") ?: "the download failed")
+            "pull_error" -> installFailure(o).let { f ->
+                RuntimeEvent.PullError(o.str("model") ?: return null, f.code, f.message.orEmpty(), f.bytesNeeded, f.bytesFree, f.reason)
+            }
             "status" -> status(o)
             "catalog" -> RuntimeEvent.CatalogChanged
             else -> null
@@ -437,15 +472,17 @@ class ServeMeshClient(
     companion object {
         private val MAX_BACKOFF = 10.seconds
 
-        /** Serve's download phases in the app's (the SDK's) words. */
-        fun phase(serve: String?): String = when (serve) {
-            "resolving" -> "resolve"
-            "downloading" -> "fetch"
-            "verifying" -> "verify"
-            "ready" -> "materialize"
-            null -> "resolve"
-            else -> serve
-        }
+        /** Serve's download phases, before and with model sources, in the app's words ([InstallPhase]). */
+        fun phase(serve: String?): String = InstallPhase.normalize(serve)
+
+        /** A pull's `error` (or `pull_error`) with what SOURCES.md §10 errors add, when serve adds it. */
+        internal fun installFailure(o: JsonObject) = InstallFailure(
+            code = o.str("code") ?: "internal_error",
+            message = o.str("message") ?: "the download failed",
+            bytesNeeded = o.long("bytes_needed"),
+            bytesFree = o.long("bytes_free"),
+            reason = o.str("reason"),
+        )
 
         /** Whether [t] says serve did not answer at all (rather than answering with an error). */
         fun isUnreachable(t: Throwable): Boolean {

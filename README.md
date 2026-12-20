@@ -175,7 +175,12 @@ is downloaded or removed for both, and each app shows the other's downloads as t
   `/Volumes/Data/cavcode-dist/mesh`, `<commit>/<target>/cavs-mesh`), checks its sha256 and puts it
   in the app's resources. `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a binary (and
   `CAVCHAT_MESH_API` to its API level).
-- The catalog is the hub's `cavchat/catalog.json`, read through serve; nothing is bundled, and the
+- The catalog comes from our backend (`https://cavchat-api.bitlakelab.com/v1/models/catalog`,
+  signed; cavchat-cloud `docs/SOURCES.md`) when the serve the app ships has model sources (its
+  `mesh.json` pin lists `features: ["sources"]`): models are downloaded from their publishers
+  (Ollama, Hugging Face), converted on this computer, and the download deleted. `config.json`
+  `{"catalog": "<url>"}` names another catalog (passed to serve as `--catalog`). An older serve
+  reads the hub's `cavchat/catalog.json`. It is read through serve; nothing is bundled, and the
   copy fetched last is kept for offline starts.
 - Models the previous version kept in its own store (`<app data>/mesh`) and that the catalog has
   are downloaded into the shared runtime on first run (from a local hub, a copy). The old folder
