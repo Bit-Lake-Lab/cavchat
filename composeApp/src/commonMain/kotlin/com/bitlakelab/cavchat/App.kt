@@ -130,9 +130,11 @@ private fun Screen(route: Route, nav: Navigator) {
             onBack = nav::back,
         )
         Route.Converter -> {
-            val converter = org.koin.mp.KoinPlatform.getKoin().getOrNull<com.bitlakelab.cavchat.tools.ToolsSupport>()?.converter
+            val support = org.koin.mp.KoinPlatform.getKoin().getOrNull<com.bitlakelab.cavchat.tools.ToolsSupport>()
+            val converter = support?.converter
+            // without a converter (a phone, a build without CAVS Mesh) the Tools page says why
             if (converter != null) com.bitlakelab.cavchat.ui.tools.ConverterScreen(converter, onBack = nav::back)
-            else com.bitlakelab.cavchat.ui.tools.ToolsScreen(null, onOpenConverter = {}, onBack = nav::back)
+            else com.bitlakelab.cavchat.ui.tools.ToolsScreen(support, onOpenConverter = {}, onBack = nav::back)
         }
     }
 }
