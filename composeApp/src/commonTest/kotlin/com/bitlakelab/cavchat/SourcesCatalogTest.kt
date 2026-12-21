@@ -118,7 +118,7 @@ class SourcesCatalogTest {
             {"version": 5, "serial": 21, "models": [
               {"id": "lfm2.5-thinking-1.2b", "name": "LFM2.5 1.2B Thinking", "kind": "chat", "version": 1,
                "capabilities": {"text": true, "tools": true, "reasoning": false}, "size_bytes": 733083334,
-               "sampling": {"temperature": 0.05, "top_k": 50, "max_tokens": 4096},
+               "sampling": {"temperature": 0.05, "top_k": 50, "max_tokens": 4096, "repetition_penalty": 1.05, "repeat_last_n": 64},
                "sources": [{"kind": "ollama", "repository": "library/lfm2.5-thinking", "tag": "1.2b"}]},
               {"id": "qwen3-0.6b", "name": "Qwen3 0.6B", "kind": "chat", "version": 1,
                "capabilities": {"text": true}, "sampling": {"temperature": 0.6, "top_p": 0.95, "top_k": 20},
@@ -133,9 +133,22 @@ class SourcesCatalogTest {
         assertEquals(4096, config.maxTokens)
         assertEquals(0.05f, config.temperature)
         assertEquals(50, config.topK)
-        // an entry that does not say keeps the app's own length
+        // the penalties its publisher prescribes against loops
+        assertEquals(1.05f, lfm.defaults.repetitionPenalty)
+        assertEquals(64, lfm.defaults.repeatLastN)
+        assertEquals(1.05f, config.repetitionPenalty)
+        assertEquals(64, config.repeatLastN)
+        assertNull(config.presencePenalty)
+        assertNull(config.frequencyPenalty)
+        // the user cannot change them, so the chat leaves them to the runtime, which applies the entry's
+        val asked = com.bitlakelab.cavchat.feature.chat.ChatRequests.request(emptyList(), config, session = null)
+        assertNull(asked.repetitionPenalty)
+        assertNull(asked.repeatLastN)
+        assertEquals(4096, asked.maxTokens)
+        // an entry that does not say keeps the app's own length and the runtime's penalties
         val qwen = c.models.single { it.id == "qwen3-0.6b" }
         assertNull(qwen.defaults.maxTokens)
+        assertNull(com.bitlakelab.cavchat.settings.SettingsRepository.defaultConfig(qwen).repetitionPenalty)
         assertEquals(1024, com.bitlakelab.cavchat.settings.SettingsRepository.defaultConfig(qwen).maxTokens)
     }
 

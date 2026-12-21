@@ -66,6 +66,10 @@ class SettingsRepository(private val platform: Platform) {
                 topK = d.topK ?: 64,
                 topP = d.topP ?: 0.95f,
                 maxTokens = (d.maxTokens ?: 1024).coerceAtMost(4096),
+                repetitionPenalty = d.repetitionPenalty,
+                presencePenalty = d.presencePenalty,
+                frequencyPenalty = d.frequencyPenalty,
+                repeatLastN = d.repeatLastN,
                 accelerator = accel,
             )
         }
