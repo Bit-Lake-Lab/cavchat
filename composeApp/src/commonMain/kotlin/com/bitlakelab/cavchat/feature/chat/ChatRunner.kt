@@ -100,6 +100,24 @@ sealed interface RunUpdate {
     data class Done(val response: ChatResponse, val stats: MessageStats) : RunUpdate
 }
 
+/**
+ * The answer once it is done. The final response is the answer whenever it carries any of it, its
+ * text or its thoughts: a runtime may correct at the end what it streamed (serve 0.9.15 on moves a
+ * model's second thoughts out of the answer), and an answer that is all thoughts has no text, not
+ * the text streamed. What was streamed stands only when the response carries neither.
+ */
+fun ChatMessageRecord.doneWith(done: RunUpdate.Done): ChatMessageRecord {
+    val r = done.response
+    val final = r.text.isNotEmpty() || !r.reasoning.isNullOrEmpty()
+    return copy(
+        text = if (final) r.text else text,
+        reasoning = r.reasoning,
+        toolCalls = r.toolCalls.map { ToolCallRecord(it.id, it.name, it.argumentsJson) },
+        stats = done.stats,
+        finishReason = r.finishReason,
+    )
+}
+
 /** The shortest time between two [RunUpdate.Text]: about 30 updates a second, whatever the decode speed. */
 const val TEXT_UPDATE_MS = 33L
 
