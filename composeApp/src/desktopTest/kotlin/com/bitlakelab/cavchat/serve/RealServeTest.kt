@@ -27,7 +27,12 @@ import kotlin.test.assertTrue
  * Against a real `cavs-mesh serve` and hub, when `CAVCHAT_MESH_BIN` names the binary and
  * `CAVCHAT_TEST_HUB` the hub: starts serve in a folder of its own, downloads a small model, chats
  * with it, removes it and stops serve. `CAVCHAT_TEST_MODEL` picks the model (default
- * smollm2-135m-instruct). With `CAVCHAT_TEST_SPEECH=1` it also reads a sentence aloud with Kokoro
+ * smollm2-135m-instruct). With `CAVCHAT_TEST_THINKING=1` it also asks two questions with the request
+ * the chat sends with thinking on: the catalog entry's sampling and answer length, thinking asked
+ * for only of a model whose entry says it can turn it on (one that always thinks says `reasoning`
+ * false). It checks that each answer is finished, apart from its thoughts, with no thinking tags
+ * left in either. With `CAVCHAT_TEST_TOOLS=1` it asks for a tool
+ * the request offers and checks the call. With `CAVCHAT_TEST_SPEECH=1` it also reads a sentence aloud with Kokoro
  * and transcribes it with Parakeet; with `CAVCHAT_TEST_PARALLEL=1` it downloads Gemma 4 E4B and E2B
  * at once (they share files) and removes them.
  *
@@ -89,13 +94,55 @@ class RealServeTest {
                 events.await()
                 assertTrue(client.installed().any { it.model == model })
 
-                val stream = withTimeout(120_000) {
-                    client.chatStream(model, ChatRequest(listOf(ChatMessage.user("Say hello in one short sentence.")), maxTokens = 32)).toList()
-                }
+                // a model checked for its thoughts or its tools may think first, spending tokens on
+                // its thoughts before it answers
+                val thinks = System.getenv("CAVCHAT_TEST_THINKING") == "1" || System.getenv("CAVCHAT_TEST_TOOLS") == "1"
+                val hello = ChatRequest(listOf(ChatMessage.user("Say hello in one short sentence.")), maxTokens = if (thinks) 1024 else 32)
+                val helloWithin = if (thinks) 300_000L else 120_000L
+                val stream = withTimeout(helloWithin) { client.chatStream(model, hello).toList() }
                 val done = stream.last() as ChatEvent.Done
                 println("answer: ${done.response.text.trim()} (${done.response.completionTokens} tokens)")
+                done.response.reasoning?.takeIf { it.isNotBlank() }?.let { println("first thoughts: ${it.trim().take(160)}") }
                 assertTrue(done.response.text.isNotBlank())
                 println("device: ${client.deviceInfo()}")
+
+                val entry = catalog.models.first { it.model == model }
+                if (System.getenv("CAVCHAT_TEST_THINKING") == "1") {
+                    val config = com.bitlakelab.cavchat.settings.SettingsRepository.defaultConfig(entry)
+                        .copy(thinking = entry.has(com.bitlakelab.cavchat.catalog.Capability.THINKING))
+                    println("thinking: ${if (config.thinking) "asked for" else "the model's own"}, up to ${config.maxTokens} tokens")
+                    val questions = listOf("Write a haiku about the sea." to null, "What is 17 + 25? Answer with the number." to "42")
+                    for ((question, expected) in questions) {
+                        val asked = com.bitlakelab.cavchat.feature.chat.ChatRequests.request(listOf(ChatMessage.user(question)), config, session = null)
+                        val reply = (withTimeout(600_000) { client.chatStream(model, asked).toList() }.last() as ChatEvent.Done).response
+                        println("thoughts: ${reply.reasoning?.trim()?.take(200)}")
+                        println("answer: ${reply.text.trim()} (${reply.finishReason}, ${reply.completionTokens} tokens)")
+                        assertTrue(!reply.reasoning.isNullOrBlank(), "no thoughts apart from the answer")
+                        assertTrue(reply.finishReason != "length", "out of tokens at ${config.maxTokens}: ${reply.text}")
+                        assertTrue(reply.text.isNotBlank(), "an answer besides the thoughts")
+                        val tags = listOf("<think>", "</think>", "<|channel|>", "<|start_think|>")
+                        assertTrue(tags.none { it in reply.text }, "thinking tags in the answer: ${reply.text}")
+                        assertTrue(tags.none { it in reply.reasoning!! }, "thinking tags in the thoughts")
+                        expected?.let { assertTrue(it in reply.text, reply.text) }
+                    }
+                }
+                if (System.getenv("CAVCHAT_TEST_TOOLS") == "1") {
+                    val weather = com.bitlakelab.cavs.mesh.ToolSpec(
+                        "get_weather",
+                        "Get the current weather in a city.",
+                        """{"type": "object", "properties": {"city": {"type": "string", "description": "The city"}}, "required": ["city"]}""",
+                    )
+                    val asked = ChatRequest(
+                        listOf(ChatMessage.user("What is the weather in Paris right now? Use the tool.")),
+                        tools = listOf(weather), maxTokens = 1024,
+                    )
+                    val called = (withTimeout(300_000) { client.chatStream(model, asked).toList() }.last() as ChatEvent.Done).response
+                    println("tool calls: ${called.toolCalls.map { it.name + " " + it.argumentsJson }}")
+                    val call = called.toolCalls.singleOrNull { it.name == "get_weather" }
+                    assertTrue(call != null, "no get_weather call: ${called.toolCalls} / ${called.text}")
+                    val city = kotlinx.serialization.json.Json.parseToJsonElement(call.argumentsJson)
+                    assertTrue("paris" in city.toString().lowercase(), call.argumentsJson)
+                }
 
                 client.remove(model)
                 assertTrue(client.installed().none { it.model == model })
@@ -106,9 +153,7 @@ class RealServeTest {
                     val repulled = withTimeout(300_000) { client.ensure(model).toList() }
                     println("installed again: ${repulled.filterIsInstance<EnsureEvent.Progress>().map { it.phase }.distinct()} in ${again.elapsedNow()}")
                     assertTrue(repulled.last() is EnsureEvent.Ready)
-                    val answer = withTimeout(120_000) {
-                        client.chatStream(model, ChatRequest(listOf(ChatMessage.user("Say hello in one short sentence.")), maxTokens = 32)).toList()
-                    }.last() as ChatEvent.Done
+                    val answer = withTimeout(helloWithin) { client.chatStream(model, hello).toList() }.last() as ChatEvent.Done
                     println("answer again: ${answer.response.text.trim()}")
                     assertTrue(answer.response.text.isNotBlank())
                     client.remove(model)

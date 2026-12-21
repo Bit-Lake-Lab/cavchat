@@ -378,6 +378,7 @@ object UnifiedCatalog {
                 topK = sampling.int("top_k"),
                 topP = sampling.double("top_p")?.toFloat(),
                 temperature = sampling.double("temperature")?.toFloat(),
+                maxTokens = sampling.int("max_tokens"),
                 maxContext = context,
             ),
             license = m.string("license")?.let { License(id = it, url = m.string("license_url")) },

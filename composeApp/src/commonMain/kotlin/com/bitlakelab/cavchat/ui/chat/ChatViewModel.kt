@@ -24,7 +24,7 @@ import com.bitlakelab.cavchat.feature.agent.SkillPrompts
 import com.bitlakelab.cavchat.feature.agent.SkillRepository
 import com.bitlakelab.cavchat.feature.chat.MessageRole
 import com.bitlakelab.cavchat.feature.chat.RunUpdate
-import com.bitlakelab.cavchat.feature.chat.ToolCallRecord
+import com.bitlakelab.cavchat.feature.chat.doneWith
 import com.bitlakelab.cavchat.feature.chat.newId
 import com.bitlakelab.cavchat.feature.chat.nowMs
 import com.bitlakelab.cavchat.feature.chat.run
@@ -366,13 +366,7 @@ open class ChatViewModel(
             engines.client.run(entry.model, request).collect { u ->
                 current = when (u) {
                     is RunUpdate.Text -> current.copy(text = u.soFar)
-                    is RunUpdate.Done -> current.copy(
-                        text = u.response.text.ifEmpty { current.text },
-                        reasoning = u.response.reasoning,
-                        toolCalls = u.response.toolCalls.map { ToolCallRecord(it.id, it.name, it.argumentsJson) },
-                        stats = u.stats,
-                        finishReason = u.response.finishReason,
-                    )
+                    is RunUpdate.Done -> current.doneWith(u)
                 }
                 upsert(current, c.id)
             }

@@ -617,7 +617,12 @@ internal class ChatAccumulator {
     private var chunks = 0
     private val raw = StringBuilder()
 
-    /** Adds a chunk; returns the text it adds, if any. */
+    /**
+     * Adds a chunk; returns the text it adds, if any. A chunk with `finish_reason` may also carry
+     * the whole answer as `message` when it differs from what was streamed (serve 0.9.15 on: a
+     * model that closes its thoughts twice, whose answer is only what follows the last close), and
+     * that message is then the answer and the thoughts.
+     */
     fun add(o: JsonObject, atMs: Long): String? {
         if (raw.isEmpty()) raw.append(o.toString())
         (o["usage"] as? JsonObject)?.let { u ->
@@ -627,7 +632,12 @@ internal class ChatAccumulator {
         }
         val choice = (o["choices"] as? JsonArray)?.firstOrNull() as? JsonObject ?: return null
         choice.str("finish_reason")?.let { finish = it }
-        val delta = choice["delta"] as? JsonObject ?: return null
+        val corrected = choice["message"] as? JsonObject
+        val delta = choice["delta"] as? JsonObject
+        if (delta == null) {
+            corrected?.let(::correct)
+            return null
+        }
         var added: String? = null
         delta.str("reasoning_content")?.takeIf { it.isNotEmpty() }?.let {
             reasoning.append(it)
@@ -653,7 +663,15 @@ internal class ChatAccumulator {
             if (firstMs == null) firstMs = atMs
             lastMs = atMs
         }
+        corrected?.let(::correct)
         return added
+    }
+
+    private fun correct(message: JsonObject) {
+        text.setLength(0)
+        text.append(message.str("content").orEmpty())
+        reasoning.setLength(0)
+        reasoning.append(message.str("reasoning_content").orEmpty())
     }
 
     /**
