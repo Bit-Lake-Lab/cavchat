@@ -108,6 +108,12 @@ data class CatalogEntry(
      */
     val missingFeatures: List<String> = emptyList(),
     /**
+     * Catalog v5: how the download is made into the device's store (`convert.type`): `keep`
+     * stores it as it is; any other converts it (quantizes), so converting it again downloads
+     * its version's files again (SOURCES.md §6).
+     */
+    val convertType: String? = null,
+    /**
      * On this device, but no entry of the catalog the runtime reads now names it: installed from
      * an earlier catalog (v4's Pocket TTS `pocket-tts-en` is v5's `pocket-tts-100m`) or dropped
      * from it. Made by the app, never by a catalog ([com.bitlakelab.cavchat.models.Leftovers]):
@@ -405,6 +411,7 @@ object UnifiedCatalog {
             importerMin = m.int("importer_min"),
             downloadBytes = m.long("download_bytes") ?: 0L,
             missingFeatures = (m["missing_features"] as? JsonArray).orEmptyList().mapNotNull { it.stringOrNull() },
+            convertType = (m["convert"] as? JsonObject)?.string("type"),
         )
     }
 

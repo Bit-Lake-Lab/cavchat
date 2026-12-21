@@ -134,6 +134,7 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
     val selected by host.selected.collectAsStateWithLifecycle()
     val updates by manager.updates.collectAsStateWithLifecycle()
     val updateSizes by catalogRepo.updateBytes.collectAsStateWithLifecycle()
+    val reconverts by manager.reconverts.collectAsStateWithLifecycle()
     val engines = koinInject<EngineManager>()
     val engine by engines.state.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
@@ -277,6 +278,7 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
                                 ModelRow(
                                     e, statusOf(e), inUse = inUse(e), favourite = e.id in favourites, update = e.id in updates,
                                     updateBytes = if (e.id in updates) manager.updateBytes(e, updateSizes) else 0L,
+                                    reconvert = e.id in reconverts, reconvertBytes = if (e.id in reconverts) manager.reconvertBytes(e) else 0L,
                                     fit = manager.fit(e), runtimeTooOld = e.needsNewerRuntime(runtime.importer),
                                     onClick = {
                                         when (statusOf(e)) {
@@ -291,6 +293,7 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
                                     onCancel = { manager.cancel(e) },
                                     onUse = { use(e) },
                                     onUpdate = { manager.update(e) },
+                                    onReconvert = { manager.reconvert(e) },
                                     onRemove = { removing = e },
                                 )
                             }
@@ -371,6 +374,10 @@ private fun ModelRow(
     update: Boolean,
     /** What the update downloads, 0 when unknown. */
     updateBytes: Long,
+    /** Its copy has to be converted again, downloading its files again: the user starts it. */
+    reconvert: Boolean,
+    /** What converting it again downloads, 0 when unknown. */
+    reconvertBytes: Long,
     fit: DeviceFit.Result,
     /** The runtime is too old to install it: only a newer CavChat can. */
     runtimeTooOld: Boolean,
@@ -381,6 +388,7 @@ private fun ModelRow(
     onCancel: () -> Unit,
     onUse: () -> Unit,
     onUpdate: () -> Unit,
+    onReconvert: () -> Unit,
     onRemove: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -412,6 +420,9 @@ private fun ModelRow(
                         if (updateBytes > 0) "Update · downloads ${formatBytes(updateBytes).nonBreaking()}" else "Update available", strong = true,
                         modifier = Modifier.testTag("update-size-${e.id}"),
                     )
+                }
+                if (reconvert && status is ModelStatus.Installed) {
+                    Tag(reconvertAction(reconvertBytes), strong = true, modifier = Modifier.testTag("reconvert-size-${e.id}"))
                 }
                 if (e.retired) Tag("No longer offered")
             }
@@ -474,6 +485,14 @@ private fun ModelRow(
                                 contentDescription = "Update ${e.displayName}" + if (updateBytes > 0) ", downloads ${formatBytes(updateBytes)}" else ""
                             },
                         ) { Text("Update") }
+                    }
+                    if (reconvert) {
+                        TextButton(
+                            onClick = onReconvert,
+                            modifier = Modifier.testTag("reconvert-${e.id}").semantics {
+                                contentDescription = "Convert ${e.displayName} again" + if (reconvertBytes > 0) ", downloads ${formatBytes(reconvertBytes)}" else ""
+                            },
+                        ) { Text("Convert again") }
                     }
                     if (e.leftover) {
                         TextButton(onClick = onRemove, modifier = Modifier.testTag("remove-leftover-${e.id}")) {
@@ -581,6 +600,10 @@ private fun Tag(text: String, strong: Boolean = false, modifier: Modifier = Modi
 }
 
 /** The text with its spaces made non-breaking, so a line never ends inside it. */
-private fun String.nonBreaking(): String = replace(' ', '\u00A0')
+internal fun String.nonBreaking(): String = replace(' ', '\u00A0')
 
 private fun Double.formatGb(): String = if (this % 1.0 == 0.0) toInt().toString() else ((this * 10).toInt() / 10.0).toString()
+
+/** The action that converts an installed model again ([ModelManager.reconvert]), with what it downloads when known. */
+internal fun reconvertAction(bytes: Long): String =
+    if (bytes > 0) "Convert again · downloads ${formatBytes(bytes).nonBreaking()}" else "Convert again"

@@ -33,6 +33,7 @@ import com.bitlakelab.cavchat.engine.reported
 import com.bitlakelab.cavchat.models.ModelManager
 import com.bitlakelab.cavchat.models.ModelStatus
 import com.bitlakelab.cavchat.platform.desktopModule
+import com.bitlakelab.cavchat.engine.EnsureArgs
 import com.bitlakelab.cavs.mesh.EnsureEvent
 import com.bitlakelab.cavs.mesh.EnsureOptions
 import com.bitlakelab.cavs.mesh.InstalledModel
@@ -140,6 +141,56 @@ class SourcesPickerUiTest {
         assertTrue(textIn("update-size-qwen3-0.6b", "Update · downloads 611.6\u00A0MB"))
         assertTrue(exists("update-qwen3-0.6b"))
         shot("sources-update-size")
+    }
+
+    @Test
+    fun aConversionAgainThatDownloadsIsTheUsersToStart() = runComposeUiTest {
+        val dir = Files.createTempDirectory("cavchat-reconvert").toString()
+        System.setProperty("cavchat.dataDir", dir)
+        // Qwen is quantized on the device, installed at the catalog's version by an older importer
+        val marked = SOURCES_CATALOG.replaceFirst("\"convert\": {\"type\": \"keep\"},", "\"convert\": {\"type\": \"Q4_K_M\"}, \"download_bytes\": 520000000,")
+            .replaceFirst("\"installed\": false, \"update_available\": false", "\"installed\": true, \"installed_version\": 1, \"update_available\": false, \"reconvert\": true")
+        val here = SourcesUiRuntime().apply { installedNow += InstalledModel("qwen3-0.6b", "1", 600_000_000, false) }
+        val asked = CopyOnWriteArrayList<EnsureOptions>()
+        val runtime = object : MeshClient by here {
+            override suspend fun hubCatalog() = marked
+            override fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent> =
+                if (model == "qwen3-0.6b") flow {
+                    asked += options
+                    emit(EnsureEvent.Progress("download", 0, 520_000_000))
+                    kotlinx.coroutines.delay(50)
+                    emit(EnsureEvent.Progress("convert", 0, 0))
+                    emit(EnsureEvent.Ready(model, "1", 520_000_000, false, "fake"))
+                } else here.ensure(model, options)
+        }
+        initKoin(desktopModule, LaunchOptions(), fakeEngine(runtime))
+        val manager = KoinPlatform.getKoin().get<ModelManager>()
+        val owner = object : ViewModelStoreOwner, LifecycleOwner {
+            override val viewModelStore = ViewModelStore()
+            val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+            override val lifecycle: Lifecycle get() = registry
+        }
+        setContent {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner) { App() }
+        }
+        waitUntil(timeoutMillis = 10_000) { exists("model-selector") }
+        waitUntil(timeoutMillis = 10_000) { "qwen3-0.6b" in manager.reconverts.value }
+        onNodeWithTag("model-selector").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("reconvert-size-qwen3-0.6b") }
+        // 520,000,000 bytes, in the units the app shows sizes in
+        assertTrue(textIn("reconvert-size-qwen3-0.6b", "Convert again · downloads 495.9\u00A0MB"))
+        assertTrue(exists("reconvert-qwen3-0.6b"))
+        shot("sources-reconvert-picker")
+
+        // the model in use: the chat waits for the user, and nothing was asked of the runtime
+        onNodeWithTag("model-picker-close").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("gate-reconvert") }
+        assertTrue(asked.isEmpty())
+        shot("sources-reconvert-gate")
+        onNodeWithTag("gate-reconvert").performClick()
+        waitUntil(timeoutMillis = 5_000) { asked.isNotEmpty() }
+        assertTrue(EnsureArgs.RECONVERT in asked.single().engineArgs)
+        waitUntil(timeoutMillis = 5_000) { "qwen3-0.6b" !in manager.reconverts.value }
     }
 
     @Test

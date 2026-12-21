@@ -4,6 +4,7 @@ import com.bitlakelab.cavchat.catalog.UnifiedCatalog
 import com.bitlakelab.cavchat.catalog.parseCatalog
 import com.bitlakelab.cavchat.engine.EnsureArgs
 import com.bitlakelab.cavchat.engine.InstallErrors
+import com.bitlakelab.cavchat.engine.InstallFailure
 import com.bitlakelab.cavchat.engine.LocalRuntimeEvents
 import com.bitlakelab.cavchat.engine.MeshClient
 import com.bitlakelab.cavchat.engine.RuntimeEvent
@@ -41,6 +42,7 @@ import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -73,6 +75,17 @@ private val RECONVERT_CATALOG = """
   ]
 }
 """
+
+/**
+ * [RECONVERT_CATALOG] where both copies are converted (quantized), so converting them again downloads
+ * their files again: Qwen3 at version 1 (version 2 is out), SmolLM2 at the catalog's version, both
+ * marked `reconvert`.
+ */
+private val QUANTIZED_CATALOG = RECONVERT_CATALOG
+    .replaceFirst("\"convert\": {\"type\": \"keep\"}, \"installed\": true, \"installed_version\": 1, \"update_available\": true",
+        "\"convert\": {\"type\": \"Q4_K_M\"}, \"installed\": true, \"installed_version\": 1, \"update_available\": true")
+    .replace("\"convert\": {\"type\": \"keep\"}, \"installed\": true, \"installed_version\": 1, \"update_available\": false",
+        "\"convert\": {\"type\": \"Q8_0\"}, \"download_bytes\": 138000000, \"installed\": true, \"installed_version\": 1, \"update_available\": false, \"reconvert\": true")
 
 /**
  * A runtime with importer 2 that passes on [catalog], with both models installed at version 1. An
@@ -296,6 +309,63 @@ class ReconvertTest {
         assertTrue(error != null && InstallErrors.RECONVERT in error, error)
         // converted when the host made it ready, then once more after the refusal: no loop
         assertEquals(2, runtime.ensured.count { EnsureArgs.RECONVERT in it.second.engineArgs })
+    }
+
+    @Test
+    fun aConversionThatDownloadsWaitsForTheUser() = runTest {
+        val runtime = ReconvertRuntime(QUANTIZED_CATALOG, quantizing = true)
+        val app = TestApp(backgroundScope, catalogJson = QUANTIZED_CATALOG, runtime = { runtime }).start()
+        app.models.runtime.first { it.sources }
+        app.catalog.refresh()
+        val qwen = app.catalog.entry("qwen3-0.6b")!!
+        val smol = app.catalog.entry("smollm2-135m")!!
+        assertEquals("Q4_K_M", qwen.convertType)
+        app.models.status.first { it["qwen3-0.6b"] is ModelStatus.Installed && it["smollm2-135m"] is ModelStatus.Installed }
+        assertTrue(app.models.asksToReconvert(qwen))
+        app.models.reconverts.first { it == setOf("qwen3-0.6b", "smollm2-135m") }
+        // its size when the version installed is the catalog's; none for an older version
+        assertEquals(138_000_000L, app.models.reconvertBytes(smol))
+        assertEquals(0L, app.models.reconvertBytes(qwen))
+
+        // opened: nothing is asked of the runtime, and the host waits for the user
+        val host = ModelHost(listOf("llm_chat"), null, app.models, app.catalog, app.settings, backgroundScope)
+        host.select("smollm2-135m")
+        host.readiness.first { it is ModelHost.Readiness.NeedsReconvert }
+        assertTrue(assertFailsWith<InstallFailure> { app.models.prepare(smol).toList() }.code == InstallErrors.RECONVERT)
+        assertTrue(runtime.ensured.isEmpty())
+
+        // the user starts it: its download, then the conversion, then it loads
+        app.models.reconvert(smol)
+        host.readiness.first { it is ModelHost.Readiness.Ready }
+        val (model, options) = runtime.ensured.first()
+        assertEquals("smollm2-135m", model)
+        assertTrue(EnsureArgs.RECONVERT in options.engineArgs)
+        assertFalse(app.models.needsReconvert(smol))
+        // the other copy still waits
+        assertTrue(app.models.asksToReconvert(qwen))
+    }
+
+    @Test
+    fun aLoadRefusedUntilAConversionThatDownloadsWaitsForTheUser() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        // a catalog not marked yet: the load says it, and the copy is quantized
+        val unmarked = QUANTIZED_CATALOG.replace(",\n      \"reconvert\": true", "")
+        val runtime = ReconvertRuntime(unmarked, refuseLoad = true, quantizing = true)
+        val app = TestApp(backgroundScope, catalogJson = unmarked, runtime = { runtime }).start()
+        app.models.runtime.first { it.sources }
+        app.catalog.refresh()
+        val qwen = app.catalog.entry("qwen3-0.6b")!!
+        assertFalse(app.models.needsReconvert(qwen))
+        val vm = ChatViewModel(ChatFeatures.aiChat, "qwen3-0.6b", app.engines, app.models, app.catalog, app.settings, ConversationStore(app.platform))
+        vm.host.readiness.first { it is ModelHost.Readiness.Ready }
+
+        vm.send("Hello there")
+        vm.busy.first { !it }
+        // nothing downloaded without asking: the answer fails, and the model waits for the user
+        assertTrue(vm.conversation.value.messages.last().error != null)
+        assertTrue(runtime.ensured.none { EnsureArgs.RECONVERT in it.second.engineArgs })
+        assertTrue(app.models.asksToReconvert(qwen))
+        vm.host.readiness.first { it is ModelHost.Readiness.NeedsReconvert }
     }
 
     @Test

@@ -467,11 +467,17 @@ class ModelManager(
 
     /**
      * [options] with [entry] converted again first when the runtime says its stored copy is
-     * older than the entry's `importer_min` ([needsReconvert]): at the version installed, from
-     * what is on the device. An update converts anyway, as it installs.
+     * older than the entry's `importer_min` ([needsReconvert]): at the version installed. A copy
+     * kept as it is (`keep`) is converted again by itself, from what is on the device; one that
+     * downloads its files again is converted only when the user asks ([reconvert],
+     * [asksToReconvert]), and is not loaded until then. An update converts anyway, as it installs.
      */
     private fun reconverting(entry: CatalogEntry, options: EnsureOptions): EnsureOptions {
         if (!needsReconvert(entry) || options.update || EnsureArgs.UPDATE in options.engineArgs) return options
+        if (EnsureArgs.RECONVERT in options.engineArgs) return options
+        if (asksToReconvert(entry)) {
+            throw InstallFailure(InstallErrors.RECONVERT, "${entry.id} has to be converted again, which downloads its files again")
+        }
         return options.copy(engineArgs = options.engineArgs + (EnsureArgs.RECONVERT to "1"))
     }
 
@@ -479,9 +485,34 @@ class ModelManager(
     fun needsReconvert(entry: CatalogEntry): Boolean = entry.id in catalog.runtimeReconverts.value
 
     /**
+     * Whether converting [entry] again downloads its files again (any `convert` but `keep`), so
+     * the user starts it ([reconvert]), as an update: CavChat never downloads without asking.
+     */
+    fun asksToReconvert(entry: CatalogEntry): Boolean = needsReconvert(entry) && entry.convertType != "keep"
+
+    /** The installed ids whose conversion again the user starts ([asksToReconvert]), as they change. */
+    val reconverts: StateFlow<Set<String>> = combine(catalog.runtimeReconverts, catalog.catalog) { ids, c ->
+        c.models.filter { it.id in ids && it.convertType != "keep" }.map { it.id }.toSet()
+    }.stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    /**
+     * What converting [entry] again downloads: its version's download when the version installed
+     * is the catalog's; 0 (not said) when it is an older one, whose size the catalog does not give.
+     */
+    fun reconvertBytes(entry: CatalogEntry): Long =
+        if (entry.id in catalog.runtimeUpdates.value) 0L else entry.downloadBytes.takeIf { it > 0 } ?: 0L
+
+    /** Converts [entry]'s installed copy again, at its version, when the user asks ([asksToReconvert]). */
+    fun reconvert(entry: CatalogEntry) {
+        val o = ensureOptions(entry)
+        download(entry, o.copy(engineArgs = o.engineArgs + (EnsureArgs.RECONVERT to "1")))
+    }
+
+    /**
      * After a call on [entry] failed with [t]: true when the runtime refused to load it until it is
-     * converted again (`MESH-E-RECONVERT`). Then the next [prepare] converts it; the caller makes
-     * it ready and tries again.
+     * converted again (`MESH-E-RECONVERT`) and that needs nothing downloaded. Then the next
+     * [prepare] converts it; the caller makes it ready and tries again. One that downloads is
+     * marked for the user to start ([asksToReconvert]).
      */
     fun mustReconvert(entry: CatalogEntry, t: Throwable): Boolean {
         val code = when (t) {
@@ -491,7 +522,7 @@ class ModelManager(
         }
         if (InstallErrors.codeOf(code, t.message.orEmpty()) != InstallErrors.RECONVERT || needsReconvert(entry)) return false
         catalog.mustReconvert(entry.id)
-        return true
+        return !asksToReconvert(entry)
     }
 
     /** What lets one [prepare] of a model run at a time, by catalog id. */

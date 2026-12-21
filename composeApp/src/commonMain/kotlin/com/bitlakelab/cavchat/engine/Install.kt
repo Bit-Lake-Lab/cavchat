@@ -169,7 +169,7 @@ object InstallErrors {
             FORMAT_NEWER -> Problem("A newer version of CavChat stored this model. Update CavChat to use it.", Action.UpdateApp)
             ENGINE_TOO_OLD -> Problem("This model needs a newer version of CavChat. Update CavChat to install it.", Action.UpdateApp)
             RECONVERT -> Problem(
-                "This model has to be converted again for this version of CavChat. Try again to convert it; nothing is downloaded.",
+                "This model has to be converted again for this version of CavChat before it starts.",
                 Action.Retry,
             )
             UNSUPPORTED -> Problem(
