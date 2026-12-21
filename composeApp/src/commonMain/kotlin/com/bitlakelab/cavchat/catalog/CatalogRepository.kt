@@ -52,12 +52,18 @@ class CatalogRepository(
      */
     val runtimeUpdates: StateFlow<Set<String>> = _runtimeUpdates.asStateFlow()
 
+    private val _updateBytes = MutableStateFlow<Map<String, Long>>(emptyMap())
+
+    /** What each of [runtimeUpdates] downloads, as the runtime counts it (`update_bytes`), when it says. */
+    val updateBytes: StateFlow<Map<String, Long>> = _updateBytes.asStateFlow()
+
     /**
      * [id] was just installed (by this app or another): at the catalog's version, so the
      * runtime's earlier `update_available` for it no longer holds.
      */
     fun installedCurrent(id: String) {
         _runtimeUpdates.update { it - id }
+        _updateBytes.update { it - id }
     }
     val refreshState: StateFlow<RefreshState> = _refresh.asStateFlow()
 
@@ -124,7 +130,9 @@ class CatalogRepository(
             }
             val parsed = parseCatalog(text)
             check(parsed.models.isNotEmpty()) { "the catalog from $url lists no models" }
-            _runtimeUpdates.value = if (url == "the model runtime") UnifiedCatalog.updatesIn(text) else emptySet()
+            val updates = if (url == "the model runtime") UnifiedCatalog.updateBytesIn(text) else emptyMap()
+            _runtimeUpdates.value = updates.keys
+            _updateBytes.value = updates.mapNotNull { (id, bytes) -> bytes?.let { id to it } }.toMap()
             Files.writeText(cachePath, text)
             base.value = parsed
             recompute()

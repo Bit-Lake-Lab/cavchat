@@ -246,6 +246,46 @@ class SourcesInstallTest {
     }
 
     @Test
+    fun anUpdateSaysWhatItDownloads() = runTest {
+        // version 2 adds a projector: with the index, the runtime counts only what this device lacks
+        val v2 = SOURCES_CATALOG.replaceFirst("\"version\": 1, \"retired\": false", "\"version\": 2, \"retired\": false")
+            .replaceFirst("\"size_bytes\": 522640096,", "\"size_bytes\": 522640096, \"download_bytes\": 520000000,")
+            .replaceFirst("\"installed\": false, \"update_available\": false", "\"installed\": true, \"installed_version\": 1, \"update_available\": true, \"update_bytes\": 641300000")
+        val runtime = object : MeshClient by SourcesRuntime() {
+            var catalogText = v2
+            var installedNow = listOf(InstalledModel("qwen3-0.6b", "1", 600, false))
+            val other = MutableSharedFlow<RuntimeEvent>(extraBufferCapacity = 64)
+            override suspend fun hubCatalog() = catalogText
+            override suspend fun installed() = installedNow
+            override fun events(): Flow<RuntimeEvent> = other.onSubscription { emit(RuntimeEvent.Installed(installedNow)) }
+        }
+        val app = TestApp(backgroundScope, catalogJson = v2, runtime = { runtime }).start()
+        app.catalog.refresh()
+        val qwen = app.catalog.entry("qwen3-0.6b")!!
+        assertEquals(520_000_000L, qwen.downloadBytes)
+        app.models.updates.first { "qwen3-0.6b" in it }
+        assertEquals(641_300_000L, app.models.updateBytes(qwen))
+
+        // a runtime that does not count it (before 0.9.2, or offline): the version's download
+        runtime.catalogText = v2.replace(", \"update_bytes\": 641300000", "")
+        app.catalog.refresh()
+        assertEquals(setOf("qwen3-0.6b"), app.catalog.runtimeUpdates.value)
+        assertEquals(520_000_000L, app.models.updateBytes(qwen))
+        // and a catalog without download_bytes: the model's size
+        assertEquals(522_640_096L, app.models.updateBytes(qwen.copy(downloadBytes = 0)))
+
+        // updated: the count goes with the badge
+        runtime.catalogText = v2
+        app.catalog.refresh()
+        assertEquals(641_300_000L, app.models.updateBytes(qwen))
+        runtime.installedNow = listOf(InstalledModel("qwen3-0.6b", "2", 900, false))
+        runtime.other.emit(RuntimeEvent.PullDone("qwen3-0.6b", "2"))
+        runtime.other.emit(RuntimeEvent.Installed(runtime.installedNow))
+        app.models.updates.first { it.isEmpty() }
+        assertTrue(app.catalog.updateBytes.value.isEmpty())
+    }
+
+    @Test
     fun theStoresVersionIsNotTheCatalogs() = runTest {
         // the embedded runtime names what it installed by its store's version: `@v2` for the
         // catalog's version 1. Only the runtime's update_available says a v5 model has an update.

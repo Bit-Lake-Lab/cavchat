@@ -157,6 +157,13 @@ class ModelManager(
 
     fun updateAvailable(entry: CatalogEntry): Boolean = entry.id in updates.value
 
+    /**
+     * What updating [entry] downloads: the runtime's count (`update_bytes`: with an index, only
+     * the files and tensors this device lacks), else the version's download size; 0 when unknown.
+     */
+    fun updateBytes(entry: CatalogEntry, counted: Map<String, Long> = catalog.updateBytes.value): Long =
+        counted[entry.id] ?: entry.downloadBytes.takeIf { it > 0 } ?: entry.sizeBytes
+
     /** Downloads the catalog's newer version of an installed model (see [updates]). */
     fun update(entry: CatalogEntry) {
         val o = ensureOptions(entry)
