@@ -21,12 +21,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * The relay adapter over a real WebSocket on this machine, with the engine the apps use on the
  * desktop and on Android (OkHttp).
  */
 class KtorRelaySocketTest {
+    private companion object {
+        /** How long a test may take on a busy machine before it is a failure. */
+        val WAIT = 90.seconds
+    }
+
     /**
      * Ktor closes a finished session's outgoing channel with a CancellationException. A caller that
      * took it for its own cancellation stopped: the session's actor ended silently and the
@@ -36,14 +42,17 @@ class KtorRelaySocketTest {
     fun aSendAfterTheRelayClosedFailsWithoutLookingLikeACancellation() = runBlocking {
         val relay = ClosingRelay(code = 4408)
         val http = relayHttpClient()
+        // each step waits for what the client sees, all of them within one deadline: a loaded
+        // machine makes them slow, not wrong
+        val deadline = TimeSource.Monotonic.markNow() + WAIT
         try {
             val cloud = CloudApi(http, "http://127.0.0.1:${relay.port}", "test", "0.0.0")
             val socket = KtorRelayTransport(http, cloud) { CloudAuth("token", "ses_1") }.connect("rh_1")
-            withTimeout(10.seconds) { for (m in socket.incoming) Unit }
+            withTimeout(-deadline.elapsedNow()) { for (m in socket.incoming) Unit }
             assertEquals(4408, socket.closeCode())
-            withTimeout(10.seconds) { relay.clientClosed.await() }
+            withTimeout(-deadline.elapsedNow()) { relay.clientClosed.await() }
             // until the engine reports the socket closed a send may still be taken and dropped
-            val failure = withTimeout(10.seconds) {
+            val failure = withTimeout(-deadline.elapsedNow()) {
                 while (true) {
                     try {
                         socket.send("""{"type":"ping"}""")
