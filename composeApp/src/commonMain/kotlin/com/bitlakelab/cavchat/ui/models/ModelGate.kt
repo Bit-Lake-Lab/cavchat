@@ -130,7 +130,7 @@ fun ModelGateStatus(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Modi
                             (entry.sourceName?.let { " · from $it" } ?: ""),
                         style = MaterialTheme.typography.labelMedium,
                     )
-                    val tooOld = entry.needsNewerRuntime(runtime.importer, runtime.features)
+                    val tooOld = entry.needsNewerRuntime(runtime.importer)
                     if (!entry.downloadable) {
                         Text("Not in the model repository yet (${entry.status}).", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     } else if (tooOld) {

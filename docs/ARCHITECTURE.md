@@ -22,7 +22,7 @@
   commonTest, passed to `initKoin`).
 - **The SDK switch is one place.** `cavchat.sdk` in `gradle.properties` selects the shim, a
   composite build of `../cavs/cavs-kmp`, or the published artifacts (`composeApp/build.gradle.kts`);
-  the published cavs-kmp 0.1.13 is the default. Model references are bare names (`gemma-3-1b-it`):
+  the published cavs-kmp 0.1.14 is the default. Model references are bare names (`gemma-3-1b-it`):
   the source has no `latest` tag. Models are always ensured with the `native` engine (with
   `llama-server` on PATH, auto would pick llama.cpp, which does not run Gemma 4 with its towers).
   A catalog that changes an entry's model reference (a new version) makes the open screens load
@@ -61,12 +61,13 @@
   version's `download_bytes` when the runtime does not count it (offline, or a runtime before
   CAVS Mesh 0.9.2).
 - **A version the runtime is too old for** (SOURCES.md §3, §6): an importer older than its
-  `importer_min`, or a feature of its `requires` missing from the runtime's `features`
-  (`CatalogEntry.needsNewerRuntime`). The picker and the chat's download card say it needs a
+  `importer_min`, or features of its `requires` the runtime lacks, as the runtime marks them in
+  the catalog it passes on (`missing_features`, desktop and phones alike;
+  `CatalogEntry.needsNewerRuntime`). The picker and the chat's download card say it needs a
   newer CavChat and offer no download; `ModelManager.updates` leaves it out; `prepare` never
-  asks the runtime for it (a runtime before 0.9.4 ignores `requires` and fails on the source),
-  loading an installed model at its version. A runtime that refuses it itself
-  (`MESH-E-ENGINE-TOO-OLD`) is said the same way, and is not taken for a GPU failure.
+  asks the runtime for it, loading an installed model at its version. A runtime that refuses it
+  itself (`MESH-E-ENGINE-TOO-OLD`) is said the same way, and is not taken for a GPU failure.
+  The phones' runtime names its `features` and `importer` in that catalog too.
 - **Capabilities gate features.** A catalog entry lists `tasks` and `capabilities` (`text`,
   `image`, `audio`, `tools`, `thinking`, `embed`, `embed_image`, `transcribe`, `speak`,
   `segment`). A feature shows its full UI and says "not supported by this model yet" until a

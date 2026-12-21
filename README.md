@@ -148,11 +148,13 @@ adb -s <device> shell "am start -a android.intent.action.VIEW -d 'cavchat://open
 ### SDK modes
 
 `gradle.properties` `cavchat.sdk` says where the cavs-kmp SDK comes from (override with `-Pcavchat.sdk=…`).
-The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.13` (CAVS Mesh
-0.9.3, 3175978: models from the backend's catalog, downloaded from their publishers and converted
+The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.14` (CAVS Mesh
+0.9.5, 44fbf04: models from the backend's catalog, downloaded from their publishers and converted
 on the device, an installed model loaded at its version until the app asks for an update, an
 update fetching only what the device lacks (the catalog's index) and saying how much beforehand
-(`update_bytes`), one install of a model at a time; tool calls in the formats of Gemma, Qwen,
+(`update_bytes`), one install of a model at a time, the runtime's features and what a catalog
+version lacks of them (`missing_features`), Ollama's per-tensor and MLX-quantized models, LLaVA
+and moondream images; tool calls in the formats of Gemma, Qwen,
 Llama, Mistral and DeepSeek; Gemma 3 and Gemma 3n vision; Gemma 4 with its vision and audio towers, the vision tower on the GPU, Metal weights
 read from the model files rather than copied, Android GPUs whose faults no longer bring the
 app down (a Pixel 10 Pro's PowerVR runs Gemma 4), Gemma 3n text,
@@ -188,8 +190,8 @@ is downloaded or removed for both, and each app shows the other's downloads as t
 - The packaged app carries the binary for its OS, pinned in `composeApp/mesh.json`; the build
   (`prepareMeshBinary`) takes it from `-Pcavchat.mesh.dist` (default
   `/Volumes/Data/cavcode-dist/mesh`, `<commit>/<target>/cavs-mesh`), checks its sha256 and puts it
-  in the app's resources (pinned now: CAVS Mesh 0.9.4, `f7206d1`, features `sources`,
-  `range-install`, `ollama-tensors`). `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a
+  in the app's resources (pinned now: CAVS Mesh 0.9.5, `44fbf04`, features `sources`,
+  `range-install`, `ollama-tensors`, `ollama-quant`). `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a
   binary (and `CAVCHAT_MESH_API` to its API level).
 - Tools › ESP32 carries `iag-esp32`, the firmware it installs and the ESP32 models, pinned in
   `composeApp/esp32.json`; the build (`prepareEsp32Desktop`) takes them from
@@ -207,9 +209,9 @@ is downloaded or removed for both, and each app shows the other's downloads as t
   reads the hub's `cavchat/catalog.json`. It is read through serve; nothing is bundled, and the
   copy fetched last is kept for offline starts.
 - A catalog version may name the runtime features it needs (`requires`, such as `ollama-tensors`
-  for a model Ollama keeps a tensor a blob). One the runtime in use lacks a feature for (an older
-  serve still running, or a phone's runtime) is shown as needing a newer CavChat and never asked
-  of the runtime; an installed model stays at its version, with no update offered.
+  for a model Ollama keeps a tensor a blob); the runtime marks what it lacks of them
+  (`missing_features`). Such a version is shown as needing a newer CavChat and never asked of the
+  runtime; an installed model stays at its version, with no update offered.
 - Models the previous version kept in its own store (`<app data>/mesh`) and that the catalog has
   are downloaded into the shared runtime on first run (from a local hub, a copy). The old folder
   stays until Settings frees it.

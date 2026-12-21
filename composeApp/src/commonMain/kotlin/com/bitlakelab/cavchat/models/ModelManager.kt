@@ -129,7 +129,7 @@ class ModelManager(
         c.models.filter { e ->
             // a retired model is offered no new version: removal only
             if (e.retired) return@filter false
-            if (e.needsNewerRuntime(rt.importer, rt.features)) return@filter false
+            if (e.needsNewerRuntime(rt.importer)) return@filter false
             val s = st[e.id] as? ModelStatus.Installed ?: return@filter false
             val wanted = e.ref?.let(UnifiedCatalog::versionOf)
             e.id in fromRuntime || (wanted != null && s.version.isNotEmpty() && s.version != wanted)
@@ -148,9 +148,9 @@ class ModelManager(
 
     /**
      * Whether this runtime is too old to install [entry]: it asks for a newer importer, or for a
-     * feature the runtime lacks (`requires`).
+     * feature the runtime says it lacks (`missing_features`).
      */
-    fun needsNewerRuntime(entry: CatalogEntry): Boolean = _runtime.value.let { entry.needsNewerRuntime(it.importer, it.features) }
+    fun needsNewerRuntime(entry: CatalogEntry): Boolean = entry.needsNewerRuntime(_runtime.value.importer)
 
     /** The licence text [entry]'s publisher ships, read through the runtime; null when it cannot say. */
     suspend fun licenseText(entry: CatalogEntry): String? = try {
@@ -446,24 +446,21 @@ class ModelManager(
     }
 
     /**
-     * [options] as this runtime can carry them out for [entry]. The catalog's version of [entry]
-     * may need a newer runtime ([needsNewerRuntime]): an installed model then loads at the
-     * version it has, with no update asked; one not installed fails as the runtime would
-     * (`MESH-E-ENGINE-TOO-OLD`), without asking it, as a runtime before 0.9.4 would try the
-     * version and fail on a source it cannot read.
+     * [options] as this runtime can carry them out for [entry]. When the catalog's version of
+     * [entry] needs a newer runtime ([needsNewerRuntime]), an installed model loads at the
+     * version it has, with no update asked (which would fail and mark it so); one not installed
+     * fails as the runtime would refuse it (`MESH-E-ENGINE-TOO-OLD`).
      */
     private fun withinRuntime(entry: CatalogEntry, options: EnsureOptions): EnsureOptions {
-        val rt = _runtime.value
-        if (!entry.needsNewerRuntime(rt.importer, rt.features)) return options
+        if (!needsNewerRuntime(entry)) return options
         // what is installed is not known yet: the runtime decides
         if (lastInstalled == null || isInstalled(entry.id)) {
             return options.copy(update = false, engineArgs = options.engineArgs - EnsureArgs.UPDATE)
         }
-        val lacking = entry.lacking(rt.features)
         throw InstallFailure(
             InstallErrors.ENGINE_TOO_OLD,
             "${entry.id} version ${entry.catalogVersion ?: "?"} needs " +
-                if (lacking.isNotEmpty()) "the runtime features ${lacking.joinToString()}" else "importer ${entry.importerMin}",
+                if (entry.missingFeatures.isNotEmpty()) "the runtime features ${entry.missingFeatures.joinToString()}" else "importer ${entry.importerMin}",
         )
     }
 

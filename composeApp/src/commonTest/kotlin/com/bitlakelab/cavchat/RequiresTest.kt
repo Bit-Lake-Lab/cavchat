@@ -27,30 +27,31 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Catalog v5 entries that name the runtime features their version needs (`requires`,
- * SOURCES.md §3): Phonon, kept by Ollama a tensor a blob, needs `ollama-tensors` (runtime 0.9.4);
- * Qwen3's version 2 needs a feature no runtime has yet, while version 1 is installed.
+ * Catalog v5 as a runtime passes it on, with what it lacks of each version's `requires`
+ * (`missing_features`, cavs-mesh 0.9.5): Phonon and Qwen3's version 2 need a feature this runtime
+ * does not have (`teleport`), while Qwen3's version 1 is installed.
  */
 private val REQUIRES_CATALOG = """
 {
-  "version": 5, "serial": 50, "importer_latest": 1,
+  "version": 5, "serial": 50, "importer_latest": 1, "importer": 1,
+  "features": ["sources", "range-install", "ollama-tensors", "ollama-quant"],
   "models": [
     {
       "id": "phonon", "name": "Phonon", "kind": "chat", "capabilities": {"text": true},
-      "size_bytes": 113000000, "version": 1, "importer_min": 1, "requires": ["ollama-tensors"],
+      "size_bytes": 113000000, "version": 1, "importer_min": 1, "requires": ["ollama-tensors", "teleport"], "missing_features": ["teleport"],
       "sources": [{"kind": "ollama", "repository": "library/phonon", "tag": "latest",
                    "layers": {"files": [{"media_type": "application/vnd.ollama.image.json", "name": "config.json", "digest": "sha256:b5d0", "size": 4634}]}}],
       "convert": {"type": "keep"}, "installed": false, "update_available": false
     },
     {
       "id": "qwen3-0.6b", "name": "Qwen3 0.6B", "kind": "chat", "capabilities": {"text": true},
-      "size_bytes": 522640096, "version": 2, "importer_min": 1, "requires": ["sources", "teleport"],
+      "size_bytes": 522640096, "version": 2, "importer_min": 1, "requires": ["sources", "teleport"], "missing_features": ["teleport"],
       "sources": [{"kind": "ollama", "repository": "library/qwen3", "tag": "0.6b", "layers": {"model": {"digest": "sha256:7f40", "size": 522640096}}}],
       "convert": {"type": "keep"}, "installed": true, "installed_version": 1, "update_available": true, "update_bytes": 1000
     },
     {
       "id": "smollm2-135m", "name": "SmolLM2 135M", "kind": "chat", "capabilities": {"text": true},
-      "size_bytes": 138000000, "version": 1, "importer_min": 1,
+      "size_bytes": 138000000, "version": 1, "importer_min": 1, "missing_features": [],
       "sources": [{"kind": "hf", "repo": "o/r", "revision": "0123456789abcdef0123456789abcdef01234567",
                    "files": [{"path": "m.gguf", "role": "model", "sha256": "ab", "size": 138000000}]}],
       "convert": {"type": "keep"}, "installed": false, "update_available": false
@@ -59,10 +60,14 @@ private val REQUIRES_CATALOG = """
 }
 """
 
-/** A runtime that has [features], with Qwen3 0.6B installed at version 1; [refuseWith] fails every ensure as it starts. */
+/**
+ * A runtime that passes on [catalog], with Qwen3 0.6B installed at version 1; [refuseWith] fails
+ * every ensure as it starts.
+ */
 private class FeaturesRuntime(
-    features: Set<String>,
+    private val catalog: String = REQUIRES_CATALOG,
     private val refuseWith: Throwable? = null,
+    features: Set<String> = setOf("sources", "range-install", "ollama-tensors", "ollama-quant"),
 ) : MeshClient by FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1) {
     val info = RuntimeInfo(features, importer = 1)
     val ensured = mutableListOf<Pair<String, EnsureOptions>>()
@@ -70,7 +75,7 @@ private class FeaturesRuntime(
     private val other = MutableSharedFlow<RuntimeEvent>(extraBufferCapacity = 64)
 
     override suspend fun runtimeInfo() = info
-    override suspend fun hubCatalog() = REQUIRES_CATALOG
+    override suspend fun hubCatalog() = catalog
     override suspend fun installed() = installedNow
     override fun events(): Flow<RuntimeEvent> = other.onSubscription {
         emit(RuntimeEvent.Installed(installedNow))
@@ -88,24 +93,30 @@ private class FeaturesRuntime(
 
 class RequiresTest {
     @Test
-    fun anEntrySaysTheFeaturesItsVersionNeeds() {
+    fun theRuntimeSaysWhatItLacksForAVersion() {
         val c = parseCatalog(REQUIRES_CATALOG)
         val phonon = c.models.first { it.id == "phonon" }
-        assertEquals(listOf("ollama-tensors"), phonon.requires)
-        assertEquals(listOf("ollama-tensors"), phonon.lacking(setOf("sources", "range-install")))
-        assertTrue(phonon.needsNewerRuntime(1, setOf("sources", "range-install")))
-        assertFalse(phonon.needsNewerRuntime(1, setOf("sources", "range-install", "ollama-tensors")))
-        // features not known yet: the runtime decides
-        assertFalse(phonon.needsNewerRuntime(null, emptySet()))
+        assertEquals(listOf("teleport"), phonon.missingFeatures)
+        assertTrue(phonon.needsNewerRuntime(1))
         val smol = c.models.first { it.id == "smollm2-135m" }
-        assertEquals(emptyList(), smol.requires)
-        assertFalse(smol.needsNewerRuntime(1, setOf("sources")))
+        assertEquals(emptyList(), smol.missingFeatures)
+        assertFalse(smol.needsNewerRuntime(1))
+        // the importer still counts
+        assertTrue(smol.copy(importerMin = 2).needsNewerRuntime(1))
+        // the phones' runtime names its features and importer in the catalog it passes on
+        assertEquals(setOf("sources", "range-install", "ollama-tensors", "ollama-quant"), com.bitlakelab.cavchat.engine.featuresIn(REQUIRES_CATALOG))
+        assertEquals(1, com.bitlakelab.cavchat.engine.importerIn(REQUIRES_CATALOG))
+        assertEquals(emptySet(), com.bitlakelab.cavchat.engine.featuresIn("""{"version": 5, "models": []}"""))
+        assertEquals(
+            "model runtime features [ollama-quant, ollama-tensors, range-install, sources], importer 1; catalog serial 50: " +
+                "3 models, 3 marked with missing_features, 2 lacking a feature",
+            com.bitlakelab.cavchat.engine.runtimeSummary(REQUIRES_CATALOG),
+        )
     }
 
     @Test
     fun aVersionTheRuntimeLacksAFeatureForIsNeverAskedOfIt() = runTest {
-        // a runtime before 0.9.4 ignores `requires` and fails on the source: it is never asked
-        val runtime = FeaturesRuntime(setOf("sources", "range-install"))
+        val runtime = FeaturesRuntime()
         val app = TestApp(backgroundScope, catalogJson = REQUIRES_CATALOG, runtime = { runtime }).start()
         app.models.runtime.first { it.sources }
         val phonon = app.catalog.entry("phonon")!!
@@ -134,7 +145,7 @@ class RequiresTest {
 
     @Test
     fun anInstalledModelStaysAtItsVersionWhenTheNextNeedsANewerRuntime() = runTest {
-        val runtime = FeaturesRuntime(setOf("sources", "range-install", "ollama-tensors"))
+        val runtime = FeaturesRuntime()
         val app = TestApp(backgroundScope, catalogJson = REQUIRES_CATALOG, runtime = { runtime }).start()
         app.models.runtime.first { it.sources }
         app.catalog.refresh()
@@ -143,7 +154,6 @@ class RequiresTest {
         // the runtime says version 2 is out; this runtime cannot install it, so no update is offered
         assertEquals(setOf("qwen3-0.6b"), app.catalog.runtimeUpdates.value)
         assertEquals(emptySet(), app.models.updates.value)
-        assertFalse(app.models.needsNewerRuntime(app.catalog.entry("phonon")!!))
 
         // asked anyway (an update started before): the model loads at the version it has
         app.models.update(qwen)
@@ -156,8 +166,10 @@ class RequiresTest {
 
     @Test
     fun aRuntimeWithTheFeatureIsOfferedTheVersion() = runTest {
-        val runtime = FeaturesRuntime(setOf("sources", "range-install", "ollama-tensors", "teleport"))
-        val app = TestApp(backgroundScope, catalogJson = REQUIRES_CATALOG, runtime = { runtime }).start()
+        // a runtime that has `teleport`: it lacks nothing
+        val lacksNothing = REQUIRES_CATALOG.replace("\"missing_features\": [\"teleport\"]", "\"missing_features\": []")
+        val runtime = FeaturesRuntime(lacksNothing, features = setOf("sources", "range-install", "ollama-tensors", "ollama-quant", "teleport"))
+        val app = TestApp(backgroundScope, catalogJson = lacksNothing, runtime = { runtime }).start()
         app.models.runtime.first { it.sources }
         app.catalog.refresh()
         app.models.updates.first { "qwen3-0.6b" in it }
@@ -170,9 +182,9 @@ class RequiresTest {
 
     @Test
     fun aRuntimeThatRefusesTheVersionSaysToUpdateCavChatAndBlamesNoGpu() = runTest {
-        // runtime 0.9.4 checks `requires` itself; one whose features the app does not know yet
+        // the runtime refuses a version itself (a catalog it has not marked yet)
         val refusal = CavsMeshException("MESH-E-ENGINE-TOO-OLD", "smollm2-135m version 1 needs the runtime feature teleport")
-        val runtime = FeaturesRuntime(setOf("sources"), refuseWith = refusal)
+        val runtime = FeaturesRuntime(refuseWith = refusal)
         val app = TestApp(backgroundScope, catalogJson = REQUIRES_CATALOG, runtime = { runtime }).start()
         app.models.runtime.first { it.sources }
         app.models.download(app.catalog.entry("smollm2-135m")!!)

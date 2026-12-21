@@ -277,12 +277,12 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
                                 ModelRow(
                                     e, statusOf(e), inUse = inUse(e), favourite = e.id in favourites, update = e.id in updates,
                                     updateBytes = if (e.id in updates) manager.updateBytes(e, updateSizes) else 0L,
-                                    fit = manager.fit(e), runtimeTooOld = e.needsNewerRuntime(runtime.importer, runtime.features),
+                                    fit = manager.fit(e), runtimeTooOld = e.needsNewerRuntime(runtime.importer),
                                     onClick = {
                                         when (statusOf(e)) {
                                             is ModelStatus.Installed -> if (!e.leftover) use(e)
                                             is ModelStatus.Downloading -> Unit
-                                            else -> if (e.downloadable && !e.needsNewerRuntime(runtime.importer, runtime.features)) startDownload(e)
+                                            else -> if (e.downloadable && !e.needsNewerRuntime(runtime.importer)) startDownload(e)
                                         }
                                     },
                                     onLicense = { licenseFor = e },

@@ -199,7 +199,8 @@ class SdkMeshClient(
                 null
             }
             if (v5 != null) {
-                info = RuntimeInfo(setOf(RuntimeInfo.SOURCES), importerIn(v5))
+                info = RuntimeInfo(featuresIn(v5) + RuntimeInfo.SOURCES, importerIn(v5))
+                println("CavChat: ${runtimeSummary(v5)}")
                 return v5
             }
         }
@@ -251,6 +252,25 @@ class SdkMeshClient(
 }
 
 /** The runtime's importer version, beside the catalog's models (`"importer": 1`). */
+/** The runtime's features a catalog v5 from the runtime names beside its importer (`features`). */
+internal fun featuresIn(catalog: String): Set<String> = runCatching {
+    val o = kotlinx.serialization.json.Json.parseToJsonElement(catalog) as kotlinx.serialization.json.JsonObject
+    (o["features"] as? kotlinx.serialization.json.JsonArray).orEmpty()
+        .mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content }.toSet()
+}.getOrDefault(emptySet())
+
+/**
+ * What a runtime's catalog v5 says of the runtime, for the log: its features and importer, and
+ * how many models it marked with what they lack (`missing_features`) and lack something.
+ */
+internal fun runtimeSummary(catalog: String): String = runCatching {
+    val o = kotlinx.serialization.json.Json.parseToJsonElement(catalog) as kotlinx.serialization.json.JsonObject
+    val models = (o["models"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { it as? kotlinx.serialization.json.JsonObject }
+    val marked = models.mapNotNull { it["missing_features"] as? kotlinx.serialization.json.JsonArray }
+    "model runtime features ${featuresIn(catalog).sorted()}, importer ${importerIn(catalog)}; catalog serial ${o["serial"]}: " +
+        "${models.size} models, ${marked.size} marked with missing_features, ${marked.count { it.isNotEmpty() }} lacking a feature"
+}.getOrElse { "model runtime catalog unreadable: ${it.message}" }
+
 internal fun importerIn(catalog: String): Int? = runCatching {
     val o = kotlinx.serialization.json.Json.parseToJsonElement(catalog) as kotlinx.serialization.json.JsonObject
     (o["importer"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()
