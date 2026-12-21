@@ -192,7 +192,7 @@ is downloaded or removed for both, and each app shows the other's downloads as t
 - The packaged app carries the binary for its OS, pinned in `composeApp/mesh.json`; the build
   (`prepareMeshBinary`) takes it from `-Pcavchat.mesh.dist` (default
   `/Volumes/Data/cavcode-dist/mesh`, `<commit>/<target>/cavs-mesh`), checks its sha256 and puts it
-  in the app's resources (pinned now: CAVS Mesh 0.9.9, `4d5604f`, importer 2, features `sources`,
+  in the app's resources (pinned now: CAVS Mesh 0.9.12, `7c146ad`, importer 2, features `sources`,
   `range-install`, `ollama-tensors`, `ollama-quant`). `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a
   binary (and `CAVCHAT_MESH_API` to its API level).
 - Tools › ESP32 carries `cav-esp32`, the firmware it installs and the ESP32 models, pinned in
