@@ -40,7 +40,8 @@ import kotlin.test.assertTrue
  * on a serve with model sources: the model is downloaded from its publisher, converted and the
  * download deleted; the licence text is read; once removed, it is installed again.
  * `CAVCHAT_TEST_CATALOG` names the catalog (default: serve's, our backend's); `CAVCHAT_TEST_HUB` is
- * then optional.
+ * then optional. `CAVCHAT_TEST_PULL_MINUTES` gives the download and conversion longer than the
+ * default five minutes, for a model of several GB.
  */
 class RealServeTest {
     @Test
@@ -79,9 +80,11 @@ class RealServeTest {
                     println("licence text: ${licence?.length ?: 0} chars: ${licence?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()}")
                 }
 
-                val events = async { withTimeout(300_000) { client.events().first { it is RuntimeEvent.Installed && it.models.any { m -> m.model == model } } } }
+                // a model of several GB needs longer than the default five minutes to download and convert
+                val pullWithin = (System.getenv("CAVCHAT_TEST_PULL_MINUTES")?.toLongOrNull() ?: 5L) * 60_000L
+                val events = async { withTimeout(pullWithin) { client.events().first { it is RuntimeEvent.Installed && it.models.any { m -> m.model == model } } } }
                 val began = kotlin.time.TimeSource.Monotonic.markNow()
-                val pulled = withTimeout(300_000) { client.ensure(model).toList() }
+                val pulled = withTimeout(pullWithin) { client.ensure(model).toList() }
                 val phases = pulled.filterIsInstance<EnsureEvent.Progress>().map { it.phase }.distinct()
                 println("phases: $phases in ${began.elapsedNow()}")
                 assertTrue(pulled.last() is EnsureEvent.Ready)
@@ -155,7 +158,7 @@ class RealServeTest {
                 if (sources) {
                     // installed again after its removal: fetched, converted and answering as before
                     val again = kotlin.time.TimeSource.Monotonic.markNow()
-                    val repulled = withTimeout(300_000) { client.ensure(model).toList() }
+                    val repulled = withTimeout(pullWithin) { client.ensure(model).toList() }
                     println("installed again: ${repulled.filterIsInstance<EnsureEvent.Progress>().map { it.phase }.distinct()} in ${again.elapsedNow()}")
                     assertTrue(repulled.last() is EnsureEvent.Ready)
                     val answer = withTimeout(helloWithin) { client.chatStream(model, hello).toList() }.last() as ChatEvent.Done
