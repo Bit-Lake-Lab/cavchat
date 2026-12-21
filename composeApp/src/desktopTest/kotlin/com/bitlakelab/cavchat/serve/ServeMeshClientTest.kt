@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.jsonArray
@@ -305,13 +306,20 @@ class ServeMeshClientTest {
             ServeLocator(folder, { MeshBinary(File("/x"), "0.6.0", 0) }, http, noLaunch, log = {}),
             http, pollEvery = 50.milliseconds, upgradeEvery = 10.seconds, reconnectDelay = 50.milliseconds,
         )
-        val got = async { withTimeout(10_000) { api0.events().take(6).toList() } }
-        delay(200)
+        // each step waits for what the client saw, however long a busy machine takes to poll
+        val events = java.util.concurrent.CopyOnWriteArrayList<RuntimeEvent>()
+        val listening = launch { api0.events().collect { events += it } }
+        suspend fun until(ok: (List<RuntimeEvent>) -> Boolean) = withTimeout(30_000) { while (!ok(events)) delay(20) }
+        until { l -> l.any { it is RuntimeEvent.Status } }
         serve.status = """{"version":"0.6.0","loaded_model":null,"loading":null,"pulls":[{"model":"m","phase":"downloading","bytes_done":1,"bytes_total":4}]}"""
-        delay(200)
+        until { l -> l.any { it is RuntimeEvent.Pull } }
         serve.models = listOf(serve.installedModel("m"))
         serve.status = """{"version":"0.6.0","loaded_model":"m","loading":null,"pulls":[]}"""
-        val events = got.await()
+        until { l ->
+            l.any { it is RuntimeEvent.Installed && it.models.singleOrNull()?.model == "m" } &&
+                (l.any { it is RuntimeEvent.Status && it.resident == listOf("m") } || l.any { it is RuntimeEvent.PullDone })
+        }
+        listening.cancel()
         assertEquals(RuntimeEvent.Connection(true), events[0])
         assertEquals(RuntimeEvent.Installed(emptyList()), events[1])
         assertEquals(RuntimeEvent.Status(emptyList(), null), events[2])
