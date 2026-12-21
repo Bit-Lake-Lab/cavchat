@@ -27,7 +27,11 @@ import kotlin.test.assertTrue
  * Against a real `cavs-mesh serve` and hub, when `CAVCHAT_MESH_BIN` names the binary and
  * `CAVCHAT_TEST_HUB` the hub: starts serve in a folder of its own, downloads a small model, chats
  * with it, removes it and stops serve. `CAVCHAT_TEST_MODEL` picks the model (default
- * smollm2-135m-instruct). With `CAVCHAT_TEST_SPEECH=1` it also reads a sentence aloud with Kokoro
+ * smollm2-135m-instruct). With `CAVCHAT_TEST_THINKING=1` it also asks a question as the chat does
+ * with thinking on (it asks for thinking only of a model whose catalog entry says it can turn it
+ * on; one that always thinks says `reasoning` false), and checks that the thoughts come apart from
+ * the answer, with no thinking tags left in either. With `CAVCHAT_TEST_TOOLS=1` it asks for a tool
+ * the request offers and checks the call. With `CAVCHAT_TEST_SPEECH=1` it also reads a sentence aloud with Kokoro
  * and transcribes it with Parakeet; with `CAVCHAT_TEST_PARALLEL=1` it downloads Gemma 4 E4B and E2B
  * at once (they share files) and removes them.
  *
@@ -96,6 +100,40 @@ class RealServeTest {
                 println("answer: ${done.response.text.trim()} (${done.response.completionTokens} tokens)")
                 assertTrue(done.response.text.isNotBlank())
                 println("device: ${client.deviceInfo()}")
+
+                val entry = catalog.models.first { it.model == model }
+                if (System.getenv("CAVCHAT_TEST_THINKING") == "1") {
+                    val switchable = entry.has(com.bitlakelab.cavchat.catalog.Capability.THINKING)
+                    println("thinking: ${if (switchable) "asked for" else "the model's own"}")
+                    val asked = ChatRequest(listOf(ChatMessage.user("What is 17 + 25? Answer with the number.")), maxTokens = 1024, reasoning = switchable)
+                    val thought = withTimeout(300_000) { client.chatStream(model, asked).toList() }
+                    val reply = (thought.last() as ChatEvent.Done).response
+                    println("thoughts: ${reply.reasoning?.trim()?.take(200)}")
+                    println("answer: ${reply.text.trim()}")
+                    assertTrue(!reply.reasoning.isNullOrBlank(), "no thoughts apart from the answer")
+                    assertTrue(reply.text.isNotBlank(), "an answer besides the thoughts")
+                    val tags = listOf("<think>", "</think>", "<|channel|>", "<|start_think|>")
+                    assertTrue(tags.none { it in reply.text }, "thinking tags in the answer: ${reply.text}")
+                    assertTrue(tags.none { it in reply.reasoning!! }, "thinking tags in the thoughts")
+                    assertTrue("42" in reply.text, reply.text)
+                }
+                if (System.getenv("CAVCHAT_TEST_TOOLS") == "1") {
+                    val weather = com.bitlakelab.cavs.mesh.ToolSpec(
+                        "get_weather",
+                        "Get the current weather in a city.",
+                        """{"type": "object", "properties": {"city": {"type": "string", "description": "The city"}}, "required": ["city"]}""",
+                    )
+                    val asked = ChatRequest(
+                        listOf(ChatMessage.user("What is the weather in Paris right now? Use the tool.")),
+                        tools = listOf(weather), maxTokens = 1024,
+                    )
+                    val called = (withTimeout(300_000) { client.chatStream(model, asked).toList() }.last() as ChatEvent.Done).response
+                    println("tool calls: ${called.toolCalls.map { it.name + " " + it.argumentsJson }}")
+                    val call = called.toolCalls.singleOrNull { it.name == "get_weather" }
+                    assertTrue(call != null, "no get_weather call: ${called.toolCalls} / ${called.text}")
+                    val city = kotlinx.serialization.json.Json.parseToJsonElement(call.argumentsJson)
+                    assertTrue("paris" in city.toString().lowercase(), call.argumentsJson)
+                }
 
                 client.remove(model)
                 assertTrue(client.installed().none { it.model == model })
