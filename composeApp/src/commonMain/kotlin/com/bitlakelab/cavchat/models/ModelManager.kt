@@ -467,8 +467,8 @@ class ModelManager(
 
     /**
      * [options] with [entry] converted again first when the runtime says its stored copy is
-     * older than the entry's `importer_min` ([needsReconvert]): at the version installed. A copy
-     * kept as it is (`keep`) is converted again by itself, from what is on the device; one that
+     * older than the entry's `importer_min` ([needsReconvert]): at the version installed. One model
+     * file kept as it is is converted again by itself, from the store; a copy whose conversion
      * downloads its files again is converted only when the user asks ([reconvert],
      * [asksToReconvert]), and is not loaded until then. An update converts anyway, as it installs.
      */
@@ -485,14 +485,15 @@ class ModelManager(
     fun needsReconvert(entry: CatalogEntry): Boolean = entry.id in catalog.runtimeReconverts.value
 
     /**
-     * Whether converting [entry] again downloads its files again (any `convert` but `keep`), so
-     * the user starts it ([reconvert]), as an update: CavChat never downloads without asking.
+     * Whether converting [entry] again downloads its files again (anything but one model file
+     * kept as it is: [CatalogEntry.reconvertsFromStore]), so the user starts it ([reconvert]), as
+     * an update: CavChat never downloads without asking.
      */
-    fun asksToReconvert(entry: CatalogEntry): Boolean = needsReconvert(entry) && entry.convertType != "keep"
+    fun asksToReconvert(entry: CatalogEntry): Boolean = needsReconvert(entry) && !entry.reconvertsFromStore
 
     /** The installed ids whose conversion again the user starts ([asksToReconvert]), as they change. */
     val reconverts: StateFlow<Set<String>> = combine(catalog.runtimeReconverts, catalog.catalog) { ids, c ->
-        c.models.filter { it.id in ids && it.convertType != "keep" }.map { it.id }.toSet()
+        c.models.filter { it.id in ids && !it.reconvertsFromStore }.map { it.id }.toSet()
     }.stateIn(scope, SharingStarted.Eagerly, emptySet())
 
     /**

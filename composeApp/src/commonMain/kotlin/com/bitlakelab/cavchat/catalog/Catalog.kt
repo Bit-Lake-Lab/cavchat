@@ -113,6 +113,8 @@ data class CatalogEntry(
      * its version's files again (SOURCES.md §6).
      */
     val convertType: String? = null,
+    /** Catalog v5: a source is Ollama's one file per tensor (`layers.files`), not one model file. */
+    val perTensorSource: Boolean = false,
     /**
      * On this device, but no entry of the catalog the runtime reads now names it: installed from
      * an earlier catalog (v4's Pocket TTS `pocket-tts-en` is v5's `pocket-tts-100m`) or dropped
@@ -153,6 +155,13 @@ data class CatalogEntry(
     /** The version the runtime installs it at, as the runtime names versions (`v2`); null when unknown. */
     val wantedVersion: String?
         get() = ref?.let(UnifiedCatalog::versionOf) ?: catalogVersion?.let { "v$it" }
+
+    /**
+     * Whether converting its installed copy again downloads nothing: only one model file kept as
+     * it is (`keep`, not Ollama's one file per tensor) is imported again from the store; any
+     * other conversion downloads its version's files again (SOURCES.md §6).
+     */
+    val reconvertsFromStore: Boolean get() = convertType == "keep" && !perTensorSource
 
     /** Whether a runtime whose importer is [importer] is too old to install it (SOURCES.md §6). */
     fun needsNewerImporter(importer: Int?): Boolean = importer != null && importerMin != null && importer < importerMin
@@ -412,6 +421,9 @@ object UnifiedCatalog {
             downloadBytes = m.long("download_bytes") ?: 0L,
             missingFeatures = (m["missing_features"] as? JsonArray).orEmptyList().mapNotNull { it.stringOrNull() },
             convertType = (m["convert"] as? JsonObject)?.string("type"),
+            perTensorSource = (m["sources"] as? JsonArray).orEmptyList().any { s ->
+                ((s as? JsonObject)?.get("layers") as? JsonObject)?.get("files").let { it is JsonArray && it.isNotEmpty() }
+            },
         )
     }
 

@@ -71,12 +71,13 @@
 - **A copy converted by an older importer** (SOURCES.md §6). A copy older than the catalog's
   `importer_latest` that meets its entry's `importer_min` loads as it is. One below
   `importer_min` is marked `reconvert` by the shared runtime in the catalog it passes on
-  (`CatalogRepository.runtimeReconverts`). A copy kept as it is (`convert` `keep`) is
-  converted again when it is opened: `prepare` asks for it (`EnsureArgs.RECONVERT`), serve
+  (`CatalogRepository.runtimeReconverts`). One model file kept as it is (`convert` `keep`,
+  not Ollama's one file per tensor, `layers.files`) is converted again when it is opened: `prepare` asks for it (`EnsureArgs.RECONVERT`), serve
   pulls it with `"reconvert": true` at the version installed, nothing is downloaded, and the
   screen shows its progress like an install's. A load the runtime refuses until then
-  (`MESH-E-RECONVERT`) converts it and answers again, once. A quantized copy (any other
-  `convert`) downloads its version's files again, so CavChat never starts that by itself. The
+  (`MESH-E-RECONVERT`) converts it and answers again, once. Any other copy (quantized, or
+  kept from per-tensor files) downloads its version's files again, so CavChat never starts
+  that by itself. The
   picker and the chat offer "Convert again · downloads X", like an update
   (`ModelHost.Readiness.NeedsReconvert`, `ModelManager.reconvert`). X is the entry's
   `download_bytes` when the version installed is the catalog's; otherwise no size is shown.

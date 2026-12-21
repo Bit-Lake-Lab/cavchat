@@ -346,6 +346,31 @@ class ReconvertTest {
     }
 
     @Test
+    fun aKeptModelFromOllamasTensorFilesIsDownloadedAgainSoTheUserStartsIt() = runTest {
+        // Qwen kept as it is, but from Ollama's one file per tensor: converting again downloads them
+        val perTensor = RECONVERT_CATALOG.replaceFirst(
+            "\"layers\": {\"model\": {\"digest\": \"sha256:7f40\", \"size\": 522640096}}",
+            "\"layers\": {\"files\": [{\"media_type\": \"application/vnd.ollama.image.tensor\", \"name\": \"model.embed_tokens.weight\", \"digest\": \"sha256:aa\", \"size\": 522640096}]}",
+        )
+        val runtime = ReconvertRuntime(perTensor, quantizing = true)
+        val app = TestApp(backgroundScope, catalogJson = perTensor, runtime = { runtime }).start()
+        app.models.runtime.first { it.sources }
+        app.catalog.refresh()
+        val qwen = app.catalog.entry("qwen3-0.6b")!!
+        assertEquals("keep", qwen.convertType)
+        assertTrue(qwen.perTensorSource)
+        assertFalse(qwen.reconvertsFromStore)
+        app.models.status.first { it["qwen3-0.6b"] is ModelStatus.Installed }
+        assertTrue(app.models.asksToReconvert(qwen))
+        app.models.reconverts.first { "qwen3-0.6b" in it }
+        assertTrue(assertFailsWith<InstallFailure> { app.models.prepare(qwen).toList() }.code == InstallErrors.RECONVERT)
+        assertTrue(runtime.ensured.isEmpty())
+        // a single model file kept as it is converts again by itself
+        assertTrue(app.catalog.entry("smollm2-135m")!!.reconvertsFromStore)
+        assertTrue(parseCatalog(RECONVERT_CATALOG).models.first { it.id == "qwen3-0.6b" }.reconvertsFromStore)
+    }
+
+    @Test
     fun aLoadRefusedUntilAConversionThatDownloadsWaitsForTheUser() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         // a catalog not marked yet: the load says it, and the copy is quantized
