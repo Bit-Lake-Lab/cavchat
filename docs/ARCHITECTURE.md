@@ -68,6 +68,15 @@
   asks the runtime for it, loading an installed model at its version. A runtime that refuses it
   itself (`MESH-E-ENGINE-TOO-OLD`) is said the same way, and is not taken for a GPU failure.
   The phones' runtime names its `features` and `importer` in that catalog too.
+- **A copy converted by an older importer** (SOURCES.md §6). A copy older than the catalog's
+  `importer_latest` that meets its entry's `importer_min` loads as it is. One below
+  `importer_min` is marked `reconvert` by the shared runtime in the catalog it passes on
+  (`CatalogRepository.runtimeReconverts`). `prepare` then asks for a conversion again
+  (`EnsureArgs.RECONVERT`): serve pulls it with `"reconvert": true`, at the version installed,
+  with nothing downloaded, and the screen shows its `convert` progress like an install's. A
+  load the runtime refuses until then (`MESH-E-RECONVERT`) converts it and answers again, once.
+  A pull that kept the installed version keeps that version's update offered. The embedded
+  runtime converts again by itself in `ensure`.
 - **Capabilities gate features.** A catalog entry lists `tasks` and `capabilities` (`text`,
   `image`, `audio`, `tools`, `thinking`, `embed`, `embed_image`, `transcribe`, `speak`,
   `segment`). A feature shows its full UI and says "not supported by this model yet" until a

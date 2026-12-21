@@ -106,6 +106,25 @@ class ServeMeshClientTest {
     }
 
     @Test
+    fun convertingAgainPullsTheVersionInstalledWithProgress() = runBlocking {
+        serve.models = listOf(serve.installedModel("qwen3.5-4b"))
+        serve.pullEvents = listOf(
+            "progress" to """{"phase":"converting","bytes_done":10,"bytes_total":100}""",
+            "progress" to """{"phase":"converting","bytes_done":100,"bytes_total":100}""",
+            "done" to """{"model":"qwen3.5-4b","version":"v1"}""",
+        )
+        val events = client.ensure("qwen3.5-4b", EnsureOptions(engineArgs = mapOf(EnsureArgs.RECONVERT to "1"))).toList()
+        assertEquals("""{"model":"qwen3.5-4b","reconvert":true}""", lastTo("/v1/models/pull").text)
+        assertEquals(listOf("convert", "convert"), events.filterIsInstance<EnsureEvent.Progress>().map { it.phase })
+        assertEquals("v1", (events.last() as EnsureEvent.Ready).manifestId)
+
+        // an update installs the catalog's version, converted as it installs: a plain pull
+        serve.pullEvents = listOf("done" to """{"model":"qwen3.5-4b","version":"v2"}""")
+        client.ensure("qwen3.5-4b", EnsureOptions(engineArgs = mapOf(EnsureArgs.UPDATE to "1", EnsureArgs.RECONVERT to "1"))).toList()
+        assertEquals("""{"model":"qwen3.5-4b"}""", lastTo("/v1/models/pull").text)
+    }
+
+    @Test
     fun anInstalledModelIsReadyWithoutAPullUnlessUpdated() = runBlocking {
         serve.models = listOf(serve.installedModel("qwen3.5-4b"))
         assertIs<EnsureEvent.Ready>(client.ensure("qwen3.5-4b").toList().single())

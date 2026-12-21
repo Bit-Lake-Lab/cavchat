@@ -95,6 +95,12 @@ data class RuntimeInfo(val features: Set<String> = emptySet(), val importer: Int
 object EnsureArgs {
     /** Download the catalog's newer version of an installed model. */
     const val UPDATE = "cavchat.update"
+
+    /**
+     * Convert an installed model again from what is on the device, at the version it has: its
+     * converted copy is older than its catalog entry's `importer_min` (the runtime's `reconvert`).
+     */
+    const val RECONVERT = "cavchat.reconvert"
 }
 
 /** What [SdkMeshClient] uses of the SDK's `CavsMesh` (an interface, so tests can stand in for it). */
@@ -222,8 +228,10 @@ class SdkMeshClient(
      */
     override fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent> {
         val update = options.update || EnsureArgs.UPDATE in options.engineArgs
-        return mesh.ensure(ref(model), options.copy(engineArgs = options.engineArgs - EnsureArgs.UPDATE, update = update))
-            .reported(model, local, update)
+        // the SDK converts an installed model again by itself when it has to
+        val keepsVersion = !update && EnsureArgs.RECONVERT in options.engineArgs
+        return mesh.ensure(ref(model), options.copy(engineArgs = options.engineArgs - EnsureArgs.UPDATE - EnsureArgs.RECONVERT, update = update))
+            .reported(model, local, update, keepsVersion)
     }
 
     /** Installed models under their catalog ids (any version of a reference is its entry's). */
@@ -289,9 +297,15 @@ object ModelRefs {
  * [this] `ensure` flow, also reported to [local]: its progress as [RuntimeEvent.Pull] (`load` is
  * not a download step), its end as [RuntimeEvent.PullDone] when it pulled something or was an
  * [update] (a model already installed is only loaded, at its version) and a new
- * [RuntimeEvent.Installed], or its failure as [RuntimeEvent.PullError].
+ * [RuntimeEvent.Installed], or its failure as [RuntimeEvent.PullError]. A conversion again
+ * ([keepsVersion]) converts what is installed, at its version: no pull to report done either.
  */
-internal fun Flow<EnsureEvent>.reported(model: String, local: LocalRuntimeEvents, update: Boolean = false): Flow<EnsureEvent> = flow {
+internal fun Flow<EnsureEvent>.reported(
+    model: String,
+    local: LocalRuntimeEvents,
+    update: Boolean = false,
+    keepsVersion: Boolean = false,
+): Flow<EnsureEvent> = flow {
     // a model already installed is only loaded (it stays at its version): no pull to report done
     var pulled = update
     try {
@@ -300,7 +314,7 @@ internal fun Flow<EnsureEvent>.reported(model: String, local: LocalRuntimeEvents
                 is EnsureEvent.Progress -> InstallPhase.normalize(ev.phase).let { phase ->
                     if (phase in RuntimeEvent.PHASES) {
                         // resolving and materializing happen on a plain load too; these bring bytes in
-                        if (phase in InstallPhase.STEPS) pulled = true
+                        if (phase in InstallPhase.STEPS && !keepsVersion) pulled = true
                         local.emit(RuntimeEvent.Pull(model, phase, ev.done, ev.total))
                     }
                 }

@@ -239,8 +239,9 @@ class ModelManager(
             is RuntimeEvent.PullDone -> {
                 val e = entryFor(ev.model) ?: return
                 activePulls.update { it - e.id }
-                // a pull installs the catalog's version: an update the runtime reported is done
-                catalog.installedCurrent(e.id)
+                // a pull installs the catalog's version: an update the runtime reported is done;
+                // a conversion again keeps the version installed, and its update if it has one
+                if (keptVersion(e, ev.version)) catalog.reconverted(e.id) else catalog.installedCurrent(e.id)
                 scope.launch { refresh() }
             }
             is RuntimeEvent.PullError -> {
@@ -429,7 +430,7 @@ class ModelManager(
      * once would write the same download, and the one that ends first deletes it under the other.
      */
     fun prepare(entry: CatalogEntry, options: EnsureOptions = ensureOptions(entry)): Flow<EnsureEvent> = flow {
-        val options = withinRuntime(entry, options)
+        val options = reconverting(entry, withinRuntime(entry, options))
         flight(entry.id).withLock {
             // an ensure starts by resolving, and says `load` before it loads
             var phase = InstallPhase.RESOLVE
@@ -462,6 +463,35 @@ class ModelManager(
             "${entry.id} version ${entry.catalogVersion ?: "?"} needs " +
                 if (entry.missingFeatures.isNotEmpty()) "the runtime features ${entry.missingFeatures.joinToString()}" else "importer ${entry.importerMin}",
         )
+    }
+
+    /**
+     * [options] with [entry] converted again first when the runtime says its stored copy is
+     * older than the entry's `importer_min` ([needsReconvert]): at the version installed, from
+     * what is on the device. An update converts anyway, as it installs.
+     */
+    private fun reconverting(entry: CatalogEntry, options: EnsureOptions): EnsureOptions {
+        if (!needsReconvert(entry) || options.update || EnsureArgs.UPDATE in options.engineArgs) return options
+        return options.copy(engineArgs = options.engineArgs + (EnsureArgs.RECONVERT to "1"))
+    }
+
+    /** Whether [entry]'s installed copy has to be converted again before it loads (the runtime's `reconvert`). */
+    fun needsReconvert(entry: CatalogEntry): Boolean = entry.id in catalog.runtimeReconverts.value
+
+    /**
+     * After a call on [entry] failed with [t]: true when the runtime refused to load it until it is
+     * converted again (`MESH-E-RECONVERT`). Then the next [prepare] converts it; the caller makes
+     * it ready and tries again.
+     */
+    fun mustReconvert(entry: CatalogEntry, t: Throwable): Boolean {
+        val code = when (t) {
+            is InstallFailure -> t.code
+            is CavsMeshException -> t.code
+            else -> null
+        }
+        if (InstallErrors.codeOf(code, t.message.orEmpty()) != InstallErrors.RECONVERT || needsReconvert(entry)) return false
+        catalog.mustReconvert(entry.id)
+        return true
     }
 
     /** What lets one [prepare] of a model run at a time, by catalog id. */
@@ -505,6 +535,7 @@ class ModelManager(
                     }
                 }
                 is EnsureEvent.Ready -> {
+                    if (EnsureArgs.RECONVERT in options.engineArgs) catalog.reconverted(entry.id)
                     val installed = runCatching { engines.client.installed() }.getOrNull()
                         ?.firstOrNull { CatalogRepository.modelName(it.model) == CatalogRepository.modelName(entry.model) }
                     loadedOn.update { it + (entry.id to ev.device) }
@@ -576,7 +607,17 @@ class ModelManager(
 
         private val IO_ERROR = Regex("""\(os error \d+\)""")
 
-        fun describe(t: Throwable): String = when {
+        /**
+     * Whether a pull of [entry] that ended at [version] (as the runtime reports it) kept an
+     * installed version other than the catalog's: a conversion again, not an update. A
+     * version that is not a number (an embedded runtime's manifest id) says nothing.
+     */
+    internal fun keptVersion(entry: CatalogEntry, version: String?): Boolean {
+        val n = version?.removePrefix("v")?.toIntOrNull() ?: return false
+        return entry.catalogVersion != null && n != entry.catalogVersion
+    }
+
+    fun describe(t: Throwable): String = when {
             // only a newer CavChat helps: said as the models' list says it
             InstallErrors.describe(t).action == InstallErrors.Action.UpdateApp -> InstallErrors.describe(t).text
             t is CavsMeshException -> "${t.message} (${t.code})"

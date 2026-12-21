@@ -419,6 +419,18 @@ object UnifiedCatalog {
     fun updatesIn(text: String): Set<String> = updateBytesIn(text).keys
 
     /**
+     * The installed ids the runtime's copy of the catalog marks `reconvert`: their converted copy
+     * is older than the entry's `importer_min`, whatever version is installed (SOURCES.md §6).
+     */
+    fun reconvertsIn(text: String): Set<String> = runCatching {
+        val root = CatalogJson.parseToJsonElement(text).jsonObject
+        (root["models"] as? JsonArray).orEmptyList().mapNotNull { m ->
+            val o = m as? JsonObject ?: return@mapNotNull null
+            o.string("id")?.takeIf { (o["reconvert"] as? JsonPrimitive)?.booleanOrNull == true }
+        }.toSet()
+    }.getOrDefault(emptySet())
+
+    /**
      * The ids the runtime's copy of the catalog marks `update_available`, each with what its
      * update downloads (`update_bytes`, SOURCES.md §9), or null when the runtime does not say
      * (offline, or a runtime before 0.9.2).
