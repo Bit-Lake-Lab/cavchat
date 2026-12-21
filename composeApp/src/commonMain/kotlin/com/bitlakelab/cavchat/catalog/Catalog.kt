@@ -102,6 +102,11 @@ data class CatalogEntry(
     /** Catalog v5: what installing this version downloads from its publisher, 0 when unknown. */
     val downloadBytes: Long = 0,
     /**
+     * Catalog v5: the runtime features this version needs (`requires`, SOURCES.md §3), such as
+     * `ollama-tensors` for a model Ollama keeps a tensor a blob.
+     */
+    val requires: List<String> = emptyList(),
+    /**
      * On this device, but no entry of the catalog the runtime reads now names it: installed from
      * an earlier catalog (v4's Pocket TTS `pocket-tts-en` is v5's `pocket-tts-100m`) or dropped
      * from it. Made by the app, never by a catalog ([com.bitlakelab.cavchat.models.Leftovers]):
@@ -144,6 +149,21 @@ data class CatalogEntry(
 
     /** Whether a runtime whose importer is [importer] is too old to install it (SOURCES.md §6). */
     fun needsNewerImporter(importer: Int?): Boolean = importer != null && importerMin != null && importer < importerMin
+
+    /**
+     * The features of [requires] a runtime that has [features] lacks. None while the runtime's
+     * features are unknown (empty): a runtime that reads catalog v5 has at least `sources`.
+     */
+    fun lacking(features: Set<String>): List<String> = if (features.isEmpty()) emptyList() else requires.filter { it !in features }
+
+    /**
+     * Whether a runtime with [importer] and [features] is too old to install this version: it
+     * asks for a newer importer or for a feature the runtime lacks (SOURCES.md §6). A runtime
+     * from 0.9.4 refuses it (`MESH-E-ENGINE-TOO-OLD`); an older one ignores `requires` and fails
+     * on a source it cannot read, so the app never asks it.
+     */
+    fun needsNewerRuntime(importer: Int?, features: Set<String>): Boolean =
+        needsNewerImporter(importer) || lacking(features).isNotEmpty()
 
     companion object {
         val READY_STATUSES = setOf("ready", "available", "published", "served", "ok")
@@ -392,6 +412,7 @@ object UnifiedCatalog {
             catalogVersion = (m["version"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull,
             importerMin = m.int("importer_min"),
             downloadBytes = m.long("download_bytes") ?: 0L,
+            requires = (m["requires"] as? JsonArray).orEmptyList().mapNotNull { it.stringOrNull() },
         )
     }
 

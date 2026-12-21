@@ -12,6 +12,7 @@ import com.bitlakelab.cavchat.catalog.UnifiedCatalog
 import com.bitlakelab.cavchat.engine.EngineManager
 import com.bitlakelab.cavchat.engine.EnsureArgs
 import com.bitlakelab.cavchat.engine.InstallErrors
+import com.bitlakelab.cavchat.engine.InstallFailure
 import com.bitlakelab.cavchat.engine.InstallPhase
 import com.bitlakelab.cavchat.engine.RuntimeEvent
 import com.bitlakelab.cavchat.engine.RuntimeInfo
@@ -106,25 +107,6 @@ class ModelManager(
     /** Whether the runtime's events reach the app (desktop: the link to the shared runtime is up). */
     val connected: StateFlow<Boolean> = _connected.asStateFlow()
 
-    /**
-     * The installed models whose catalog entry has moved to a newer version: the runtime says so,
-     * or the installed version differs from the one the catalog's reference names. [update]
-     * downloads it.
-     *
-     * A catalog v5 model (no reference) is the runtime's to tell (`update_available`): the
-     * embedded runtime names what it installed by its store's version (`name@v2` for the catalog's
-     * version 1), which is not the catalog's.
-     */
-    val updates: StateFlow<Set<String>> = combine(_status, catalog.catalog, catalog.runtimeUpdates) { st, c, fromRuntime ->
-        c.models.filter { e ->
-            // a retired model is offered no new version: removal only
-            if (e.retired) return@filter false
-            val s = st[e.id] as? ModelStatus.Installed ?: return@filter false
-            val wanted = e.ref?.let(UnifiedCatalog::versionOf)
-            e.id in fromRuntime || (wanted != null && s.version.isNotEmpty() && s.version != wanted)
-        }.map { it.id }.toSet()
-    }.stateIn(scope, SharingStarted.Eagerly, emptySet())
-
     private val _runtime = MutableStateFlow(RuntimeInfo())
 
     /**
@@ -132,6 +114,27 @@ class ModelManager(
      * their publishers and the screens show where from, the licence text and the install steps.
      */
     val runtime: StateFlow<RuntimeInfo> = _runtime.asStateFlow()
+
+    /**
+     * The installed models whose catalog entry has moved to a newer version: the runtime says so,
+     * or the installed version differs from the one the catalog's reference names. [update]
+     * downloads it.
+     *
+     * A catalog v5 model (no reference) is the runtime's to tell (`update_available`): the
+     * embedded runtime names what it installed by its store's version (`name@v2` for the catalog's
+     * version 1), which is not the catalog's. A version this runtime is too old for is not offered
+     * ([needsNewerRuntime]): the model stays at the version installed.
+     */
+    val updates: StateFlow<Set<String>> = combine(_status, catalog.catalog, catalog.runtimeUpdates, _runtime) { st, c, fromRuntime, rt ->
+        c.models.filter { e ->
+            // a retired model is offered no new version: removal only
+            if (e.retired) return@filter false
+            if (e.needsNewerRuntime(rt.importer, rt.features)) return@filter false
+            val s = st[e.id] as? ModelStatus.Installed ?: return@filter false
+            val wanted = e.ref?.let(UnifiedCatalog::versionOf)
+            e.id in fromRuntime || (wanted != null && s.version.isNotEmpty() && s.version != wanted)
+        }.map { it.id }.toSet()
+    }.stateIn(scope, SharingStarted.Eagerly, emptySet())
 
     private suspend fun refreshRuntimeInfo() {
         _runtime.value = try {
@@ -143,8 +146,11 @@ class ModelManager(
         }
     }
 
-    /** Whether this runtime is too old to install [entry] (it asks for a newer importer). */
-    fun needsNewerRuntime(entry: CatalogEntry): Boolean = entry.needsNewerImporter(_runtime.value.importer)
+    /**
+     * Whether this runtime is too old to install [entry]: it asks for a newer importer, or for a
+     * feature the runtime lacks (`requires`).
+     */
+    fun needsNewerRuntime(entry: CatalogEntry): Boolean = _runtime.value.let { entry.needsNewerRuntime(it.importer, it.features) }
 
     /** The licence text [entry]'s publisher ships, read through the runtime; null when it cannot say. */
     suspend fun licenseText(entry: CatalogEntry): String? = try {
@@ -423,6 +429,7 @@ class ModelManager(
      * once would write the same download, and the one that ends first deletes it under the other.
      */
     fun prepare(entry: CatalogEntry, options: EnsureOptions = ensureOptions(entry)): Flow<EnsureEvent> = flow {
+        val options = withinRuntime(entry, options)
         flight(entry.id).withLock {
             // an ensure starts by resolving, and says `load` before it loads
             var phase = InstallPhase.RESOLVE
@@ -436,6 +443,28 @@ class ModelManager(
                     },
             )
         }
+    }
+
+    /**
+     * [options] as this runtime can carry them out for [entry]. The catalog's version of [entry]
+     * may need a newer runtime ([needsNewerRuntime]): an installed model then loads at the
+     * version it has, with no update asked; one not installed fails as the runtime would
+     * (`MESH-E-ENGINE-TOO-OLD`), without asking it, as a runtime before 0.9.4 would try the
+     * version and fail on a source it cannot read.
+     */
+    private fun withinRuntime(entry: CatalogEntry, options: EnsureOptions): EnsureOptions {
+        val rt = _runtime.value
+        if (!entry.needsNewerRuntime(rt.importer, rt.features)) return options
+        // what is installed is not known yet: the runtime decides
+        if (lastInstalled == null || isInstalled(entry.id)) {
+            return options.copy(update = false, engineArgs = options.engineArgs - EnsureArgs.UPDATE)
+        }
+        val lacking = entry.lacking(rt.features)
+        throw InstallFailure(
+            InstallErrors.ENGINE_TOO_OLD,
+            "${entry.id} version ${entry.catalogVersion ?: "?"} needs " +
+                if (lacking.isNotEmpty()) "the runtime features ${lacking.joinToString()}" else "importer ${entry.importerMin}",
+        )
     }
 
     /** What lets one [prepare] of a model run at a time, by catalog id. */
@@ -550,8 +579,10 @@ class ModelManager(
 
         private val IO_ERROR = Regex("""\(os error \d+\)""")
 
-        fun describe(t: Throwable): String = when (t) {
-            is CavsMeshException -> "${t.message} (${t.code})"
+        fun describe(t: Throwable): String = when {
+            // only a newer CavChat helps: said as the models' list says it
+            InstallErrors.describe(t).action == InstallErrors.Action.UpdateApp -> InstallErrors.describe(t).text
+            t is CavsMeshException -> "${t.message} (${t.code})"
             else -> t.message ?: t::class.simpleName ?: "failed"
         }
     }

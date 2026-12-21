@@ -143,6 +143,48 @@ class SourcesPickerUiTest {
     }
 
     @Test
+    fun aModelThatNeedsANewerRuntimeIsNotOffered() = runComposeUiTest {
+        val dir = Files.createTempDirectory("cavchat-requires").toString()
+        System.setProperty("cavchat.dataDir", dir)
+        // Phonon needs Ollama's per-tensor layout (`ollama-tensors`, runtime 0.9.4); this runtime is 0.9.3's
+        val phonon = """
+            {"id": "phonon", "name": "Phonon", "kind": "chat", "capabilities": {"text": true}, "size_bytes": 113000000,
+             "version": 1, "importer_min": 1, "requires": ["ollama-tensors"],
+             "sources": [{"kind": "ollama", "repository": "library/phonon", "tag": "latest", "layers": {"files": []}}],
+             "convert": {"type": "keep"}, "installed": false, "update_available": false},
+        """.trimIndent()
+        val withPhonon = SOURCES_CATALOG.replaceFirst("\"models\": [", "\"models\": [\n$phonon")
+        val here = SourcesUiRuntime()
+        val runtime = object : MeshClient by here {
+            override suspend fun hubCatalog() = withPhonon
+            override suspend fun runtimeInfo() = RuntimeInfo(setOf(RuntimeInfo.SOURCES, RuntimeInfo.RANGE_INSTALL), importer = 1)
+        }
+        initKoin(desktopModule, LaunchOptions(), fakeEngine(runtime))
+        val manager = KoinPlatform.getKoin().get<ModelManager>()
+        val owner = object : ViewModelStoreOwner, LifecycleOwner {
+            override val viewModelStore = ViewModelStore()
+            val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+            override val lifecycle: Lifecycle get() = registry
+        }
+        setContent {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner) { App() }
+        }
+        waitUntil(timeoutMillis = 10_000) { exists("model-selector") }
+        waitUntil(timeoutMillis = 10_000) { RuntimeInfo.RANGE_INSTALL in manager.runtime.value.features }
+        onNodeWithTag("model-selector").performClick()
+        waitUntil(timeoutMillis = 5_000) { exists("model-list") }
+        onNodeWithTag("model-list").performScrollToNode(hasTestTag("model-phonon"))
+        waitUntil(timeoutMillis = 5_000) { exists("needs-update-phonon") }
+        assertTrue(textIn("needs-update-phonon", "needs a newer version of CavChat"))
+        assertTrue(!exists("get-phonon"))
+        // a tap on the row does not start it either
+        onNodeWithTag("model-phonon").performClick()
+        waitForIdle()
+        assertTrue(manager.status.value["phonon"] !is ModelStatus.Downloading)
+        shot("sources-needs-newer-runtime")
+    }
+
+    @Test
     fun modelsFromPublishersInThePicker() = runComposeUiTest {
         val dir = Files.createTempDirectory("cavchat-sources-picker").toString()
         System.setProperty("cavchat.dataDir", dir)
