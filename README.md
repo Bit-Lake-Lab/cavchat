@@ -33,7 +33,7 @@ the current interface are the `00-ui-*` files in [docs/screenshots](docs/screens
 | Voice | dictation into the chat and read-aloud of answers: the platform's engines (Android's recognizer and TextToSpeech, iOS's Speech framework and AVSpeechSynthesizer, macOS `say`) or the catalog's speech models |
 | CavCode | the account's computers running [CavCode](https://cavchat.bitlakelab.com) with remote on: their projects and sessions, followed live and steered from this device (prompts, permissions, questions, stop); end-to-end encrypted: [CavCode](#cavcode) |
 | Tools (desktop) | a page of tools beside the chat, one card each; not on phones |
-| ESP32 board | Tools › ESP32: an ESP32 on USB, drawn as it is (unplugged, connected, working, ready), and four steps with one button each: connect (found by itself; hints for a cable that only charges, a port another program holds, drivers on Windows, `dialout` on Linux), install or update CavChat's system, add a model from the ESP32 catalog the app carries (progress, resumes after a cut), try it (a story written token by token, Stop, tokens per second). The board's details (firmware, model, memory, store, Wi-Fi with its network's password hidden until asked), Wi-Fi (networks gathered over every look while the sheet is open, or a name typed by hand; the password goes to the tool's stdin), restart and erase models. Through the `iag-esp32` tool the app ships (iagallery-esp32 `docs/APP.md`) |
+| ESP32 board | Tools › ESP32: an ESP32 on USB, drawn as it is (unplugged, connected, working, ready), and four steps with one button each: connect (found by itself; hints for a cable that only charges, a port another program holds, drivers on Windows, `dialout` on Linux), install or update CavChat's system, add a model from the ESP32 catalog the app carries (progress, resumes after a cut), try it (a story written token by token, Stop, tokens per second). The board's details (firmware, model, memory, store, Wi-Fi with its network's password hidden until asked), Wi-Fi (networks gathered over every look while the sheet is open, or a name typed by hand; the password goes to the tool's stdin), restart and erase models. Through the `cav-esp32` tool the app ships (cav-esp32 `docs/APP.md`) |
 | Model converter | Tools › Model converter: a Hugging Face or MLX folder, a GGUF, a PyTorch folder, a nanoGPT `ckpt.pt` or a llama2.c `.bin` (picked or dropped) made a CAVS DB model by the `cavs-mesh` the app ships: what it is at a glance (format, size, architecture, precision), a name, the precision in plain words (same, 4-bit, 8-bit, 16-bit, or any llama.cpp type), where to keep it (a CAVS DB repository, `Documents/CavChat/Converted` by default, remembered), progress by phase with cancel, then the size before and after, where it is and the command that runs it |
 
 The tools ported from Google AI Edge Gallery (Prompt Lab, Ask Image, Audio Scribe, Agent Skills,
@@ -193,10 +193,10 @@ is downloaded or removed for both, and each app shows the other's downloads as t
   in the app's resources (pinned now: CAVS Mesh 0.9.5, `44fbf04`, features `sources`,
   `range-install`, `ollama-tensors`, `ollama-quant`). `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a
   binary (and `CAVCHAT_MESH_API` to its API level).
-- Tools › ESP32 carries `iag-esp32`, the firmware it installs and the ESP32 models, pinned in
+- Tools › ESP32 carries `cav-esp32`, the firmware it installs and the ESP32 models, pinned in
   `composeApp/esp32.json`; the build (`prepareEsp32Desktop`) takes them from
   `-Pcavchat.esp32.dist` (default `/Volumes/Data/cavcode-dist/esp32`, `<commit>/<file>`) and
-  checks their sha256 (pinned now: iag-esp32 0.2.2, `c926ad3`, firmware 0.2.2). Under
+  checks their sha256 (pinned now: cav-esp32 0.2.3, `91359db`, firmware 0.2.3). Under
   `gradle run`, `CAVCHAT_ESP32_DIR` names a bundle or a dist folder. A real board: set
   `CAVCHAT_ESP32_PORT` and `CAVCHAT_ESP32_DIR` and run `Esp32RealBoardTest` (the wizard) or
   `Esp32RealUiTest` (the screens); `CAVCHAT_ESP32_BLANK=1` empties the board first. On a blank

@@ -14,14 +14,14 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * A stand-in for `iag-esp32` and a board on USB, answering as APP.md says: the wizard's tests and
+ * A stand-in for `cav-esp32` and a board on USB, answering as APP.md says: the wizard's tests and
  * the snapshot scenes run on it. Each command waits [stepMs] between its events; a `pause…` makes
  * it stop at that point until it is cancelled (a scene that holds still).
  */
 class SimulatedBoard(
     var plugged: Boolean = true,
     /** Our system's version on the board; null for a blank board (or one running something else). */
-    var system: String? = "0.2.2",
+    var system: String? = "0.2.3",
     var chip: String = "esp32",
     var flashSize: Long = 4L * 1024 * 1024,
     /** The models the store holds whole, by id. */
@@ -104,7 +104,7 @@ class SimulatedBoard(
 
         override suspend fun exitCode(): Int = exit.await()
 
-        override fun details(): String = "iag-esp32 ${args.joinToString(" ")}"
+        override fun details(): String = "cav-esp32 ${args.joinToString(" ")}"
 
         private suspend fun step(ms: Long = stepMs) {
             val why = if (ms <= 0) cancelled.takeIf { it.isCompleted }?.await() else withTimeoutOrNull(ms) { cancelled.await() }
@@ -386,7 +386,7 @@ class SimulatedBoard(
         buildJsonObject { put("event", event); body() }.toString()
 
     companion object {
-        const val FIRMWARE = "0.2.2"
+        const val FIRMWARE = "0.2.3"
 
         val defaultCatalog = listOf(
             CatalogEntry(

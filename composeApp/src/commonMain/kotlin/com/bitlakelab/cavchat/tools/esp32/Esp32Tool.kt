@@ -2,7 +2,7 @@ package com.bitlakelab.cavchat.tools.esp32
 
 import kotlinx.coroutines.flow.Flow
 
-/** One run of `iag-esp32`: its stdout lines (NDJSON) until it exits. */
+/** One run of `cav-esp32`: its stdout lines (NDJSON) until it exits. */
 interface Esp32Run {
     val stdout: Flow<String>
 
@@ -18,7 +18,7 @@ interface Esp32Run {
     fun details(): String
 }
 
-/** Starts `iag-esp32` (the real tool on a computer, or a stand-in). */
+/** Starts `cav-esp32` (the real tool on a computer, or a stand-in). */
 fun interface Esp32Runner {
     /** Runs it with [args]; [input] goes to stdin first (a Wi-Fi password: never an argument). */
     fun start(args: List<String>, input: String?): Esp32Run

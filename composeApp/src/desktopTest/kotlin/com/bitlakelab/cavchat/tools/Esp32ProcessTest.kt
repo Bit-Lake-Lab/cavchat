@@ -34,7 +34,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Assume
 
-/** The process side of Tools › ESP32, on a small shell script that answers as `iag-esp32 --json` does. */
+/** The process side of Tools › ESP32, on a small shell script that answers as `cav-esp32 --json` does. */
 class Esp32ProcessTest {
     private val dir: File = Files.createTempDirectory("esp32-tool").toFile()
 
@@ -49,13 +49,13 @@ class Esp32ProcessTest {
 
     /** A stand-in tool: what it was run with goes to `args.log` (one line per run). */
     private fun tool(into: File = dir): File {
-        val f = File(into, "iag-esp32")
+        val f = File(into, "cav-esp32")
         f.parentFile.mkdirs()
         f.writeText(
             """
             #!/bin/bash
             echo "$*" >> "${'$'}(dirname "${'$'}0")/args.log"
-            echo "iag-esp32: $1" >&2
+            echo "cav-esp32: $1" >&2
             case "$1" in
               ports) echo '{"event":"ports","ports":[{"port":"/dev/ttyUSB0","usb":{"product":"CP2102N"},"likely":true,"extra":1}]}' ;;
               probe) echo '{"event":"board","port":"/dev/ttyUSB0","chip":"esp32","flash_size":4194304,"supported":true,"system":{"name":"CavChat","firmware":"0.2.0"},"status":{"firmware":"0.2.0","model":null}}' ;;
@@ -102,7 +102,7 @@ class Esp32ProcessTest {
         val ports = assertIs<Esp32Event.Ports>(events.single())
         assertEquals("/dev/ttyUSB0", ports.ports.single().port)
         assertEquals(0, run.exitCode())
-        assertContains(run.details(), "iag-esp32: ports")
+        assertContains(run.details(), "cav-esp32: ports")
 
         val bad = runner.start(listOf("nothing"), null)
         val last = bad.stdout.mapNotNull(Esp32Json::parse).toList().last()
@@ -181,7 +181,7 @@ class Esp32ProcessTest {
         // a dist folder: the tool under its target
         val dist = bundleDir(File(dir, "dist/abc1234"), toolIn = File(dir, "dist/abc1234/$target"))
         val found = assertNotNull(BundledEsp32.locate(env = { if (it == "CAVCHAT_ESP32_DIR") dist.path else null }, debug = true))
-        assertEquals(File(dist, "$target/iag-esp32").absoluteFile, found.tool)
+        assertEquals(File(dist, "$target/cav-esp32").absoluteFile, found.tool)
         assertEquals("0.2.0", found.firmwareVersion)
         assertNull(found.sha256)
         // a release build ignores the variable and has no pin
@@ -196,14 +196,14 @@ class Esp32ProcessTest {
         // without the firmware it carries nothing
         File(resources, "esp32/firmware/firmware.json").delete()
         assertNull(BundledEsp32.locate(env = { null }, property = { props[it] }, debug = false, pinnedSha256 = "ab"))
-        assertEquals("iag-esp32.exe", BundledEsp32.fileName("Windows 11"))
+        assertEquals("cav-esp32.exe", BundledEsp32.fileName("Windows 11"))
         assertEquals("windows-x64", BundledEsp32.target("Windows 11", "amd64"))
     }
 
     @Test
     fun aToolThatDoesNotMatchItsHashIsNotRun() {
         val root = bundleDir(File(dir, "bundle"))
-        val tool = File(root, "iag-esp32")
+        val tool = File(root, "cav-esp32")
         val bad = BundledEsp32.Located(tool, "0".repeat(64), File(root, "firmware"), File(root, "models"), "0.2.0")
         val runner = BundledEsp32.bundle(bad, spare = { File(dir, "spare") }).runner
         assertFailsWith<IllegalStateException> { runner.start(Esp32Commands.ports(), null) }

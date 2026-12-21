@@ -83,7 +83,7 @@ val p2pDist = providers.gradleProperty("cavchat.p2p.dist").orElse("/Volumes/Data
 
 /**
  * `composeApp/esp32.json`, when there is one: the ESP32 tool, firmware and models Tools › ESP32
- * carries (iagallery-esp32 docs/APP.md), copied verbatim from `<cavchat.esp32.dist>/<commit>/esp32.json`.
+ * carries (cav-esp32 docs/APP.md), copied verbatim from `<cavchat.esp32.dist>/<commit>/esp32.json`.
  * Without it the build carries no ESP32 tool and the app says so on the tool's card.
  */
 val esp32Pin: Map<String, Any?>? = readPin("esp32.json")
@@ -426,7 +426,7 @@ tasks.withType<Test>().matching { it.name == "desktopTest" }.configureEach {
 }
 
 /**
- * Tools › ESP32's files (iagallery-esp32 docs/APP.md "What the app ships"), pinned in `esp32.json`:
+ * Tools › ESP32's files (cav-esp32 docs/APP.md "What the app ships"), pinned in `esp32.json`:
  * the tool for this OS, the firmware and the ESP32 models, each from `<cavchat.esp32.dist>/<commit>/<file>`
  * and checked against its sha256 and size, into `<os-arch>/esp32/`. Without a pin it leaves its
  * output empty.
@@ -450,7 +450,7 @@ abstract class PrepareEsp32Desktop : DefaultTask() {
             val file = entry["file"] as String
             if (file.startsWith("/") || file.split('/').any { it == ".." }) throw GradleException("esp32.json: $file leaves the dist")
             val src = File(dist.get(), "$commit/$file")
-            if (!src.isFile) throw GradleException("iag-esp32 $commit: $file is not in ${dist.get()} (set -Pcavchat.esp32.dist)")
+            if (!src.isFile) throw GradleException("cav-esp32 $commit: $file is not in ${dist.get()} (set -Pcavchat.esp32.dist)")
             val size = (entry["size"] as Number?)?.toLong()
             if (size != null && src.length() != size) throw GradleException("$src: ${src.length()} bytes, esp32.json pins $size")
             val digest = MessageDigest.getInstance("SHA-256")
@@ -465,7 +465,7 @@ abstract class PrepareEsp32Desktop : DefaultTask() {
         }
         @Suppress("UNCHECKED_CAST")
         val tool = (json["targets"] as Map<String, Map<String, Any?>>)[target.get()]
-            ?: throw GradleException("esp32.json pins no iag-esp32 for ${target.get()}")
+            ?: throw GradleException("esp32.json pins no cav-esp32 for ${target.get()}")
         val toolDest = File(dir, File(tool["file"] as String).name)
         copy(tool, toolDest)
         toolDest.setExecutable(true, false)
@@ -627,7 +627,7 @@ afterEvaluate {
             outputs.files.asFileTree
                 .matching {
                     include("**/resources/cavs-mesh", "**/resources/cavs-mesh.exe", "**/resources/cavchat-p2p", "**/resources/cavchat-p2p.exe")
-                    include("**/resources/esp32/iag-esp32", "**/resources/esp32/iag-esp32.exe")
+                    include("**/resources/esp32/cav-esp32", "**/resources/esp32/cav-esp32.exe")
                 }
                 .forEach { it.setExecutable(true, false) }
             outputs.files.asFileTree.matching { include("**/resources/cavchat-p2p", "**/resources/cavchat-p2p.exe") }.forEach { f ->
@@ -636,7 +636,7 @@ afterEvaluate {
                     throw GradleException("packaging changed $f (sha256 $sha, p2p.json pins $expectedP2pSha256): the app would refuse to run it")
                 }
             }
-            outputs.files.asFileTree.matching { include("**/resources/esp32/iag-esp32", "**/resources/esp32/iag-esp32.exe") }.forEach { f ->
+            outputs.files.asFileTree.matching { include("**/resources/esp32/cav-esp32", "**/resources/esp32/cav-esp32.exe") }.forEach { f ->
                 val sha = sha256(f)
                 if (sha != expectedEsp32Sha256) {
                     throw GradleException("packaging changed $f (sha256 $sha, esp32.json pins $expectedEsp32Sha256): the app would refuse to run it")
