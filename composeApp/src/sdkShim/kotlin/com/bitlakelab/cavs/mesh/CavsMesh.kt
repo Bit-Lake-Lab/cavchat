@@ -77,6 +77,8 @@ data class CatalogModel(
     val requires: List<String> = emptyList(),
     /** What of [requires] this runtime lacks: empty when it installs. */
     val missingFeatures: List<String> = emptyList(),
+    /** The installed version was converted by an importer older than [importerMin]: `ensure` converts it again. */
+    val reconvert: Boolean = false,
 ) {
     /** This runtime installs it: nothing of [requires] is missing and it is not retired. */
     val installable: Boolean get() = missingFeatures.isEmpty() && !retired
@@ -124,6 +126,8 @@ data class InstalledModel(
     val loaded: Boolean,
     val catalogVersion: Long? = null,
     val reference: String? = null,
+    /** The importer that converted it (`0`: not converted on the device). */
+    val importer: Int = 0,
 )
 
 data class DeviceInfo(
