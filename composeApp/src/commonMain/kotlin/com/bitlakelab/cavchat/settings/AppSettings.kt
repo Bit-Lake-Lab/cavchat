@@ -16,6 +16,11 @@ data class ModelConfig(
     val topK: Int = 64,
     val topP: Float = 0.95f,
     val maxTokens: Int = 1024,
+    /** The catalog entry's penalties; null: the runtime's (the entry's, when it has them). */
+    val repetitionPenalty: Float? = null,
+    val presencePenalty: Float? = null,
+    val frequencyPenalty: Float? = null,
+    val repeatLastN: Int? = null,
     val accelerator: Accelerator = Accelerator.Auto,
     val thinking: Boolean = false,
     val systemPrompt: String = "",

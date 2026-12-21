@@ -171,6 +171,15 @@ data class ModelDefaults(
     val maxTokens: Int? = null,
     val maxContext: Int? = null,
     val devices: List<String> = emptyList(),
+    /**
+     * The penalties the publisher prescribes (LFM2's repetition penalty 1.05). The runtime applies
+     * the catalog entry's own when a request leaves them out, so the chat sends one only once its
+     * request can carry it.
+     */
+    val repetitionPenalty: Float? = null,
+    val presencePenalty: Float? = null,
+    val frequencyPenalty: Float? = null,
+    val repeatLastN: Int? = null,
 )
 
 @Serializable
@@ -380,6 +389,10 @@ object UnifiedCatalog {
                 temperature = sampling.double("temperature")?.toFloat(),
                 maxTokens = sampling.int("max_tokens"),
                 maxContext = context,
+                repetitionPenalty = sampling.double("repetition_penalty")?.toFloat(),
+                presencePenalty = sampling.double("presence_penalty")?.toFloat(),
+                frequencyPenalty = sampling.double("frequency_penalty")?.toFloat(),
+                repeatLastN = sampling.int("repeat_last_n"),
             ),
             license = m.string("license")?.let { License(id = it, url = m.string("license_url")) },
             origin = source?.string("model")?.let { Origin(repo = it) },
