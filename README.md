@@ -148,14 +148,14 @@ adb -s <device> shell "am start -a android.intent.action.VIEW -d 'cavchat://open
 ### SDK modes
 
 `gradle.properties` `cavchat.sdk` says where the cavs-kmp SDK comes from (override with `-Pcavchat.sdk=…`).
-The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.19` (CAVS Mesh
-0.9.12, 7c146ad: models from the backend's catalog, downloaded from their publishers and converted
+The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.22` (CAVS Mesh
+0.9.14, 1fe75bf: models from the backend's catalog, downloaded from their publishers and converted
 on the device, an installed model loaded at its version until the app asks for an update, an
 update fetching only what the device lacks (the catalog's index) and saying how much beforehand
 (`update_bytes`), one install of a model at a time, the runtime's features and what a catalog
 version lacks of them (`missing_features`), Ollama's per-tensor and MLX-quantized models, LLaVA
 and moondream images, Mistral 3's text, Molmo 3 and granite3.2-vision with images, gpt-oss
-and Command R, importer 2 (Ollama's NVFP4 kept as NVFP4, its NVFP4 versions installed), a model
+and Command R, LFM2, DeepSeek V2 and EXAONE, importer 2 (Ollama's NVFP4 kept as NVFP4, its NVFP4 versions installed), a model
 converted by an older importer than its catalog entry needs converted again at its version
 (`reconvert`, and what that downloads: `reconvert_bytes`); tool calls in the formats of Gemma,
 Qwen, Llama, Mistral and DeepSeek, their schemas in the client's key order; Gemma 3 and Gemma 3n vision; Gemma 4 with its vision and audio towers, the vision tower on the GPU, Metal weights

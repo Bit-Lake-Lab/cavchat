@@ -112,6 +112,34 @@ class SourcesCatalogTest {
     }
 
     @Test
+    fun aModelThatAlwaysThinksGetsTheAnswerLengthItsCatalogEntrySays() {
+        val c = parseCatalog(
+            """
+            {"version": 5, "serial": 21, "models": [
+              {"id": "lfm2.5-thinking-1.2b", "name": "LFM2.5 1.2B Thinking", "kind": "chat", "version": 1,
+               "capabilities": {"text": true, "tools": true, "reasoning": false}, "size_bytes": 733083334,
+               "sampling": {"temperature": 0.05, "top_k": 50, "max_tokens": 4096},
+               "sources": [{"kind": "ollama", "repository": "library/lfm2.5-thinking", "tag": "1.2b"}]},
+              {"id": "qwen3-0.6b", "name": "Qwen3 0.6B", "kind": "chat", "version": 1,
+               "capabilities": {"text": true}, "sampling": {"temperature": 0.6, "top_p": 0.95, "top_k": 20},
+               "sources": [{"kind": "ollama", "repository": "library/qwen3", "tag": "0.6b"}]}
+            ]}
+            """.trimIndent(),
+        )
+        val lfm = c.models.single { it.id == "lfm2.5-thinking-1.2b" }
+        assertEquals(4096, lfm.defaults.maxTokens)
+        // what the chat sends it, unless the user changes it: room to think and then answer
+        val config = com.bitlakelab.cavchat.settings.SettingsRepository.defaultConfig(lfm)
+        assertEquals(4096, config.maxTokens)
+        assertEquals(0.05f, config.temperature)
+        assertEquals(50, config.topK)
+        // an entry that does not say keeps the app's own length
+        val qwen = c.models.single { it.id == "qwen3-0.6b" }
+        assertNull(qwen.defaults.maxTokens)
+        assertEquals(1024, com.bitlakelab.cavchat.settings.SettingsRepository.defaultConfig(qwen).maxTokens)
+    }
+
+    @Test
     fun servesPublisherAndOfflineCopy() {
         // serve names the source it installs from, and says when it serves the last good copy
         val text = """{"version":5,"serial":3,"offline":true,"importer":1,"models":[
