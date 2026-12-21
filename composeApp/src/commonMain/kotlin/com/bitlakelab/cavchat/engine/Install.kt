@@ -98,6 +98,11 @@ object InstallErrors {
     const val FORMAT_NEWER = "MESH-E-FORMAT-NEWER"
     const val ENGINE_TOO_OLD = "MESH-E-ENGINE-TOO-OLD"
     const val UNSUPPORTED = "MESH-E-UNSUPPORTED"
+    /**
+     * A load of an installed model whose converted copy is older than its catalog entry's
+     * `importer_min`: it is converted again from what is on the device (nothing downloaded).
+     */
+    const val RECONVERT = "MESH-E-RECONVERT"
     /** serve: a pull of a retired model that is not installed. */
     const val MODEL_RETIRED = "model_retired"
 
@@ -163,6 +168,10 @@ object InstallErrors {
             )
             FORMAT_NEWER -> Problem("A newer version of CavChat stored this model. Update CavChat to use it.", Action.UpdateApp)
             ENGINE_TOO_OLD -> Problem("This model needs a newer version of CavChat. Update CavChat to install it.", Action.UpdateApp)
+            RECONVERT -> Problem(
+                "This model has to be converted again for this version of CavChat before it starts.",
+                Action.Retry,
+            )
             UNSUPPORTED -> Problem(
                 "This model does not run on this device" + (reason ?: message).trim().takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty() + ".",
                 Action.None,
@@ -185,7 +194,7 @@ object InstallErrors {
     /** SOURCES.md §10's codes. */
     val CODES = setOf(
         NO_SPACE, DIGEST, CONVERT_MISMATCH, SOURCE_UNREACHABLE, SOURCE_GONE, CATALOG_SIGNATURE,
-        CATALOG_ROLLBACK, FORMAT_NEWER, ENGINE_TOO_OLD, UNSUPPORTED,
+        CATALOG_ROLLBACK, FORMAT_NEWER, ENGINE_TOO_OLD, UNSUPPORTED, RECONVERT,
     )
 
     /**

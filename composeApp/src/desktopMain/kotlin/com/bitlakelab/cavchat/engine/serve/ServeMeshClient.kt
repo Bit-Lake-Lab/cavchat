@@ -227,7 +227,9 @@ class ServeMeshClient(
      */
     override fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent> = channelFlow {
         val e = locator.endpoint().let { if (locator.healthy(it)) it else locator.reconnect(it) }
-        if (EnsureArgs.UPDATE !in options.engineArgs) {
+        // converting again keeps the version installed; a plain pull would install the catalog's
+        val reconvert = EnsureArgs.RECONVERT in options.engineArgs && EnsureArgs.UPDATE !in options.engineArgs
+        if (EnsureArgs.UPDATE !in options.engineArgs && !reconvert) {
             installedOn(e).firstOrNull { it.model == model }?.let {
                 send(EnsureEvent.Ready(model, it.manifestId, 0, offline = false, engine = kind, device = "", loadMs = 0))
                 return@channelFlow
@@ -240,7 +242,7 @@ class ServeMeshClient(
             http.preparePost("${e.url}/v1/models/pull") {
                 auth(e); long()
                 contentType(ContentType.Application.Json)
-                setBody(buildJsonObject { put("model", model) }.toString())
+                setBody(buildJsonObject { put("model", model); if (reconvert) put("reconvert", true) }.toString())
             }.execute { r ->
                 r.ok()
                 readSse(r.bodyAsChannel()) { ev ->

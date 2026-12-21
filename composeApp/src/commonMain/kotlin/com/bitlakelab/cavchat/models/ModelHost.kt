@@ -37,6 +37,11 @@ class ModelHost(
     sealed interface Readiness {
         data object NoModel : Readiness
         data object NeedsDownload : Readiness
+        /**
+         * Installed, but its copy has to be converted again before it loads, and that downloads its
+         * files again: the user starts it ([ModelManager.reconvert]).
+         */
+        data object NeedsReconvert : Readiness
         data class Preparing(val phase: String, val done: Long, val total: Long) : Readiness
         /** [initMs]: download (when needed) and load, as the app saw it; [loadMs]: the load alone, from the runtime. */
         data class Ready(val initMs: Long, val engine: String, val device: String = "", val loadMs: Long = 0) : Readiness
@@ -80,7 +85,7 @@ class ModelHost(
 
     init {
         scope.launch {
-            combine(selected, manager.status) { e, s -> e to (e?.let { s[it.id] }) }.collect { (e, s) ->
+            combine(selected, manager.status, manager.reconverts) { e, s, _ -> e to (e?.let { s[it.id] }) }.collect { (e, s) ->
                 // an installed model picked for the user stays picked: while it is made ready its
                 // status changes, which must not move the pick to another model and back
                 if (e != null && e.id != selectedId.value && e.id != requestedId && autoId.value == null && s is ModelStatus.Installed) autoId.value = e.id
@@ -88,6 +93,7 @@ class ModelHost(
                 when {
                     e == null -> _readiness.value = Readiness.NoModel
                     preparingId == key(e) -> Unit // making it ready already
+                    s is ModelStatus.Installed && manager.asksToReconvert(e) -> { preparedId = null; _readiness.value = Readiness.NeedsReconvert }
                     s is ModelStatus.Installed -> if (preparedId != key(e)) prepare(e)
                     s is ModelStatus.Downloading -> {
                         // a download started elsewhere (the picker, an update): once it ends, the

@@ -22,7 +22,7 @@
   commonTest, passed to `initKoin`).
 - **The SDK switch is one place.** `cavchat.sdk` in `gradle.properties` selects the shim, a
   composite build of `../cavs/cavs-kmp`, or the published artifacts (`composeApp/build.gradle.kts`);
-  the published cavs-kmp 0.1.14 is the default. Model references are bare names (`gemma-3-1b-it`):
+  the published cavs-kmp 0.1.16 is the default. Model references are bare names (`gemma-3-1b-it`):
   the source has no `latest` tag. Models are always ensured with the `native` engine (with
   `llama-server` on PATH, auto would pick llama.cpp, which does not run Gemma 4 with its towers).
   A catalog that changes an entry's model reference (a new version) makes the open screens load
@@ -68,6 +68,27 @@
   asks the runtime for it, loading an installed model at its version. A runtime that refuses it
   itself (`MESH-E-ENGINE-TOO-OLD`) is said the same way, and is not taken for a GPU failure.
   The phones' runtime names its `features` and `importer` in that catalog too.
+- **A copy converted by an older importer** (SOURCES.md §6). A copy older than the catalog's
+  `importer_latest` that meets its entry's `importer_min` loads as it is. One below
+  `importer_min` is marked `reconvert` by the shared runtime in the catalog it passes on
+  (`CatalogRepository.runtimeReconverts`). One model file kept as it is (`convert` `keep`,
+  not Ollama's one file per tensor, `layers.files`) is converted again when it is opened: `prepare` asks for it (`EnsureArgs.RECONVERT`), serve
+  pulls it with `"reconvert": true` at the version installed, nothing is downloaded, and the
+  screen shows its progress like an install's. A load the runtime refuses until then
+  (`MESH-E-RECONVERT`) converts it and answers again, once. Any other copy (quantized, or
+  kept from per-tensor files) downloads its version's files again, so CavChat never starts
+  that by itself. The
+  picker and the chat offer "Convert again · downloads X", like an update
+  (`ModelHost.Readiness.NeedsReconvert`, `ModelManager.reconvert`). X is the entry's
+  `download_bytes` when the version installed is the catalog's; otherwise no size is shown.
+  `prepare` refuses to start such a conversion unless the user asked for it. A pull that
+  kept the installed version keeps that version's update offered. On phones the same check
+  runs before the SDK's `ensure`, which converts again by itself. The SDK (cavs-kmp 0.1.16)
+  cannot refuse: when the app's catalog is older than the runtime's view of a copy, `ensure`
+  converts it again without asking, and downloads first for a quantized or per-tensor model.
+  Two runtime changes close this, and the phone path takes whichever ships: an `ensure` option
+  that refuses with `MESH-E-RECONVERT`, or a `reconvert_bytes` field in the catalog (`0` means
+  it converts from the store, so it starts by itself).
 - **Capabilities gate features.** A catalog entry lists `tasks` and `capabilities` (`text`,
   `image`, `audio`, `tools`, `thinking`, `embed`, `embed_image`, `transcribe`, `speak`,
   `segment`). A feature shows its full UI and says "not supported by this model yet" until a

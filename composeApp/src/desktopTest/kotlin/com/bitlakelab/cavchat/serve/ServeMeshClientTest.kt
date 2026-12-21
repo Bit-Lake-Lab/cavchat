@@ -2,6 +2,7 @@ package com.bitlakelab.cavchat.serve
 
 import com.bitlakelab.cavchat.catalog.parseCatalog
 import com.bitlakelab.cavchat.engine.EnsureArgs
+import com.bitlakelab.cavchat.engine.InstallErrors
 import com.bitlakelab.cavchat.engine.InstallFailure
 import com.bitlakelab.cavchat.engine.RuntimeEvent
 import com.bitlakelab.cavchat.engine.serve.LaunchedServe
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.jsonArray
@@ -103,6 +105,35 @@ class ServeMeshClientTest {
         val ready = events.last() as EnsureEvent.Ready
         assertEquals("qwen3.5-4b", ready.model)
         assertEquals("v1", ready.manifestId)
+    }
+
+    @Test
+    fun convertingAgainPullsTheVersionInstalledWithProgress() = runBlocking {
+        serve.models = listOf(serve.installedModel("qwen3.5-4b"))
+        serve.pullEvents = listOf(
+            "progress" to """{"phase":"converting","bytes_done":10,"bytes_total":100}""",
+            "progress" to """{"phase":"converting","bytes_done":100,"bytes_total":100}""",
+            "done" to """{"model":"qwen3.5-4b","version":"v1"}""",
+        )
+        val events = client.ensure("qwen3.5-4b", EnsureOptions(engineArgs = mapOf(EnsureArgs.RECONVERT to "1"))).toList()
+        assertEquals("""{"model":"qwen3.5-4b","reconvert":true}""", lastTo("/v1/models/pull").text)
+        assertEquals(listOf("convert", "convert"), events.filterIsInstance<EnsureEvent.Progress>().map { it.phase })
+        assertEquals("v1", (events.last() as EnsureEvent.Ready).manifestId)
+
+        // a quantizing conversion downloads its version's sources again first: both steps show
+        serve.pullEvents = listOf(
+            "progress" to """{"phase":"downloading","bytes_done":50,"bytes_total":100}""",
+            "progress" to """{"phase":"converting","bytes_done":100,"bytes_total":100}""",
+            "done" to """{"model":"qwen3.5-4b","version":"v1"}""",
+        )
+        val quantizing = client.ensure("qwen3.5-4b", EnsureOptions(engineArgs = mapOf(EnsureArgs.RECONVERT to "1"))).toList()
+        assertEquals(listOf("fetch", "convert"), quantizing.filterIsInstance<EnsureEvent.Progress>().map { it.phase })
+        assertEquals("v1", (quantizing.last() as EnsureEvent.Ready).manifestId)
+
+        // an update installs the catalog's version, converted as it installs: a plain pull
+        serve.pullEvents = listOf("done" to """{"model":"qwen3.5-4b","version":"v2"}""")
+        client.ensure("qwen3.5-4b", EnsureOptions(engineArgs = mapOf(EnsureArgs.UPDATE to "1", EnsureArgs.RECONVERT to "1"))).toList()
+        assertEquals("""{"model":"qwen3.5-4b"}""", lastTo("/v1/models/pull").text)
     }
 
     @Test
@@ -202,6 +233,9 @@ class ServeMeshClientTest {
         assertEquals("model_not_installed", assertFailsWith<CavsMeshException> { client.chat("m", ChatRequest(listOf(ChatMessage.user("hi")))) }.code)
         serve.chatError = 400 to """{"error":{"message":"too long","type":"invalid_request_error","code":"context_length_exceeded"}}"""
         assertEquals("context_length_exceeded", assertFailsWith<CavsMeshException> { client.chat("m", ChatRequest(listOf(ChatMessage.user("hi")))) }.code)
+        // a copy older than its entry's importer_min does not load until it is converted again
+        serve.chatError = 409 to """{"error":{"code":"MESH-E-RECONVERT","type":"invalid_request_error","message":"m was converted by importer 1; it needs 2: pull it with `reconvert` first"}}"""
+        assertEquals(InstallErrors.RECONVERT, assertFailsWith<CavsMeshException> { client.chat("m", ChatRequest(listOf(ChatMessage.user("hi")))) }.code)
     }
 
     @Test
@@ -272,13 +306,20 @@ class ServeMeshClientTest {
             ServeLocator(folder, { MeshBinary(File("/x"), "0.6.0", 0) }, http, noLaunch, log = {}),
             http, pollEvery = 50.milliseconds, upgradeEvery = 10.seconds, reconnectDelay = 50.milliseconds,
         )
-        val got = async { withTimeout(10_000) { api0.events().take(6).toList() } }
-        delay(200)
+        // each step waits for what the client saw, however long a busy machine takes to poll
+        val events = java.util.concurrent.CopyOnWriteArrayList<RuntimeEvent>()
+        val listening = launch { api0.events().collect { events += it } }
+        suspend fun until(ok: (List<RuntimeEvent>) -> Boolean) = withTimeout(30_000) { while (!ok(events)) delay(20) }
+        until { l -> l.any { it is RuntimeEvent.Status } }
         serve.status = """{"version":"0.6.0","loaded_model":null,"loading":null,"pulls":[{"model":"m","phase":"downloading","bytes_done":1,"bytes_total":4}]}"""
-        delay(200)
+        until { l -> l.any { it is RuntimeEvent.Pull } }
         serve.models = listOf(serve.installedModel("m"))
         serve.status = """{"version":"0.6.0","loaded_model":"m","loading":null,"pulls":[]}"""
-        val events = got.await()
+        until { l ->
+            l.any { it is RuntimeEvent.Installed && it.models.singleOrNull()?.model == "m" } &&
+                (l.any { it is RuntimeEvent.Status && it.resident == listOf("m") } || l.any { it is RuntimeEvent.PullDone })
+        }
+        listening.cancel()
         assertEquals(RuntimeEvent.Connection(true), events[0])
         assertEquals(RuntimeEvent.Installed(emptyList()), events[1])
         assertEquals(RuntimeEvent.Status(emptyList(), null), events[2])

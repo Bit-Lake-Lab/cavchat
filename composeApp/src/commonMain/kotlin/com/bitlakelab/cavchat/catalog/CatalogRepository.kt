@@ -64,6 +64,25 @@ class CatalogRepository(
     fun installedCurrent(id: String) {
         _runtimeUpdates.update { it - id }
         _updateBytes.update { it - id }
+        _runtimeReconverts.update { it - id }
+    }
+
+    private val _runtimeReconverts = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * Installed catalog ids the runtime says must be converted again before they load (its
+     * `reconvert`: the stored copy is older than the entry's `importer_min`).
+     */
+    val runtimeReconverts: StateFlow<Set<String>> = _runtimeReconverts.asStateFlow()
+
+    /** [id] was converted again: its stored copy meets the entry's `importer_min` now. */
+    fun reconverted(id: String) {
+        _runtimeReconverts.update { it - id }
+    }
+
+    /** The runtime refused to load [id] until it is converted again (`MESH-E-RECONVERT`). */
+    fun mustReconvert(id: String) {
+        _runtimeReconverts.update { it + id }
     }
     val refreshState: StateFlow<RefreshState> = _refresh.asStateFlow()
 
@@ -133,6 +152,7 @@ class CatalogRepository(
             val updates = if (url == "the model runtime") UnifiedCatalog.updateBytesIn(text) else emptyMap()
             _runtimeUpdates.value = updates.keys
             _updateBytes.value = updates.mapNotNull { (id, bytes) -> bytes?.let { id to it } }.toMap()
+            _runtimeReconverts.value = if (url == "the model runtime") UnifiedCatalog.reconvertsIn(text) else emptySet()
             Files.writeText(cachePath, text)
             base.value = parsed
             recompute()

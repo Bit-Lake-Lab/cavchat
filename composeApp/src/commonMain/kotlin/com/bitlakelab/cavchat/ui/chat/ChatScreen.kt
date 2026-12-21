@@ -322,6 +322,7 @@ private fun ChatBody(
             placeholder = when (readiness) {
                 is ModelHost.Readiness.Ready -> feature.placeholder
                 ModelHost.Readiness.NeedsDownload -> "Download the model to start"
+                ModelHost.Readiness.NeedsReconvert -> "Convert the model again to start"
                 is ModelHost.Readiness.Preparing -> "Getting the model ready…"
                 is ModelHost.Readiness.Failed -> "The model could not start"
                 ModelHost.Readiness.NoModel -> "No model for this feature yet"

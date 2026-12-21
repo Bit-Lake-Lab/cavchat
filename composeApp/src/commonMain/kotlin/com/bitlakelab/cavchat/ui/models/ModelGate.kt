@@ -156,6 +156,28 @@ fun ModelGateStatus(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Modi
                 }
             }
         }
+        ModelHost.Readiness.NeedsReconvert -> Centered(modifier) {
+            if (entry == null) return@Centered
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow, shape = CardShape,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.widthIn(max = 460.dp),
+            ) {
+                Column(Modifier.padding(20.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.CloudDownload, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text(entry.displayName, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "This version of CavChat stores models in a newer way. ${entry.displayName} has to be converted again before it starts, which downloads its files again.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("gate-reconvert-why"),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = { manager.reconvert(entry) }, modifier = Modifier.testTag("gate-reconvert")) {
+                            Text(reconvertAction(manager.reconvertBytes(entry)))
+                        }
+                        if (onOpenModels != null) TextButton(onClick = onOpenModels) { Text("Other models") }
+                    }
+                }
+            }
+        }
         is ModelHost.Readiness.Preparing -> Centered(modifier) {
             val s = status[entry?.id ?: ""]
             if (s is ModelStatus.Downloading) {
@@ -173,7 +195,12 @@ fun ModelGateStatus(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Modi
         is ModelHost.Readiness.Failed -> Centered(modifier) {
             Text("Could not start ${entry?.displayName ?: "the model"}", style = MaterialTheme.typography.titleMedium)
             Text(r.message, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
-            Button(onClick = host::prepare) { Text("Retry") }
+            // a conversion again that downloads failed: the user starts it again, as before
+            if (entry != null && manager.asksToReconvert(entry)) {
+                Button(onClick = { manager.reconvert(entry) }, modifier = Modifier.testTag("gate-reconvert")) { Text(reconvertAction(manager.reconvertBytes(entry))) }
+            } else {
+                Button(onClick = host::prepare) { Text("Retry") }
+            }
             if (onOpenModels != null) TextButton(onClick = onOpenModels) { Text("Choose another model") }
         }
     }
@@ -229,6 +256,7 @@ fun ModelStatusStrip(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Mod
                         when (r) {
                             ModelHost.Readiness.NoModel -> "No chat model in the catalog yet."
                             ModelHost.Readiness.NeedsDownload -> "Download $name to continue this chat."
+                            ModelHost.Readiness.NeedsReconvert -> "Convert $name again to continue this chat: it downloads its files again."
                             is ModelHost.Readiness.Preparing -> if (dl != null) "${phaseLabel(dl.phase)} $name…" else "Loading $name…"
                             is ModelHost.Readiness.Failed -> "Could not start $name: ${r.message}"
                             is ModelHost.Readiness.Ready -> ""
@@ -243,8 +271,17 @@ fun ModelStatusStrip(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Mod
                                 Text("Download · ${formatBytes(entry.bytes)}")
                             }
                         }
+                        ModelHost.Readiness.NeedsReconvert -> if (entry != null) {
+                            TextButton(onClick = { manager.reconvert(entry) }, modifier = Modifier.testTag("gate-reconvert")) {
+                                Text(reconvertAction(manager.reconvertBytes(entry)))
+                            }
+                        }
                         is ModelHost.Readiness.Preparing -> if (dl != null) TextButton(onClick = { entry?.let(manager::cancel) }) { Text("Cancel") }
-                        is ModelHost.Readiness.Failed -> TextButton(onClick = host::prepare) { Text("Retry") }
+                        is ModelHost.Readiness.Failed -> if (entry != null && manager.asksToReconvert(entry)) {
+                            TextButton(onClick = { manager.reconvert(entry) }, modifier = Modifier.testTag("gate-reconvert")) { Text(reconvertAction(manager.reconvertBytes(entry))) }
+                        } else {
+                            TextButton(onClick = host::prepare) { Text("Retry") }
+                        }
                         is ModelHost.Readiness.Ready -> {}
                     }
                 }
