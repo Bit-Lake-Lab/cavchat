@@ -67,22 +67,40 @@ class CatalogRepository(
         _runtimeReconverts.update { it - id }
     }
 
-    private val _runtimeReconverts = MutableStateFlow<Set<String>>(emptySet())
+    private val _runtimeReconverts = MutableStateFlow<Map<String, Long?>>(emptyMap())
 
     /**
      * Installed catalog ids the runtime says must be converted again before they load (its
-     * `reconvert`: the stored copy is older than the entry's `importer_min`).
+     * `reconvert`: the stored copy is older than the entry's `importer_min`), each with what that
+     * downloads on this device (`reconvert_bytes`; `0`: nothing; null: not said).
      */
-    val runtimeReconverts: StateFlow<Set<String>> = _runtimeReconverts.asStateFlow()
+    val runtimeReconverts: StateFlow<Map<String, Long?>> = _runtimeReconverts.asStateFlow()
 
     /** [id] was converted again: its stored copy meets the entry's `importer_min` now. */
     fun reconverted(id: String) {
         _runtimeReconverts.update { it - id }
     }
 
-    /** The runtime refused to load [id] until it is converted again (`MESH-E-RECONVERT`). */
-    fun mustReconvert(id: String) {
-        _runtimeReconverts.update { it + id }
+    /**
+     * The runtime refused to load [id] until it is converted again (`MESH-E-RECONVERT`), and the
+     * copy of its catalog read last did not say so: reads it again for what that downloads. When
+     * the runtime still does not say (a catalog from a URL, the runtime offline), it is marked
+     * with nothing known of it, so the user is asked.
+     */
+    suspend fun mustReconvert(id: String) {
+        val now = if (settings.settings.value.catalogUrl.isBlank()) {
+            try {
+                engines.client.hubCatalog()?.let(UnifiedCatalog::reconvertBytesIn)
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (_: Throwable) {
+                null
+            }
+        } else {
+            null
+        }
+        if (now != null) _runtimeReconverts.value = now
+        if (id !in _runtimeReconverts.value) _runtimeReconverts.update { it + (id to null) }
     }
     val refreshState: StateFlow<RefreshState> = _refresh.asStateFlow()
 
@@ -152,7 +170,7 @@ class CatalogRepository(
             val updates = if (url == "the model runtime") UnifiedCatalog.updateBytesIn(text) else emptyMap()
             _runtimeUpdates.value = updates.keys
             _updateBytes.value = updates.mapNotNull { (id, bytes) -> bytes?.let { id to it } }.toMap()
-            _runtimeReconverts.value = if (url == "the model runtime") UnifiedCatalog.reconvertsIn(text) else emptySet()
+            _runtimeReconverts.value = if (url == "the model runtime") UnifiedCatalog.reconvertBytesIn(text) else emptyMap()
             Files.writeText(cachePath, text)
             base.value = parsed
             recompute()

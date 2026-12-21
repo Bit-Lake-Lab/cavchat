@@ -70,25 +70,24 @@
   The phones' runtime names its `features` and `importer` in that catalog too.
 - **A copy converted by an older importer** (SOURCES.md §6). A copy older than the catalog's
   `importer_latest` that meets its entry's `importer_min` loads as it is. One below
-  `importer_min` is marked `reconvert` by the shared runtime in the catalog it passes on
-  (`CatalogRepository.runtimeReconverts`). One model file kept as it is (`convert` `keep`,
-  not Ollama's one file per tensor, `layers.files`) is converted again when it is opened: `prepare` asks for it (`EnsureArgs.RECONVERT`), serve
-  pulls it with `"reconvert": true` at the version installed, nothing is downloaded, and the
-  screen shows its progress like an install's. A load the runtime refuses until then
-  (`MESH-E-RECONVERT`) converts it and answers again, once. Any other copy (quantized, or
-  kept from per-tensor files) downloads its version's files again, so CavChat never starts
-  that by itself. The
-  picker and the chat offer "Convert again · downloads X", like an update
-  (`ModelHost.Readiness.NeedsReconvert`, `ModelManager.reconvert`). X is the entry's
-  `download_bytes` when the version installed is the catalog's; otherwise no size is shown.
-  `prepare` refuses to start such a conversion unless the user asked for it. A pull that
-  kept the installed version keeps that version's update offered. On phones the same check
-  runs before the SDK's `ensure`, which converts again by itself. The SDK (cavs-kmp 0.1.16)
-  cannot refuse: when the app's catalog is older than the runtime's view of a copy, `ensure`
-  converts it again without asking, and downloads first for a quantized or per-tensor model.
-  Two runtime changes close this, and the phone path takes whichever ships: an `ensure` option
-  that refuses with `MESH-E-RECONVERT`, or a `reconvert_bytes` field in the catalog (`0` means
-  it converts from the store, so it starts by itself).
+  `importer_min` is marked `reconvert` by the shared runtime in the catalog it passes on, with
+  what converting it again downloads on this device (`reconvert_bytes`;
+  `CatalogRepository.runtimeReconverts`). At `0` (a GGUF kept as it is, converted again from the
+  store) it is converted again when it is opened: `prepare` asks for it (`EnsureArgs.RECONVERT`),
+  serve pulls it with `"reconvert": true` at the version installed, nothing is downloaded, and
+  the screen shows its progress like an install's. Anything else downloads first, so CavChat
+  never starts it by itself: the picker and the chat offer "Convert again · downloads X", like an
+  update (`ModelHost.Readiness.NeedsReconvert`, `ModelManager.reconvert`), X being the
+  runtime's count; with none (`reconvert_bytes` missing) no size is shown. `prepare` refuses to
+  start such a conversion unless the user asked for it. A pull that kept the installed version
+  keeps that version's update offered.
+  The app's copy of the catalog may be older than the runtime's. A load the runtime refuses
+  until the copy is converted again (`MESH-E-RECONVERT`: serve's 409 on the desktop) makes the
+  app read the runtime's catalog again (`CatalogRepository.mustReconvert`): at `0` it converts
+  and goes on, once; otherwise it asks. On phones the SDK's `ensure` would convert again by
+  itself, downloading first, so `SdkMeshClient` reads the runtime's catalog just before it for a
+  model already installed and refuses the same way when that downloads; at `0` the SDK converts
+  it and the app reports it as keeping its version.
 - **Capabilities gate features.** A catalog entry lists `tasks` and `capabilities` (`text`,
   `image`, `audio`, `tools`, `thinking`, `embed`, `embed_image`, `transcribe`, `speak`,
   `segment`). A feature shows its full UI and says "not supported by this model yet" until a
