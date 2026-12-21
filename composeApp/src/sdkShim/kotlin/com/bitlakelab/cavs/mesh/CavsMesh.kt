@@ -69,6 +69,8 @@ data class CatalogModel(
     val importerMin: Int,
     val license: String?,
     val json: String,
+    /** What updating it downloads (SOURCES.md §9); null with no update or when the runtime cannot say. */
+    val updateBytes: Long? = null,
 )
 
 enum class Device { Auto, Cpu, Gpu }
