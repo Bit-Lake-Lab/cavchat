@@ -107,6 +107,11 @@ class RequiresTest {
         assertEquals(setOf("sources", "range-install", "ollama-tensors", "ollama-quant"), com.bitlakelab.cavchat.engine.featuresIn(REQUIRES_CATALOG))
         assertEquals(1, com.bitlakelab.cavchat.engine.importerIn(REQUIRES_CATALOG))
         assertEquals(emptySet(), com.bitlakelab.cavchat.engine.featuresIn("""{"version": 5, "models": []}"""))
+        assertEquals(
+            "model runtime features [ollama-quant, ollama-tensors, range-install, sources], importer 1; catalog serial 50: " +
+                "3 models, 3 marked with missing_features, 2 lacking a feature",
+            com.bitlakelab.cavchat.engine.runtimeSummary(REQUIRES_CATALOG),
+        )
     }
 
     @Test

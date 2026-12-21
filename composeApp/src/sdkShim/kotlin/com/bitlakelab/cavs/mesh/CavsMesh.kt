@@ -53,6 +53,8 @@ data class SourcesCatalog(
     val importer: Int,
     val models: List<CatalogModel>,
     val json: String,
+    /** What the runtime does (`sources`, `range-install`, `ollama-tensors`, `ollama-quant`…). */
+    val features: List<String> = emptyList(),
 )
 
 data class CatalogModel(
@@ -71,7 +73,14 @@ data class CatalogModel(
     val json: String,
     /** What updating it downloads (SOURCES.md §9); null with no update or when the runtime cannot say. */
     val updateBytes: Long? = null,
-)
+    /** The runtime features this version needs. */
+    val requires: List<String> = emptyList(),
+    /** What of [requires] this runtime lacks: empty when it installs. */
+    val missingFeatures: List<String> = emptyList(),
+) {
+    /** This runtime installs it: nothing of [requires] is missing and it is not retired. */
+    val installable: Boolean get() = missingFeatures.isEmpty() && !retired
+}
 
 enum class Device { Auto, Cpu, Gpu }
 
@@ -124,6 +133,10 @@ data class DeviceInfo(
     val gpus: List<GpuInfo>,
     val memory: MemoryInfo,
     val rawJson: String,
+    /** The runtime's importer version. */
+    val importer: Int = 0,
+    /** What the runtime does, as `serve`'s `/v1/status` says it. */
+    val features: List<String> = emptyList(),
 )
 
 data class CpuInfo(val arch: String, val cores: Int, val features: List<String>)
