@@ -101,6 +101,7 @@ fun ModelGateStatus(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Modi
     val download = rememberDownloadFlow(remember(manager) { downloadStarter(manager) })
     val engines = koinInject<EngineManager>()
     val engine by engines.state.collectAsStateWithLifecycle()
+    val runtime by manager.runtime.collectAsStateWithLifecycle()
     val entry = selected
     val failure = engine.failure
     if (failure != null && readiness !is ModelHost.Readiness.Ready) {
@@ -129,19 +130,25 @@ fun ModelGateStatus(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Modi
                             (entry.sourceName?.let { " · from $it" } ?: ""),
                         style = MaterialTheme.typography.labelMedium,
                     )
+                    val tooOld = entry.needsNewerRuntime(runtime.importer, runtime.features)
                     if (!entry.downloadable) {
                         Text("Not in the model repository yet (${entry.status}).", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    } else if (tooOld) {
+                        Text(
+                            "This model needs a newer version of CavChat. Update CavChat to install it.",
+                            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("gate-needs-update"),
+                        )
                     } else if (!entry.runnable) {
                         Text(
                             "Stored and served by CAVS DB, but the runtime does not run this model yet (${entry.status}).",
                             color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    (status[entry.id] as? ModelStatus.Failed)?.let {
+                    (status[entry.id] as? ModelStatus.Failed)?.takeIf { !tooOld }?.let {
                         Text(it.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = { download(entry) }, enabled = entry.downloadable, modifier = Modifier.testTag("gate-download")) {
+                        Button(onClick = { download(entry) }, enabled = entry.downloadable && !tooOld, modifier = Modifier.testTag("gate-download")) {
                             Text("Download and start")
                         }
                         if (onOpenModels != null) TextButton(onClick = onOpenModels) { Text("Other models") }

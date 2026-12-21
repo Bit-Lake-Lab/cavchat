@@ -60,6 +60,13 @@
   The picker shows "Update · downloads <size>" beside its Update button, falling back to the
   version's `download_bytes` when the runtime does not count it (offline, or a runtime before
   CAVS Mesh 0.9.2).
+- **A version the runtime is too old for** (SOURCES.md §3, §6): an importer older than its
+  `importer_min`, or a feature of its `requires` missing from the runtime's `features`
+  (`CatalogEntry.needsNewerRuntime`). The picker and the chat's download card say it needs a
+  newer CavChat and offer no download; `ModelManager.updates` leaves it out; `prepare` never
+  asks the runtime for it (a runtime before 0.9.4 ignores `requires` and fails on the source),
+  loading an installed model at its version. A runtime that refuses it itself
+  (`MESH-E-ENGINE-TOO-OLD`) is said the same way, and is not taken for a GPU failure.
 - **Capabilities gate features.** A catalog entry lists `tasks` and `capabilities` (`text`,
   `image`, `audio`, `tools`, `thinking`, `embed`, `embed_image`, `transcribe`, `speak`,
   `segment`). A feature shows its full UI and says "not supported by this model yet" until a

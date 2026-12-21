@@ -188,8 +188,9 @@ is downloaded or removed for both, and each app shows the other's downloads as t
 - The packaged app carries the binary for its OS, pinned in `composeApp/mesh.json`; the build
   (`prepareMeshBinary`) takes it from `-Pcavchat.mesh.dist` (default
   `/Volumes/Data/cavcode-dist/mesh`, `<commit>/<target>/cavs-mesh`), checks its sha256 and puts it
-  in the app's resources. `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a binary (and
-  `CAVCHAT_MESH_API` to its API level).
+  in the app's resources (pinned now: CAVS Mesh 0.9.4, `f7206d1`, features `sources`,
+  `range-install`, `ollama-tensors`). `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a
+  binary (and `CAVCHAT_MESH_API` to its API level).
 - Tools › ESP32 carries `iag-esp32`, the firmware it installs and the ESP32 models, pinned in
   `composeApp/esp32.json`; the build (`prepareEsp32Desktop`) takes them from
   `-Pcavchat.esp32.dist` (default `/Volumes/Data/cavcode-dist/esp32`, `<commit>/<file>`) and
@@ -205,6 +206,10 @@ is downloaded or removed for both, and each app shows the other's downloads as t
   `{"catalog": "<url>"}` names another catalog (passed to serve as `--catalog`). An older serve
   reads the hub's `cavchat/catalog.json`. It is read through serve; nothing is bundled, and the
   copy fetched last is kept for offline starts.
+- A catalog version may name the runtime features it needs (`requires`, such as `ollama-tensors`
+  for a model Ollama keeps a tensor a blob). One the runtime in use lacks a feature for (an older
+  serve still running, or a phone's runtime) is shown as needing a newer CavChat and never asked
+  of the runtime; an installed model stays at its version, with no update offered.
 - Models the previous version kept in its own store (`<app data>/mesh`) and that the catalog has
   are downloaded into the shared runtime on first run (from a local hub, a copy). The old folder
   stays until Settings frees it.
