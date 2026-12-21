@@ -79,6 +79,8 @@ data class CatalogModel(
     val missingFeatures: List<String> = emptyList(),
     /** The installed version was converted by an importer older than [importerMin]: `ensure` converts it again. */
     val reconvert: Boolean = false,
+    /** With [reconvert]: what converting it again downloads here; `0` from what the device holds. */
+    val reconvertBytes: Long? = null,
 ) {
     /** This runtime installs it: nothing of [requires] is missing and it is not retired. */
     val installable: Boolean get() = missingFeatures.isEmpty() && !retired

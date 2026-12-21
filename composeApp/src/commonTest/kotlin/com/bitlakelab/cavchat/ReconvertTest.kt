@@ -50,8 +50,8 @@ import kotlin.test.assertTrue
 /**
  * Catalog v5 as a runtime with importer 2 passes it on (SOURCES.md §6): Qwen3 0.6B is installed at
  * version 1, converted by importer 1, and the entry's `importer_min` is 2, so the runtime marks it
- * `reconvert` (and version 2 is out). SmolLM2's copy is older than `importer_latest` but meets its
- * `importer_min` of 1: it loads as it is.
+ * `reconvert` (and version 2 is out), converted again from the store (`reconvert_bytes` 0). SmolLM2's
+ * copy is older than `importer_latest` but meets its `importer_min` of 1: it loads as it is.
  */
 private val RECONVERT_CATALOG = """
 {
@@ -63,7 +63,7 @@ private val RECONVERT_CATALOG = """
       "size_bytes": 522640096, "version": 2, "importer_min": 2, "missing_features": [],
       "sources": [{"kind": "ollama", "repository": "library/qwen3", "tag": "0.6b", "layers": {"model": {"digest": "sha256:7f40", "size": 522640096}}}],
       "convert": {"type": "keep"}, "installed": true, "installed_version": 1, "update_available": true, "update_bytes": 1000,
-      "reconvert": true
+      "reconvert": true, "reconvert_bytes": 0
     },
     {
       "id": "smollm2-135m", "name": "SmolLM2 135M", "kind": "chat", "capabilities": {"text": true},
@@ -78,14 +78,18 @@ private val RECONVERT_CATALOG = """
 
 /**
  * [RECONVERT_CATALOG] where both copies are converted (quantized), so converting them again downloads
- * their files again: Qwen3 at version 1 (version 2 is out), SmolLM2 at the catalog's version, both
- * marked `reconvert`.
+ * their files again, as the runtime counts it (`reconvert_bytes`): Qwen3 at version 1 (version 2 is
+ * out), SmolLM2 at the catalog's version, both marked `reconvert`.
  */
 private val QUANTIZED_CATALOG = RECONVERT_CATALOG
     .replaceFirst("\"convert\": {\"type\": \"keep\"}, \"installed\": true, \"installed_version\": 1, \"update_available\": true",
         "\"convert\": {\"type\": \"Q4_K_M\"}, \"installed\": true, \"installed_version\": 1, \"update_available\": true")
+    .replace("\"reconvert\": true, \"reconvert_bytes\": 0", "\"reconvert\": true, \"reconvert_bytes\": 522640096")
     .replace("\"convert\": {\"type\": \"keep\"}, \"installed\": true, \"installed_version\": 1, \"update_available\": false",
-        "\"convert\": {\"type\": \"Q8_0\"}, \"download_bytes\": 138000000, \"installed\": true, \"installed_version\": 1, \"update_available\": false, \"reconvert\": true")
+        "\"convert\": {\"type\": \"Q8_0\"}, \"installed\": true, \"installed_version\": 1, \"update_available\": false, \"reconvert\": true, \"reconvert_bytes\": 138000000")
+
+/** [catalog] as a runtime passed it on before a copy fell behind: nothing marked `reconvert`. */
+private fun unmarked(catalog: String) = catalog.replace(Regex(""",\s*"reconvert": true, "reconvert_bytes": \d+"""), "")
 
 /**
  * A runtime with importer 2 that passes on [catalog], with both models installed at version 1. An
@@ -95,7 +99,8 @@ private val QUANTIZED_CATALOG = RECONVERT_CATALOG
  * even after).
  */
 private class ReconvertRuntime(
-    private val catalog: String = RECONVERT_CATALOG,
+    /** What it passes on now: a test moves it on, as a runtime reading a newer catalog does. */
+    var catalog: String = RECONVERT_CATALOG,
     private val refuseLoad: Boolean = false,
     private val always: Boolean = false,
     private val quantizing: Boolean = false,
@@ -151,11 +156,18 @@ class ReconvertTest {
     fun tearDown() = Dispatchers.resetMain()
 
     @Test
-    fun theRuntimeSaysWhichCopiesToConvertAgain() {
+    fun theRuntimeSaysWhichCopiesToConvertAgainAndWhatThatDownloads() {
         assertEquals(2, parseCatalog(RECONVERT_CATALOG).importerLatest)
-        assertEquals(setOf("qwen3-0.6b"), UnifiedCatalog.reconvertsIn(RECONVERT_CATALOG))
-        assertEquals(emptySet(), UnifiedCatalog.reconvertsIn("""{"version": 5, "models": [{"id": "a", "reconvert": false}]}"""))
-        assertEquals(emptySet(), UnifiedCatalog.reconvertsIn("not json"))
+        assertEquals(mapOf("qwen3-0.6b" to 0L), UnifiedCatalog.reconvertBytesIn(RECONVERT_CATALOG))
+        assertEquals(
+            mapOf("qwen3-0.6b" to 522_640_096L, "smollm2-135m" to 138_000_000L),
+            UnifiedCatalog.reconvertBytesIn(QUANTIZED_CATALOG),
+        )
+        assertEquals(emptyMap(), UnifiedCatalog.reconvertBytesIn(unmarked(QUANTIZED_CATALOG)))
+        // marked, with no size said
+        assertEquals(mapOf("a" to null), UnifiedCatalog.reconvertBytesIn("""{"version": 5, "models": [{"id": "a", "reconvert": true}]}"""))
+        assertEquals(emptyMap(), UnifiedCatalog.reconvertBytesIn("""{"version": 5, "models": [{"id": "a", "reconvert": false}]}"""))
+        assertEquals(emptyMap(), UnifiedCatalog.reconvertBytesIn("not json"))
     }
 
     @Test
@@ -273,13 +285,14 @@ class ReconvertTest {
     @Test
     fun aLoadTheRuntimeRefusesUntilConvertedAgainConvertsAndAnswers() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
-        // a catalog the runtime has not marked (read before the copy fell behind): the load says it
-        val unmarked = RECONVERT_CATALOG.replace(",\n      \"reconvert\": true", "")
-        val runtime = ReconvertRuntime(unmarked, refuseLoad = true)
-        val app = TestApp(backgroundScope, catalogJson = unmarked, runtime = { runtime }).start()
+        // the app read the catalog before the copy fell behind; the runtime reads a newer one: the
+        // load says it, and what the runtime says now is that it converts from the store
+        val runtime = ReconvertRuntime(unmarked(RECONVERT_CATALOG), refuseLoad = true)
+        val app = TestApp(backgroundScope, catalogJson = runtime.catalog, runtime = { runtime }).start()
         app.models.runtime.first { it.sources }
         app.catalog.refresh()
         assertFalse(app.models.needsReconvert(app.catalog.entry("qwen3-0.6b")!!))
+        runtime.catalog = RECONVERT_CATALOG
         val vm = ChatViewModel(ChatFeatures.aiChat, "qwen3-0.6b", app.engines, app.models, app.catalog, app.settings, ConversationStore(app.platform))
         vm.host.readiness.first { it is ModelHost.Readiness.Ready }
 
@@ -319,13 +332,12 @@ class ReconvertTest {
         app.catalog.refresh()
         val qwen = app.catalog.entry("qwen3-0.6b")!!
         val smol = app.catalog.entry("smollm2-135m")!!
-        assertEquals("Q4_K_M", qwen.convertType)
         app.models.status.first { it["qwen3-0.6b"] is ModelStatus.Installed && it["smollm2-135m"] is ModelStatus.Installed }
         assertTrue(app.models.asksToReconvert(qwen))
         app.models.reconverts.first { it == setOf("qwen3-0.6b", "smollm2-135m") }
-        // its size when the version installed is the catalog's; none for an older version
+        // what the runtime counts, for the version installed whichever it is
         assertEquals(138_000_000L, app.models.reconvertBytes(smol))
-        assertEquals(0L, app.models.reconvertBytes(qwen))
+        assertEquals(522_640_096L, app.models.reconvertBytes(qwen))
 
         // opened: nothing is asked of the runtime, and the host waits for the user
         val host = ModelHost(listOf("llm_chat"), null, app.models, app.catalog, app.settings, backgroundScope)
@@ -346,41 +358,48 @@ class ReconvertTest {
     }
 
     @Test
-    fun aKeptModelFromOllamasTensorFilesIsDownloadedAgainSoTheUserStartsIt() = runTest {
-        // Qwen kept as it is, but from Ollama's one file per tensor: converting again downloads them
-        val perTensor = RECONVERT_CATALOG.replaceFirst(
-            "\"layers\": {\"model\": {\"digest\": \"sha256:7f40\", \"size\": 522640096}}",
-            "\"layers\": {\"files\": [{\"media_type\": \"application/vnd.ollama.image.tensor\", \"name\": \"model.embed_tokens.weight\", \"digest\": \"sha256:aa\", \"size\": 522640096}]}",
-        )
-        val runtime = ReconvertRuntime(perTensor, quantizing = true)
-        val app = TestApp(backgroundScope, catalogJson = perTensor, runtime = { runtime }).start()
+    fun whatTheRuntimeSaysAConversionDownloadsDecidesWhoStartsIt() = runTest {
+        // kept as it is, yet the runtime downloads it again (Ollama's one file per tensor, say): its
+        // count decides, not how the catalog converts it
+        val downloads = RECONVERT_CATALOG.replace("\"reconvert_bytes\": 0", "\"reconvert_bytes\": 17")
+        val runtime = ReconvertRuntime(downloads, quantizing = true)
+        val app = TestApp(backgroundScope, catalogJson = downloads, runtime = { runtime }).start()
         app.models.runtime.first { it.sources }
         app.catalog.refresh()
         val qwen = app.catalog.entry("qwen3-0.6b")!!
-        assertEquals("keep", qwen.convertType)
-        assertTrue(qwen.perTensorSource)
-        assertFalse(qwen.reconvertsFromStore)
         app.models.status.first { it["qwen3-0.6b"] is ModelStatus.Installed }
         assertTrue(app.models.asksToReconvert(qwen))
+        assertEquals(17L, app.models.reconvertBytes(qwen))
         app.models.reconverts.first { "qwen3-0.6b" in it }
         assertTrue(assertFailsWith<InstallFailure> { app.models.prepare(qwen).toList() }.code == InstallErrors.RECONVERT)
         assertTrue(runtime.ensured.isEmpty())
-        // a single model file kept as it is converts again by itself
-        assertTrue(app.catalog.entry("smollm2-135m")!!.reconvertsFromStore)
-        assertTrue(parseCatalog(RECONVERT_CATALOG).models.first { it.id == "qwen3-0.6b" }.reconvertsFromStore)
+
+        // marked with no count: the user is asked, with no size
+        runtime.catalog = RECONVERT_CATALOG.replace(", \"reconvert_bytes\": 0", "")
+        app.catalog.refresh()
+        assertTrue(app.models.asksToReconvert(qwen))
+        assertEquals(0L, app.models.reconvertBytes(qwen))
+        assertTrue(assertFailsWith<InstallFailure> { app.models.prepare(qwen).toList() }.code == InstallErrors.RECONVERT)
+        assertTrue(runtime.ensured.isEmpty())
+
+        // 0: converted again by itself
+        runtime.catalog = RECONVERT_CATALOG
+        app.catalog.refresh()
+        assertFalse(app.models.asksToReconvert(qwen))
+        app.models.reconverts.first { it.isEmpty() }
     }
 
     @Test
     fun aLoadRefusedUntilAConversionThatDownloadsWaitsForTheUser() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
-        // a catalog not marked yet: the load says it, and the copy is quantized
-        val unmarked = QUANTIZED_CATALOG.replace(",\n      \"reconvert\": true", "")
-        val runtime = ReconvertRuntime(unmarked, refuseLoad = true, quantizing = true)
-        val app = TestApp(backgroundScope, catalogJson = unmarked, runtime = { runtime }).start()
+        // a catalog not marked yet: the load says it; the runtime, read again, says what it downloads
+        val runtime = ReconvertRuntime(unmarked(QUANTIZED_CATALOG), refuseLoad = true, quantizing = true)
+        val app = TestApp(backgroundScope, catalogJson = runtime.catalog, runtime = { runtime }).start()
         app.models.runtime.first { it.sources }
         app.catalog.refresh()
         val qwen = app.catalog.entry("qwen3-0.6b")!!
         assertFalse(app.models.needsReconvert(qwen))
+        runtime.catalog = QUANTIZED_CATALOG
         val vm = ChatViewModel(ChatFeatures.aiChat, "qwen3-0.6b", app.engines, app.models, app.catalog, app.settings, ConversationStore(app.platform))
         vm.host.readiness.first { it is ModelHost.Readiness.Ready }
 
@@ -390,7 +409,51 @@ class ReconvertTest {
         assertTrue(vm.conversation.value.messages.last().error != null)
         assertTrue(runtime.ensured.none { EnsureArgs.RECONVERT in it.second.engineArgs })
         assertTrue(app.models.asksToReconvert(qwen))
+        assertEquals(522_640_096L, app.models.reconvertBytes(qwen))
         vm.host.readiness.first { it is ModelHost.Readiness.NeedsReconvert }
+    }
+
+    @Test
+    fun aRefusalTheRuntimesCatalogDoesNotExplainIsTheUsersToStart() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        // the load is refused, but the runtime's catalog, read again, still marks nothing
+        val runtime = ReconvertRuntime(unmarked(RECONVERT_CATALOG), refuseLoad = true)
+        val app = TestApp(backgroundScope, catalogJson = runtime.catalog, runtime = { runtime }).start()
+        app.models.runtime.first { it.sources }
+        app.catalog.refresh()
+        val qwen = app.catalog.entry("qwen3-0.6b")!!
+        val vm = ChatViewModel(ChatFeatures.aiChat, "qwen3-0.6b", app.engines, app.models, app.catalog, app.settings, ConversationStore(app.platform))
+        vm.host.readiness.first { it is ModelHost.Readiness.Ready }
+
+        vm.send("Hello there")
+        vm.busy.first { !it }
+        // what it downloads is not known: nothing is started without the user
+        assertTrue(vm.conversation.value.messages.last().error != null)
+        assertTrue(runtime.ensured.none { EnsureArgs.RECONVERT in it.second.engineArgs })
+        assertTrue(app.models.asksToReconvert(qwen))
+        assertEquals(0L, app.models.reconvertBytes(qwen))
+    }
+
+    @Test
+    fun aMakingReadyTheRuntimeRefusesConvertsAgainWhenThatDownloadsNothing() = runTest {
+        // the phone's runtime refuses before its own ensure (SdkMeshClient), the app's catalog older
+        val inner = ReconvertRuntime(unmarked(RECONVERT_CATALOG))
+        val refusing = object : MeshClient by inner {
+            override fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent> =
+                if (EnsureArgs.RECONVERT in options.engineArgs) inner.ensure(model, options)
+                else flow { throw CavsMeshException(InstallErrors.RECONVERT, "$model has to be converted again before it loads") }
+        }
+        val app = TestApp(backgroundScope, catalogJson = inner.catalog, runtime = { refusing }).start()
+        app.models.runtime.first { it.sources }
+        app.catalog.refresh()
+        val qwen = app.catalog.entry("qwen3-0.6b")!!
+        app.models.status.first { it["qwen3-0.6b"] is ModelStatus.Installed }
+        inner.catalog = RECONVERT_CATALOG
+        val events = app.models.prepare(qwen).toList()
+        assertTrue(events.last() is EnsureEvent.Ready)
+        assertTrue(events.any { it is EnsureEvent.Progress && it.phase == "convert" })
+        assertTrue(inner.reconverted)
+        assertFalse(app.models.needsReconvert(qwen))
     }
 
     @Test

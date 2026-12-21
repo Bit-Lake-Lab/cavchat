@@ -12,6 +12,7 @@ import com.bitlakelab.cavs.mesh.RemoteModel
 import com.bitlakelab.cavs.mesh.Speech
 import com.bitlakelab.cavs.mesh.Transcript
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 
 /**
@@ -225,13 +226,51 @@ class SdkMeshClient(
      * A catalog model already installed is loaded at the version installed, with nothing
      * downloaded; [EnsureArgs.UPDATE] installs the catalog's newer version (the SDK's
      * `EnsureOptions.update`, as `CavsMesh.update` sets it).
+     *
+     * The SDK converts an installed copy again by itself when the catalog it reads now marks it
+     * `reconvert`, and downloads first unless that converts from what the device holds. The
+     * app's copy of that catalog may be older, so it is read again here, before the SDK's
+     * `ensure`: a conversion that downloads (`reconvert_bytes` not `0`) is refused with
+     * `MESH-E-RECONVERT`, as serve refuses the load, until the user asks for it
+     * ([EnsureArgs.RECONVERT]); one that does not goes ahead, at the version installed.
      */
-    override fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent> {
+    override fun ensure(model: String, options: EnsureOptions): Flow<EnsureEvent> = flow {
         val update = options.update || EnsureArgs.UPDATE in options.engineArgs
-        // the SDK converts an installed model again by itself when it has to
-        val keepsVersion = !update && EnsureArgs.RECONVERT in options.engineArgs
-        return mesh.ensure(ref(model), options.copy(engineArgs = options.engineArgs - EnsureArgs.UPDATE - EnsureArgs.RECONVERT, update = update))
-            .reported(model, local, update, keepsVersion)
+        val asked = !update && EnsureArgs.RECONVERT in options.engineArgs
+        val again = if (update || asked) null else reconvertBytesNow(model)
+        if (again != null && again != 0L) {
+            throw com.bitlakelab.cavs.mesh.CavsMeshException(
+                InstallErrors.RECONVERT,
+                "$model has to be converted again before it loads, which downloads " +
+                    if (again > 0) "$again bytes" else "its files again",
+            )
+        }
+        val keepsVersion = asked || again == 0L
+        emitAll(
+            mesh.ensure(ref(model), options.copy(engineArgs = options.engineArgs - EnsureArgs.UPDATE - EnsureArgs.RECONVERT, update = update))
+                .reported(model, local, update, keepsVersion),
+        )
+    }
+
+    /**
+     * When the runtime's catalog says now that the installed [model] must be converted again
+     * (`reconvert`): what that downloads (`reconvert_bytes`), or -1 when it does not say. Null
+     * when it need not be, the model is not installed, or there is no catalog to read.
+     */
+    private suspend fun reconvertBytesNow(model: String): Long? {
+        if (!hasCatalog) return null
+        val name = ModelRefs.name(ref(model))
+        if (mesh.installed().none { ModelRefs.name(it.model) == name }) return null
+        val text = try {
+            mesh.sourcesCatalog()
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            throw c
+        } catch (_: Throwable) {
+            return null
+        }
+        val marked = com.bitlakelab.cavchat.catalog.UnifiedCatalog.reconvertBytesIn(text)
+        if (model !in marked) return null
+        return marked[model] ?: -1L
     }
 
     /** Installed models under their catalog ids (any version of a reference is its entry's). */

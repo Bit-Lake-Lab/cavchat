@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
@@ -428,6 +429,10 @@ class ModelManager(
      * One at a time for a model: one asked for while another is under way (the chat readying the
      * model while the person updates it) starts when that one ends. Two installs of one model at
      * once would write the same download, and the one that ends first deletes it under the other.
+     *
+     * A copy the runtime refuses until it is converted again (`MESH-E-RECONVERT`, its catalog
+     * newer than the copy the app read) is converted then when that downloads nothing
+     * ([mustReconvert]); otherwise the failure stands and the user is asked.
      */
     fun prepare(entry: CatalogEntry, options: EnsureOptions = ensureOptions(entry)): Flow<EnsureEvent> = flow {
         val options = reconverting(entry, withinRuntime(entry, options))
@@ -438,6 +443,10 @@ class ModelManager(
                 ensure(entry, options)
                     .onEach { if (it is EnsureEvent.Progress) phase = InstallPhase.normalize(it.phase) }
                     .catch { t ->
+                        if (EnsureArgs.RECONVERT !in options.engineArgs && mustReconvert(entry, t)) {
+                            emitAll(ensure(entry, options.copy(engineArgs = options.engineArgs + (EnsureArgs.RECONVERT to "1"))))
+                            return@catch
+                        }
                         if (!picksDevice || options.device == Device.Cpu || !isGpuFailure(t, phase)) throw t
                         markGpuFailed(entry, t)
                         emitAll(ensure(entry, options.copy(device = Device.Cpu)))
@@ -467,9 +476,9 @@ class ModelManager(
 
     /**
      * [options] with [entry] converted again first when the runtime says its stored copy is
-     * older than the entry's `importer_min` ([needsReconvert]): at the version installed. One model
-     * file kept as it is is converted again by itself, from the store; a copy whose conversion
-     * downloads its files again is converted only when the user asks ([reconvert],
+     * older than the entry's `importer_min` ([needsReconvert]): at the version installed. A copy
+     * converted again from what the device holds (`reconvert_bytes` 0) is converted by itself; one
+     * whose conversion downloads is converted only when the user asks ([reconvert],
      * [asksToReconvert]), and is not loaded until then. An update converts anyway, as it installs.
      */
     private fun reconverting(entry: CatalogEntry, options: EnsureOptions): EnsureOptions {
@@ -485,23 +494,20 @@ class ModelManager(
     fun needsReconvert(entry: CatalogEntry): Boolean = entry.id in catalog.runtimeReconverts.value
 
     /**
-     * Whether converting [entry] again downloads its files again (anything but one model file
-     * kept as it is: [CatalogEntry.reconvertsFromStore]), so the user starts it ([reconvert]), as
-     * an update: CavChat never downloads without asking.
+     * Whether converting [entry] again downloads anything (the runtime's `reconvert_bytes` is not
+     * `0`, or it does not say), so the user starts it ([reconvert]), as an update: CavChat never
+     * downloads without asking.
      */
-    fun asksToReconvert(entry: CatalogEntry): Boolean = needsReconvert(entry) && !entry.reconvertsFromStore
+    fun asksToReconvert(entry: CatalogEntry): Boolean =
+        needsReconvert(entry) && catalog.runtimeReconverts.value[entry.id] != 0L
 
     /** The installed ids whose conversion again the user starts ([asksToReconvert]), as they change. */
-    val reconverts: StateFlow<Set<String>> = combine(catalog.runtimeReconverts, catalog.catalog) { ids, c ->
-        c.models.filter { it.id in ids && !it.reconvertsFromStore }.map { it.id }.toSet()
-    }.stateIn(scope, SharingStarted.Eagerly, emptySet())
+    val reconverts: StateFlow<Set<String>> = catalog.runtimeReconverts
+        .map { marked -> marked.filterValues { it != 0L }.keys }
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
 
-    /**
-     * What converting [entry] again downloads: its version's download when the version installed
-     * is the catalog's; 0 (not said) when it is an older one, whose size the catalog does not give.
-     */
-    fun reconvertBytes(entry: CatalogEntry): Long =
-        if (entry.id in catalog.runtimeUpdates.value) 0L else entry.downloadBytes.takeIf { it > 0 } ?: 0L
+    /** What converting [entry] again downloads, as the runtime counts it (`reconvert_bytes`); 0 when it does not say. */
+    fun reconvertBytes(entry: CatalogEntry): Long = catalog.runtimeReconverts.value[entry.id] ?: 0L
 
     /** Converts [entry]'s installed copy again, at its version, when the user asks ([asksToReconvert]). */
     fun reconvert(entry: CatalogEntry) {
@@ -513,17 +519,22 @@ class ModelManager(
      * After a call on [entry] failed with [t]: true when the runtime refused to load it until it is
      * converted again (`MESH-E-RECONVERT`) and that needs nothing downloaded. Then the next
      * [prepare] converts it; the caller makes it ready and tries again. One that downloads is
-     * marked for the user to start ([asksToReconvert]).
+     * marked for the user to start ([asksToReconvert]), with what it downloads when the runtime
+     * says.
      */
-    fun mustReconvert(entry: CatalogEntry, t: Throwable): Boolean {
+    suspend fun mustReconvert(entry: CatalogEntry, t: Throwable): Boolean {
+        if (!isReconvert(t) || needsReconvert(entry)) return false
+        catalog.mustReconvert(entry.id)
+        return !asksToReconvert(entry)
+    }
+
+    private fun isReconvert(t: Throwable): Boolean {
         val code = when (t) {
             is InstallFailure -> t.code
             is CavsMeshException -> t.code
             else -> null
         }
-        if (InstallErrors.codeOf(code, t.message.orEmpty()) != InstallErrors.RECONVERT || needsReconvert(entry)) return false
-        catalog.mustReconvert(entry.id)
-        return !asksToReconvert(entry)
+        return InstallErrors.codeOf(code, t.message.orEmpty()) == InstallErrors.RECONVERT
     }
 
     /** What lets one [prepare] of a model run at a time, by catalog id. */

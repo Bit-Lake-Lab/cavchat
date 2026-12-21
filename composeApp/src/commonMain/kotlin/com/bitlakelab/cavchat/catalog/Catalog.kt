@@ -108,14 +108,6 @@ data class CatalogEntry(
      */
     val missingFeatures: List<String> = emptyList(),
     /**
-     * Catalog v5: how the download is made into the device's store (`convert.type`): `keep`
-     * stores it as it is; any other converts it (quantizes), so converting it again downloads
-     * its version's files again (SOURCES.md §6).
-     */
-    val convertType: String? = null,
-    /** Catalog v5: a source is Ollama's one file per tensor (`layers.files`), not one model file. */
-    val perTensorSource: Boolean = false,
-    /**
      * On this device, but no entry of the catalog the runtime reads now names it: installed from
      * an earlier catalog (v4's Pocket TTS `pocket-tts-en` is v5's `pocket-tts-100m`) or dropped
      * from it. Made by the app, never by a catalog ([com.bitlakelab.cavchat.models.Leftovers]):
@@ -155,13 +147,6 @@ data class CatalogEntry(
     /** The version the runtime installs it at, as the runtime names versions (`v2`); null when unknown. */
     val wantedVersion: String?
         get() = ref?.let(UnifiedCatalog::versionOf) ?: catalogVersion?.let { "v$it" }
-
-    /**
-     * Whether converting its installed copy again downloads nothing: only one model file kept as
-     * it is (`keep`, not Ollama's one file per tensor) is imported again from the store; any
-     * other conversion downloads its version's files again (SOURCES.md §6).
-     */
-    val reconvertsFromStore: Boolean get() = convertType == "keep" && !perTensorSource
 
     /** Whether a runtime whose importer is [importer] is too old to install it (SOURCES.md §6). */
     fun needsNewerImporter(importer: Int?): Boolean = importer != null && importerMin != null && importer < importerMin
@@ -420,10 +405,6 @@ object UnifiedCatalog {
             importerMin = m.int("importer_min"),
             downloadBytes = m.long("download_bytes") ?: 0L,
             missingFeatures = (m["missing_features"] as? JsonArray).orEmptyList().mapNotNull { it.stringOrNull() },
-            convertType = (m["convert"] as? JsonObject)?.string("type"),
-            perTensorSource = (m["sources"] as? JsonArray).orEmptyList().any { s ->
-                ((s as? JsonObject)?.get("layers") as? JsonObject)?.get("files").let { it is JsonArray && it.isNotEmpty() }
-            },
         )
     }
 
@@ -438,16 +419,19 @@ object UnifiedCatalog {
     fun updatesIn(text: String): Set<String> = updateBytesIn(text).keys
 
     /**
-     * The installed ids the runtime's copy of the catalog marks `reconvert`: their converted copy
-     * is older than the entry's `importer_min`, whatever version is installed (SOURCES.md §6).
+     * The installed ids the runtime's copy of the catalog marks `reconvert` (their converted copy
+     * is older than the entry's `importer_min`, whatever version is installed: SOURCES.md §6),
+     * each with what converting it again downloads on this device (`reconvert_bytes`): `0` when
+     * it is converted again from what the device holds; null when the runtime does not say.
      */
-    fun reconvertsIn(text: String): Set<String> = runCatching {
+    fun reconvertBytesIn(text: String): Map<String, Long?> = runCatching {
         val root = CatalogJson.parseToJsonElement(text).jsonObject
         (root["models"] as? JsonArray).orEmptyList().mapNotNull { m ->
             val o = m as? JsonObject ?: return@mapNotNull null
-            o.string("id")?.takeIf { (o["reconvert"] as? JsonPrimitive)?.booleanOrNull == true }
-        }.toSet()
-    }.getOrDefault(emptySet())
+            val id = o.string("id")?.takeIf { (o["reconvert"] as? JsonPrimitive)?.booleanOrNull == true }
+            id?.let { it to o.long("reconvert_bytes") }
+        }.toMap()
+    }.getOrDefault(emptyMap())
 
     /**
      * The ids the runtime's copy of the catalog marks `update_available`, each with what its

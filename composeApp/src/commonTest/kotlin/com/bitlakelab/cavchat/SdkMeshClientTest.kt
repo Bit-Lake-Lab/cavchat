@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -61,8 +62,12 @@ private class KeyedSdk(val pins: MutableSet<String> = mutableSetOf()) : Embedded
     val licences = mutableMapOf<String, String>()
 
     override suspend fun catalog() = emptyList<RemoteModel>()
-    override suspend fun sourcesCatalog(): String =
-        sources ?: throw CavsMeshException("MESH-E-SOURCE-UNREACHABLE", "MESH-E-SOURCE-UNREACHABLE: no catalog fetched yet")
+    /** How many times the catalog was read. */
+    var sourcesReads = 0
+    override suspend fun sourcesCatalog(): String {
+        sourcesReads++
+        return sources ?: throw CavsMeshException("MESH-E-SOURCE-UNREACHABLE", "MESH-E-SOURCE-UNREACHABLE: no catalog fetched yet")
+    }
     override suspend fun licenseText(id: String): String? = licences[id]
     override suspend fun readTextFile(key: String): String {
         reads += key
@@ -73,6 +78,9 @@ private class KeyedSdk(val pins: MutableSet<String> = mutableSetOf()) : Embedded
     val ensured = mutableListOf<Pair<String, Boolean>>()
     val engineArgs = mutableSetOf<String>()
 
+    /** Installed models whose next `ensure` converts them again (the catalog it reads marks them). */
+    val reconvertsOnEnsure = mutableSetOf<String>()
+
     /** A catalog model's version on the device; an update installs [catalogVersionNow]. */
     val catalogVersions = mutableMapOf<String, Long>()
     var catalogVersionNow = 2L
@@ -81,6 +89,7 @@ private class KeyedSdk(val pins: MutableSet<String> = mutableSetOf()) : Embedded
         ensured += model to options.update
         engineArgs += options.engineArgs.keys
         if (model !in pins || options.update) emit(EnsureEvent.Progress("fetch", 1, 1))
+        if (model in pins && reconvertsOnEnsure.remove(model)) emit(EnsureEvent.Progress("convert", 1, 1))
         if (options.update) {
             // a download takes a while: the screens see it under way
             kotlinx.coroutines.delay(100)
@@ -324,6 +333,78 @@ class SdkMeshClientTest {
         assertEquals("/data/local/tmp/c.json", com.bitlakelab.cavchat.settings.SettingsRepository.effectiveModelsCatalog("/data/local/tmp/c.json", built))
         assertEquals(null, com.bitlakelab.cavchat.settings.SettingsRepository.effectiveModelsCatalog("", ""))
         assertEquals("hub", com.bitlakelab.cavchat.LaunchOptions.parse(listOf("--cavchat-models-catalog=hub")).modelsCatalog)
+    }
+
+    /** [SOURCES_CATALOG] as the runtime passes it on with Qwen3 0.6B installed, converted by an older importer. */
+    private fun markedForReconvert(bytes: Long?) = SOURCES_CATALOG.replaceFirst(
+        "\"installed\": false, \"update_available\": false",
+        "\"installed\": true, \"installed_version\": 1, \"update_available\": false, \"reconvert\": true" +
+            (bytes?.let { ", \"reconvert_bytes\": $it" } ?: ""),
+    )
+
+    @Test
+    fun anInstalledCopyTheRuntimeNowMarksIsNotConvertedAgainWithoutAsking() = runTest {
+        // the app read the catalog before; the runtime reads it now, and converting Qwen again downloads
+        val sdk = KeyedSdk(mutableSetOf("qwen3-0.6b")).apply {
+            sources = SOURCES_CATALOG.replaceFirst("\"installed\": false, \"update_available\": false", "\"installed\": true, \"installed_version\": 1, \"update_available\": false")
+            catalogVersions["qwen3-0.6b"] = 1
+        }
+        val client = SdkMeshClient(sdk, hasCatalog = true)
+        val app = TestApp(backgroundScope, catalogJson = EMPTY_V4, runtime = { client }).start()
+        assertIs<CatalogRepository.RefreshState.Done>(app.catalog.refresh())
+        val qwen = app.catalog.entry("qwen3-0.6b")!!
+        app.models.status.first { it["qwen3-0.6b"] is com.bitlakelab.cavchat.models.ModelStatus.Installed }
+        sdk.sources = markedForReconvert(522_640_096)
+
+        // refused before the SDK's ensure, which would have downloaded; the app learns what it downloads
+        val refused = assertFailsWith<CavsMeshException> { app.models.prepare(qwen).toList() }
+        assertEquals(com.bitlakelab.cavchat.engine.InstallErrors.RECONVERT, refused.code)
+        assertTrue(sdk.ensured.isEmpty())
+        assertTrue(app.models.asksToReconvert(qwen))
+        assertEquals(522_640_096L, app.models.reconvertBytes(qwen))
+
+        // the user asks: the SDK converts it, without the app's own marker
+        sdk.reconvertsOnEnsure += "qwen3-0.6b"
+        app.models.reconvert(qwen)
+        app.catalog.runtimeReconverts.first { "qwen3-0.6b" !in it }
+        assertEquals(listOf("qwen3-0.6b" to false), sdk.ensured)
+        assertTrue(com.bitlakelab.cavchat.engine.EnsureArgs.RECONVERT !in sdk.engineArgs)
+
+        // marked with no count: refused too
+        sdk.sources = markedForReconvert(null)
+        val again = assertFailsWith<CavsMeshException> { client.ensure("qwen3-0.6b", EnsureOptions()).toList() }
+        assertEquals(com.bitlakelab.cavchat.engine.InstallErrors.RECONVERT, again.code)
+        // an update installs the catalog's version, converted as it installs: not refused
+        client.ensure("qwen3-0.6b", EnsureOptions(update = true)).toList()
+        assertEquals("qwen3-0.6b" to true, sdk.ensured.last())
+    }
+
+    @Test
+    fun anInstalledCopyConvertedAgainFromWhatThePhoneHoldsGoesAheadAtItsVersion() = runTest {
+        val sdk = KeyedSdk(mutableSetOf("qwen3-0.6b")).apply {
+            sources = markedForReconvert(0)
+            reconvertsOnEnsure += "qwen3-0.6b"
+        }
+        val client = SdkMeshClient(sdk, hasCatalog = true)
+        val got = mutableListOf<com.bitlakelab.cavchat.engine.RuntimeEvent>()
+        backgroundScope.launch { client.events().collect { got += it } }
+        testScheduler.runCurrent()
+        val events = client.ensure("qwen3-0.6b", EnsureOptions()).toList()
+        testScheduler.runCurrent()
+        assertTrue(events.any { it is EnsureEvent.Progress && it.phase == "convert" })
+        assertTrue(events.last() is EnsureEvent.Ready)
+        // its conversion is shown, but nothing was installed: its version and its update stay
+        assertTrue(got.any { it is com.bitlakelab.cavchat.engine.RuntimeEvent.Pull && it.phase == "convert" })
+        assertTrue(got.none { it is com.bitlakelab.cavchat.engine.RuntimeEvent.PullDone })
+    }
+
+    @Test
+    fun aModelNotOnThePhoneInstallsWithoutReadingTheCatalogFirst() = runTest {
+        val sdk = KeyedSdk().apply { sources = markedForReconvert(522_640_096) }
+        val client = SdkMeshClient(sdk, hasCatalog = true)
+        client.ensure("qwen3-0.6b", EnsureOptions()).toList()
+        assertEquals(0, sdk.sourcesReads)
+        assertEquals(listOf("qwen3-0.6b" to false), sdk.ensured)
     }
 }
 

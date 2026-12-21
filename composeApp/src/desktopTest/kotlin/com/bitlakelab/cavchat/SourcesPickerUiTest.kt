@@ -147,9 +147,13 @@ class SourcesPickerUiTest {
     fun aConversionAgainThatDownloadsIsTheUsersToStart() = runComposeUiTest {
         val dir = Files.createTempDirectory("cavchat-reconvert").toString()
         System.setProperty("cavchat.dataDir", dir)
-        // Qwen is quantized on the device, installed at the catalog's version by an older importer
-        val marked = SOURCES_CATALOG.replaceFirst("\"convert\": {\"type\": \"keep\"},", "\"convert\": {\"type\": \"Q4_K_M\"}, \"download_bytes\": 520000000,")
-            .replaceFirst("\"installed\": false, \"update_available\": false", "\"installed\": true, \"installed_version\": 1, \"update_available\": false, \"reconvert\": true")
+        // Qwen is quantized on the device, installed at the catalog's version by an older importer:
+        // converting it again downloads what the runtime counts (`reconvert_bytes`)
+        val marked = SOURCES_CATALOG.replaceFirst("\"convert\": {\"type\": \"keep\"},", "\"convert\": {\"type\": \"Q4_K_M\"},")
+            .replaceFirst(
+                "\"installed\": false, \"update_available\": false",
+                "\"installed\": true, \"installed_version\": 1, \"update_available\": false, \"reconvert\": true, \"reconvert_bytes\": 520000000",
+            )
         val here = SourcesUiRuntime().apply { installedNow += InstalledModel("qwen3-0.6b", "1", 600_000_000, false) }
         val asked = CopyOnWriteArrayList<EnsureOptions>()
         val runtime = object : MeshClient by here {
