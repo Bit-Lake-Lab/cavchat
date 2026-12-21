@@ -565,6 +565,8 @@ object ServeRequests {
         r.presencePenalty?.let { put("presence_penalty", it) }
         r.frequencyPenalty?.let { put("frequency_penalty", it) }
         r.repeatLastN?.let { put("repeat_last_n", it) }
+        // left out, serve ends the thoughts in time for an answer (0.9.16 on)
+        r.reasoningBudget?.let { put("reasoning_budget", it) }
         r.maxTokens?.let { put("max_tokens", it) }
         r.seed?.let { put("seed", it) }
         if (r.stop.isNotEmpty()) putJsonArray("stop") { r.stop.forEach { add(it) } }

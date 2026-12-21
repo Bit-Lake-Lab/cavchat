@@ -166,6 +166,8 @@ data class ChatRequest(
     val presencePenalty: Float? = null,
     val frequencyPenalty: Float? = null,
     val repeatLastN: Int? = null,
+    /** The most tokens a thinking model thinks before it answers; null: the catalog entry's, else the engine's. */
+    val reasoningBudget: Int? = null,
 )
 
 data class ChatMessage(

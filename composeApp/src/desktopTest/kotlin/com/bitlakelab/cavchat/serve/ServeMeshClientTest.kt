@@ -192,7 +192,7 @@ class ServeMeshClientTest {
             ),
             tools = listOf(ToolSpec("get_weather", "The weather", """{"type":"object","properties":{"city":{"type":"string"}}}""")),
             temperature = 0.5f, topK = 20, maxTokens = 64, reasoning = true,
-            repetitionPenalty = 1.05f, repeatLastN = 64,
+            repetitionPenalty = 1.05f, repeatLastN = 64, reasoningBudget = 512,
         )
         val events = client.chatStream("gemma-4-e4b-it", request).toList()
         assertEquals("Hello there", events.filterIsInstance<ChatEvent.Delta>().joinToString("") { it.text })
@@ -215,6 +215,7 @@ class ServeMeshClientTest {
         // a penalty left out is the catalog entry's, which serve applies
         assertEquals(null, sent["presence_penalty"])
         assertEquals(null, sent["frequency_penalty"])
+        assertEquals(512, sent["reasoning_budget"]!!.jsonPrimitive.content.toInt())
         assertEquals("true", sent["chat_template_kwargs"]!!.jsonObject["enable_thinking"]!!.jsonPrimitive.content)
         val messages = sent["messages"]!!.jsonArray.map { it.jsonObject }
         assertEquals(listOf("system", "user", "assistant", "tool"), messages.map { it["role"]!!.jsonPrimitive.content })
