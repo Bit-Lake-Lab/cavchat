@@ -2,6 +2,7 @@ package com.bitlakelab.cavchat.serve
 
 import com.bitlakelab.cavchat.catalog.parseCatalog
 import com.bitlakelab.cavchat.engine.EnsureArgs
+import com.bitlakelab.cavchat.engine.InstallErrors
 import com.bitlakelab.cavchat.engine.InstallFailure
 import com.bitlakelab.cavchat.engine.RuntimeEvent
 import com.bitlakelab.cavchat.engine.serve.LaunchedServe
@@ -118,6 +119,16 @@ class ServeMeshClientTest {
         assertEquals(listOf("convert", "convert"), events.filterIsInstance<EnsureEvent.Progress>().map { it.phase })
         assertEquals("v1", (events.last() as EnsureEvent.Ready).manifestId)
 
+        // a quantizing conversion downloads its version's sources again first: both steps show
+        serve.pullEvents = listOf(
+            "progress" to """{"phase":"downloading","bytes_done":50,"bytes_total":100}""",
+            "progress" to """{"phase":"converting","bytes_done":100,"bytes_total":100}""",
+            "done" to """{"model":"qwen3.5-4b","version":"v1"}""",
+        )
+        val quantizing = client.ensure("qwen3.5-4b", EnsureOptions(engineArgs = mapOf(EnsureArgs.RECONVERT to "1"))).toList()
+        assertEquals(listOf("fetch", "convert"), quantizing.filterIsInstance<EnsureEvent.Progress>().map { it.phase })
+        assertEquals("v1", (quantizing.last() as EnsureEvent.Ready).manifestId)
+
         // an update installs the catalog's version, converted as it installs: a plain pull
         serve.pullEvents = listOf("done" to """{"model":"qwen3.5-4b","version":"v2"}""")
         client.ensure("qwen3.5-4b", EnsureOptions(engineArgs = mapOf(EnsureArgs.UPDATE to "1", EnsureArgs.RECONVERT to "1"))).toList()
@@ -221,6 +232,9 @@ class ServeMeshClientTest {
         assertEquals("model_not_installed", assertFailsWith<CavsMeshException> { client.chat("m", ChatRequest(listOf(ChatMessage.user("hi")))) }.code)
         serve.chatError = 400 to """{"error":{"message":"too long","type":"invalid_request_error","code":"context_length_exceeded"}}"""
         assertEquals("context_length_exceeded", assertFailsWith<CavsMeshException> { client.chat("m", ChatRequest(listOf(ChatMessage.user("hi")))) }.code)
+        // a copy older than its entry's importer_min does not load until it is converted again
+        serve.chatError = 409 to """{"error":{"code":"MESH-E-RECONVERT","type":"invalid_request_error","message":"m was converted by importer 1; it needs 2: pull it with `reconvert` first"}}"""
+        assertEquals(InstallErrors.RECONVERT, assertFailsWith<CavsMeshException> { client.chat("m", ChatRequest(listOf(ChatMessage.user("hi")))) }.code)
     }
 
     @Test

@@ -77,13 +77,15 @@ private val RECONVERT_CATALOG = """
 /**
  * A runtime with importer 2 that passes on [catalog], with both models installed at version 1. An
  * ensure with [EnsureArgs.RECONVERT] converts again (phase `convert`, nothing downloaded) at the
- * version installed. With [refuseLoad], a chat on Qwen3 fails `MESH-E-RECONVERT` until it was
- * converted again ([always]: even after).
+ * version installed; a [quantizing] conversion downloads its version's sources again first. With
+ * [refuseLoad], a chat on Qwen3 fails `MESH-E-RECONVERT` until it was converted again ([always]:
+ * even after).
  */
 private class ReconvertRuntime(
     private val catalog: String = RECONVERT_CATALOG,
     private val refuseLoad: Boolean = false,
     private val always: Boolean = false,
+    private val quantizing: Boolean = false,
 ) : MeshClient by FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1) {
     private val demo = FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1)
     val info = RuntimeInfo(setOf("sources", "range-install", "ollama-tensors", "ollama-quant"), importer = 2)
@@ -104,6 +106,12 @@ private class ReconvertRuntime(
         ensured += model to options
         if (EnsureArgs.RECONVERT in options.engineArgs) {
             // a conversion takes a while: the app sees each step
+            if (quantizing) {
+                emit(EnsureEvent.Progress("download", 0, 522_640_096))
+                delay(10)
+                emit(EnsureEvent.Progress("download", 522_640_096, 522_640_096))
+                delay(10)
+            }
             emit(EnsureEvent.Progress("convert", 0, 522_640_096))
             delay(10)
             emit(EnsureEvent.Progress("convert", 522_640_096, 522_640_096))
@@ -185,6 +193,26 @@ class ReconvertTest {
         assertEquals(setOf("qwen3-0.6b"), app.catalog.runtimeUpdates.value)
         app.models.prepare(qwen).toList()
         assertFalse(EnsureArgs.RECONVERT in runtime.ensured.last().second.engineArgs)
+    }
+
+    @Test
+    fun aQuantizingConversionShowsItsDownloadThenTheConversion() = runTest {
+        val runtime = ReconvertRuntime(quantizing = true)
+        val app = TestApp(backgroundScope, catalogJson = RECONVERT_CATALOG, runtime = { runtime }).start()
+        app.models.runtime.first { it.sources }
+        app.catalog.refresh()
+        val qwen = app.catalog.entry("qwen3-0.6b")!!
+        app.models.status.first { it["qwen3-0.6b"] is ModelStatus.Installed }
+        val phases = mutableListOf<String>()
+        backgroundScope.launch {
+            app.models.status.collect { s -> (s["qwen3-0.6b"] as? ModelStatus.Downloading)?.phase?.let { if (phases.lastOrNull() != it) phases += it } }
+        }
+        testScheduler.runCurrent()
+        app.models.prepare(qwen).toList()
+        assertEquals(listOf("fetch", "convert"), phases)
+        app.models.status.first { it["qwen3-0.6b"] is ModelStatus.Installed }
+        assertFalse(app.models.needsReconvert(qwen))
+        assertTrue(runtime.ensured.single().second.engineArgs.containsKey(EnsureArgs.RECONVERT))
     }
 
     @Test
