@@ -140,6 +140,11 @@ class SourcesCatalogTest {
         assertEquals(64, config.repeatLastN)
         assertNull(config.presencePenalty)
         assertNull(config.frequencyPenalty)
+        // the user cannot change them, so the chat leaves them to the runtime, which applies the entry's
+        val asked = com.bitlakelab.cavchat.feature.chat.ChatRequests.request(emptyList(), config, session = null)
+        assertNull(asked.repetitionPenalty)
+        assertNull(asked.repeatLastN)
+        assertEquals(4096, asked.maxTokens)
         // an entry that does not say keeps the app's own length and the runtime's penalties
         val qwen = c.models.single { it.id == "qwen3-0.6b" }
         assertNull(qwen.defaults.maxTokens)

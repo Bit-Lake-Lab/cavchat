@@ -161,6 +161,11 @@ data class ChatRequest(
     val session: String? = null,
     val reasoning: Boolean = false,
     val minP: Float? = null,
+    /** Penalties left null are the catalog entry's (its `sampling`), else none. */
+    val repetitionPenalty: Float? = null,
+    val presencePenalty: Float? = null,
+    val frequencyPenalty: Float? = null,
+    val repeatLastN: Int? = null,
 )
 
 data class ChatMessage(

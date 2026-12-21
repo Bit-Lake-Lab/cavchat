@@ -173,8 +173,8 @@ data class ModelDefaults(
     val devices: List<String> = emptyList(),
     /**
      * The penalties the publisher prescribes (LFM2's repetition penalty 1.05). The runtime applies
-     * the catalog entry's own when a request leaves them out, so the chat sends one only once its
-     * request can carry it.
+     * the catalog entry's own when a request leaves them out, as the chat does while the user
+     * cannot change them.
      */
     val repetitionPenalty: Float? = null,
     val presencePenalty: Float? = null,

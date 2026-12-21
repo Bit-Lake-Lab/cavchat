@@ -107,6 +107,8 @@ class RealServeTest {
                 println("device: ${client.deviceInfo()}")
 
                 val entry = catalog.models.first { it.model == model }
+                // every question is asked and every answer checked before the test fails
+                val problems = mutableListOf<String>()
                 if (System.getenv("CAVCHAT_TEST_THINKING") == "1") {
                     val config = com.bitlakelab.cavchat.settings.SettingsRepository.defaultConfig(entry)
                         .copy(thinking = entry.has(com.bitlakelab.cavchat.catalog.Capability.THINKING))
@@ -115,15 +117,17 @@ class RealServeTest {
                     for ((question, expected) in questions) {
                         val asked = com.bitlakelab.cavchat.feature.chat.ChatRequests.request(listOf(ChatMessage.user(question)), config, session = null)
                         val reply = (withTimeout(600_000) { client.chatStream(model, asked).toList() }.last() as ChatEvent.Done).response
-                        println("thoughts: ${reply.reasoning?.trim()?.take(200)}")
-                        println("answer: ${reply.text.trim()} (${reply.finishReason}, ${reply.completionTokens} tokens)")
-                        assertTrue(!reply.reasoning.isNullOrBlank(), "no thoughts apart from the answer")
-                        assertTrue(reply.finishReason != "length", "out of tokens at ${config.maxTokens}: ${reply.text}")
-                        assertTrue(reply.text.isNotBlank(), "an answer besides the thoughts")
+                        val thoughts = reply.reasoning.orEmpty().trim()
+                        println("thoughts: ${thoughts.take(200).replace('\n', ' ')} … ${thoughts.takeLast(200).replace('\n', ' ')}")
+                        println("answer: ${reply.text.trim().replace('\n', ' ')} (${reply.finishReason}, ${reply.completionTokens} tokens)")
                         val tags = listOf("<think>", "</think>", "<|channel|>", "<|start_think|>")
-                        assertTrue(tags.none { it in reply.text }, "thinking tags in the answer: ${reply.text}")
-                        assertTrue(tags.none { it in reply.reasoning!! }, "thinking tags in the thoughts")
-                        expected?.let { assertTrue(it in reply.text, reply.text) }
+                        fun check(ok: Boolean, what: String) { if (!ok) problems += "$question: $what" }
+                        check(thoughts.isNotEmpty(), "no thoughts apart from the answer")
+                        check(reply.finishReason != "length", "out of tokens at ${config.maxTokens}")
+                        check(reply.text.isNotBlank(), "no answer besides the thoughts")
+                        check(tags.none { it in reply.text }, "thinking tags in the answer: ${reply.text}")
+                        check(tags.none { it in thoughts }, "thinking tags in the thoughts")
+                        expected?.let { check(it in reply.text, "no $it in: ${reply.text}") }
                     }
                 }
                 if (System.getenv("CAVCHAT_TEST_TOOLS") == "1") {
@@ -143,6 +147,7 @@ class RealServeTest {
                     val city = kotlinx.serialization.json.Json.parseToJsonElement(call.argumentsJson)
                     assertTrue("paris" in city.toString().lowercase(), call.argumentsJson)
                 }
+                assertTrue(problems.isEmpty(), problems.joinToString("\n"))
 
                 client.remove(model)
                 assertTrue(client.installed().none { it.model == model })
