@@ -199,7 +199,7 @@ class SdkMeshClient(
                 null
             }
             if (v5 != null) {
-                info = RuntimeInfo(setOf(RuntimeInfo.SOURCES), importerIn(v5))
+                info = RuntimeInfo(featuresIn(v5) + RuntimeInfo.SOURCES, importerIn(v5))
                 return v5
             }
         }
@@ -251,6 +251,13 @@ class SdkMeshClient(
 }
 
 /** The runtime's importer version, beside the catalog's models (`"importer": 1`). */
+/** The runtime's features a catalog v5 from the runtime names beside its importer (`features`). */
+internal fun featuresIn(catalog: String): Set<String> = runCatching {
+    val o = kotlinx.serialization.json.Json.parseToJsonElement(catalog) as kotlinx.serialization.json.JsonObject
+    (o["features"] as? kotlinx.serialization.json.JsonArray).orEmpty()
+        .mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content }.toSet()
+}.getOrDefault(emptySet())
+
 internal fun importerIn(catalog: String): Int? = runCatching {
     val o = kotlinx.serialization.json.Json.parseToJsonElement(catalog) as kotlinx.serialization.json.JsonObject
     (o["importer"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()

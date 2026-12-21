@@ -146,10 +146,10 @@ class SourcesPickerUiTest {
     fun aModelThatNeedsANewerRuntimeIsNotOffered() = runComposeUiTest {
         val dir = Files.createTempDirectory("cavchat-requires").toString()
         System.setProperty("cavchat.dataDir", dir)
-        // Phonon needs Ollama's per-tensor layout (`ollama-tensors`, runtime 0.9.4); this runtime is 0.9.3's
+        // Phonon's version needs a feature the runtime says it lacks
         val phonon = """
             {"id": "phonon", "name": "Phonon", "kind": "chat", "capabilities": {"text": true}, "size_bytes": 113000000,
-             "version": 1, "importer_min": 1, "requires": ["ollama-tensors"],
+             "version": 1, "importer_min": 1, "requires": ["ollama-tensors", "teleport"], "missing_features": ["teleport"],
              "sources": [{"kind": "ollama", "repository": "library/phonon", "tag": "latest", "layers": {"files": []}}],
              "convert": {"type": "keep"}, "installed": false, "update_available": false},
         """.trimIndent()
