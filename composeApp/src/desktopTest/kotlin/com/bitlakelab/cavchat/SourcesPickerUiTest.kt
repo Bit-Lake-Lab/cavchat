@@ -137,7 +137,7 @@ class SourcesPickerUiTest {
         onNodeWithTag("model-selector").performClick()
         waitUntil(timeoutMillis = 5_000) { exists("update-size-qwen3-0.6b") }
         // 641,300,000 bytes, in the units the app shows sizes in
-        assertTrue(textIn("update-size-qwen3-0.6b", "Update · downloads 611.6 MB"))
+        assertTrue(textIn("update-size-qwen3-0.6b", "Update · downloads 611.6\u00A0MB"))
         assertTrue(exists("update-qwen3-0.6b"))
         shot("sources-update-size")
     }

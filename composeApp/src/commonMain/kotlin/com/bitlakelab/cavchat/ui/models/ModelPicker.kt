@@ -408,7 +408,8 @@ private fun ModelRow(
                 if (e.sharedWithCode) Tag("Also in CavCode")
                 if (update && status is ModelStatus.Installed) {
                     Tag(
-                        if (updateBytes > 0) "Update · downloads ${formatBytes(updateBytes)}" else "Update available", strong = true,
+                        // a narrow row wraps the tag, but never inside the size ("651.7 MB")
+                        if (updateBytes > 0) "Update · downloads ${formatBytes(updateBytes).nonBreaking()}" else "Update available", strong = true,
                         modifier = Modifier.testTag("update-size-${e.id}"),
                     )
                 }
@@ -578,5 +579,8 @@ private fun Tag(text: String, strong: Boolean = false, modifier: Modifier = Modi
         contentColor = if (strong) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
     ) { Text(text, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) }
 }
+
+/** The text with its spaces made non-breaking, so a line never ends inside it. */
+private fun String.nonBreaking(): String = replace(' ', '\u00A0')
 
 private fun Double.formatGb(): String = if (this % 1.0 == 0.0) toInt().toString() else ((this * 10).toInt() / 10.0).toString()
