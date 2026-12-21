@@ -22,7 +22,7 @@
   commonTest, passed to `initKoin`).
 - **The SDK switch is one place.** `cavchat.sdk` in `gradle.properties` selects the shim, a
   composite build of `../cavs/cavs-kmp`, or the published artifacts (`composeApp/build.gradle.kts`);
-  the published cavs-kmp 0.1.15 is the default. Model references are bare names (`gemma-3-1b-it`):
+  the published cavs-kmp 0.1.16 is the default. Model references are bare names (`gemma-3-1b-it`):
   the source has no `latest` tag. Models are always ensured with the `native` engine (with
   `llama-server` on PATH, auto would pick llama.cpp, which does not run Gemma 4 with its towers).
   A catalog that changes an entry's model reference (a new version) makes the open screens load
@@ -83,7 +83,12 @@
   `download_bytes` when the version installed is the catalog's; otherwise no size is shown.
   `prepare` refuses to start such a conversion unless the user asked for it. A pull that
   kept the installed version keeps that version's update offered. On phones the same check
-  runs before the SDK's `ensure`, which converts again by itself.
+  runs before the SDK's `ensure`, which converts again by itself. The SDK (cavs-kmp 0.1.16)
+  cannot refuse: when the app's catalog is older than the runtime's view of a copy, `ensure`
+  converts it again without asking, and downloads first for a quantized or per-tensor model.
+  Two runtime changes close this, and the phone path takes whichever ships: an `ensure` option
+  that refuses with `MESH-E-RECONVERT`, or a `reconvert_bytes` field in the catalog (`0` means
+  it converts from the store, so it starts by itself).
 - **Capabilities gate features.** A catalog entry lists `tasks` and `capabilities` (`text`,
   `image`, `audio`, `tools`, `thinking`, `embed`, `embed_image`, `transcribe`, `speak`,
   `segment`). A feature shows its full UI and says "not supported by this model yet" until a

@@ -148,14 +148,14 @@ adb -s <device> shell "am start -a android.intent.action.VIEW -d 'cavchat://open
 ### SDK modes
 
 `gradle.properties` `cavchat.sdk` says where the cavs-kmp SDK comes from (override with `-Pcavchat.sdk=…`).
-The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.15` (CAVS Mesh
-0.9.7, 02bc8c3: models from the backend's catalog, downloaded from their publishers and converted
+The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.16` (CAVS Mesh
+0.9.8, 57a7854: models from the backend's catalog, downloaded from their publishers and converted
 on the device, an installed model loaded at its version until the app asks for an update, an
 update fetching only what the device lacks (the catalog's index) and saying how much beforehand
 (`update_bytes`), one install of a model at a time, the runtime's features and what a catalog
 version lacks of them (`missing_features`), Ollama's per-tensor and MLX-quantized models, LLaVA
 and moondream images, Mistral 3's text, Molmo 3 and granite3.2-vision with images, importer 2
-(Ollama's NVFP4 kept as NVFP4), a model converted by an older importer than its catalog entry
+(Ollama's NVFP4 kept as NVFP4, its NVFP4 versions installed), a model converted by an older importer than its catalog entry
 needs converted again at its version (`reconvert`); tool calls in the formats of Gemma, Qwen,
 Llama, Mistral and DeepSeek; Gemma 3 and Gemma 3n vision; Gemma 4 with its vision and audio towers, the vision tower on the GPU, Metal weights
 read from the model files rather than copied, Android GPUs whose faults no longer bring the
@@ -192,7 +192,7 @@ is downloaded or removed for both, and each app shows the other's downloads as t
 - The packaged app carries the binary for its OS, pinned in `composeApp/mesh.json`; the build
   (`prepareMeshBinary`) takes it from `-Pcavchat.mesh.dist` (default
   `/Volumes/Data/cavcode-dist/mesh`, `<commit>/<target>/cavs-mesh`), checks its sha256 and puts it
-  in the app's resources (pinned now: CAVS Mesh 0.9.7, `02bc8c3`, importer 2, features `sources`,
+  in the app's resources (pinned now: CAVS Mesh 0.9.9, `4d5604f`, importer 2, features `sources`,
   `range-install`, `ollama-tensors`, `ollama-quant`). `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a
   binary (and `CAVCHAT_MESH_API` to its API level).
 - Tools › ESP32 carries `cav-esp32`, the firmware it installs and the ESP32 models, pinned in
