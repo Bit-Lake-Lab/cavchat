@@ -13,7 +13,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
 /*
- * What `iag-esp32 --json` writes, one object per line (iagallery-esp32 docs/APP.md, contract 1).
+ * What `cav-esp32 --json` writes, one object per line (cav-esp32 docs/APP.md, contract 1).
  * A reader ignores the fields and events it does not know.
  */
 

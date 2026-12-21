@@ -11,26 +11,26 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
 
 /**
- * What the desktop app carries for Tools › ESP32 (iagallery-esp32 docs/APP.md "What the app
+ * What the desktop app carries for Tools › ESP32 (cav-esp32 docs/APP.md "What the app
  * ships"), put in its resources (`compose.application.resources.dir`) by the build from
  * `composeApp/esp32.json`:
  *
  * ```
  * esp32/
- *   iag-esp32 (.exe)   the tool, run only from a private copy that hashes to BuildConfig.ESP32_SHA256
+ *   cav-esp32 (.exe)   the tool, run only from a private copy that hashes to BuildConfig.ESP32_SHA256
  *   firmware/          what `flash` installs (firmware.json says its version)
  *   models/            the ESP32 hub's static copy, passed as `--hub`
  * ```
  *
  * A debug build ([DesktopBuildConfig.DEBUG]) can use another folder laid out the same way, or as
- * the tool's dist (`<commit>/<target>/iag-esp32`, `<commit>/firmware`, `<commit>/models`), named by
+ * the tool's dist (`<commit>/<target>/cav-esp32`, `<commit>/firmware`, `<commit>/models`), named by
  * `CAVCHAT_ESP32_DIR`; its tool is checked against `CAVCHAT_ESP32_SHA256` when that is set.
  */
 object BundledEsp32 {
     const val DIR = "esp32"
 
     fun fileName(osName: String = System.getProperty("os.name").orEmpty()) =
-        if (osName.startsWith("Windows")) "iag-esp32.exe" else "iag-esp32"
+        if (osName.startsWith("Windows")) "cav-esp32.exe" else "cav-esp32"
 
     fun host(osName: String = System.getProperty("os.name").orEmpty()) = when {
         osName.startsWith("Mac") -> HostOs.Mac
@@ -100,11 +100,11 @@ object BundledEsp32 {
     )
 
     /** The folder under the spare folder that holds the copy that runs. */
-    internal const val RUN_DIR = "iag-esp32-run"
+    internal const val RUN_DIR = "cav-esp32-run"
 }
 
 /**
- * Runs `iag-esp32` as a process: stdout lines to the wizard, stderr kept for "Show details". The
+ * Runs `cav-esp32` as a process: stdout lines to the wizard, stderr kept for "Show details". The
  * tool is resolved at the first command ([tool], a checked private copy) and kept.
  */
 class ProcessEsp32Runner(private val tool: () -> File) : Esp32Runner {

@@ -148,7 +148,7 @@ data class Esp32State(
 
 /**
  * Tools › ESP32: a board found on USB, the system installed or updated, a model added and tried,
- * through `iag-esp32 --json`. One command at a time on the port; only `ports` runs beside them
+ * through `cav-esp32 --json`. One command at a time on the port; only `ports` runs beside them
  * (it opens nothing), every [pollMs] while the screen is shown. It lives as long as the app: an
  * install goes on while the user is elsewhere.
  */

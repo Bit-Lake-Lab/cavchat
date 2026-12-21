@@ -240,9 +240,9 @@ computer's side:
   (`ImportCommand.explain`) with `import`'s stderr behind "Show details". Converted models are
   not added to the chat's model list.
 
-**ESP32** (`tools/esp32`). The board is driven through `iag-esp32 --json`, the tool the app ships,
-exactly as its contract says (iagallery-esp32
-[`docs/APP.md`](https://github.com/orelvis15/iagallery-esp32/blob/main/docs/APP.md), contract 1):
+**ESP32** (`tools/esp32`). The board is driven through `cav-esp32 --json`, the tool the app ships,
+exactly as its contract says (cav-esp32
+[`docs/APP.md`](https://github.com/orelvis15/cav-esp32/blob/main/docs/APP.md), contract 1):
 NDJSON events on stdout (`Esp32Json`; unknown fields and events are ignored), stderr kept for
 "Show details", an `error` event and a non-zero exit when a command fails.
 
@@ -276,11 +276,11 @@ NDJSON events on stdout (`Esp32Json`; unknown fields and events are ignored), st
   flash first (`erase-flash --yes`), `CAVCHAT_ESP32_SHOTS=<dir>` keeps a picture of each state, and
   `CAVCHAT_ESP32_WIFI_SSID` / `CAVCHAT_ESP32_WIFI_PASSWORD` make the UI test join that network
   through the Wi-Fi sheet.
-- Bundling: `composeApp/esp32.json` (iag-esp32 0.2.2, `c926ad3`) pins the tool per target, the firmware files and the ESP32
+- Bundling: `composeApp/esp32.json` (cav-esp32 0.2.3, `91359db`) pins the tool per target, the firmware files and the ESP32
   hub's static copy, with sha256 and size (copied verbatim from `<dist>/<commit>/esp32.json`).
   `prepareEsp32Desktop` takes them from `-Pcavchat.esp32.dist` (default
   `/Volumes/Data/cavcode-dist/esp32`), checks them and lays them out in the app's resources as
-  the contract's `esp32/` (`iag-esp32`, `firmware/`, `models/`); without a pin it lays out
+  the contract's `esp32/` (`cav-esp32`, `firmware/`, `models/`); without a pin it lays out
   nothing and the ESP32 card says the tool isn't in this build. `BuildConfig.ESP32_SHA256` is
   the tool's hash for this OS: `BundledEsp32` runs a private copy that hashes to it (as
   `BundledP2p` does), and packaging fails if it changes the tool's bytes. A debug build can use
