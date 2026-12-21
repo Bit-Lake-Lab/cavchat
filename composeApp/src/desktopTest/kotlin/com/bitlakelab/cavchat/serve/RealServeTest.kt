@@ -93,11 +93,15 @@ class RealServeTest {
                 events.await()
                 assertTrue(client.installed().any { it.model == model })
 
-                val stream = withTimeout(120_000) {
-                    client.chatStream(model, ChatRequest(listOf(ChatMessage.user("Say hello in one short sentence.")), maxTokens = 32)).toList()
-                }
+                // a model checked for its thoughts or its tools may think first, spending tokens on
+                // its thoughts before it answers
+                val thinks = System.getenv("CAVCHAT_TEST_THINKING") == "1" || System.getenv("CAVCHAT_TEST_TOOLS") == "1"
+                val hello = ChatRequest(listOf(ChatMessage.user("Say hello in one short sentence.")), maxTokens = if (thinks) 1024 else 32)
+                val helloWithin = if (thinks) 300_000L else 120_000L
+                val stream = withTimeout(helloWithin) { client.chatStream(model, hello).toList() }
                 val done = stream.last() as ChatEvent.Done
                 println("answer: ${done.response.text.trim()} (${done.response.completionTokens} tokens)")
+                done.response.reasoning?.takeIf { it.isNotBlank() }?.let { println("first thoughts: ${it.trim().take(160)}") }
                 assertTrue(done.response.text.isNotBlank())
                 println("device: ${client.deviceInfo()}")
 
@@ -144,9 +148,7 @@ class RealServeTest {
                     val repulled = withTimeout(300_000) { client.ensure(model).toList() }
                     println("installed again: ${repulled.filterIsInstance<EnsureEvent.Progress>().map { it.phase }.distinct()} in ${again.elapsedNow()}")
                     assertTrue(repulled.last() is EnsureEvent.Ready)
-                    val answer = withTimeout(120_000) {
-                        client.chatStream(model, ChatRequest(listOf(ChatMessage.user("Say hello in one short sentence.")), maxTokens = 32)).toList()
-                    }.last() as ChatEvent.Done
+                    val answer = withTimeout(helloWithin) { client.chatStream(model, hello).toList() }.last() as ChatEvent.Done
                     println("answer again: ${answer.response.text.trim()}")
                     assertTrue(answer.response.text.isNotBlank())
                     client.remove(model)
