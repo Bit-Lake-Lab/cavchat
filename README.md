@@ -148,8 +148,8 @@ adb -s <device> shell "am start -a android.intent.action.VIEW -d 'cavchat://open
 ### SDK modes
 
 `gradle.properties` `cavchat.sdk` says where the cavs-kmp SDK comes from (override with `-Pcavchat.sdk=…`).
-The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.25` (CAVS Mesh
-0.9.17, 68ba758: models from the backend's catalog, downloaded from their publishers and converted
+The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.26` (CAVS Mesh
+0.9.18, 8d6a175: models from the backend's catalog, downloaded from their publishers and converted
 on the device, an installed model loaded at its version until the app asks for an update, an
 update fetching only what the device lacks (the catalog's index) and saying how much beforehand
 (`update_bytes`), one install of a model at a time, the runtime's features and what a catalog

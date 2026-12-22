@@ -22,7 +22,7 @@
   commonTest, passed to `initKoin`).
 - **The SDK switch is one place.** `cavchat.sdk` in `gradle.properties` selects the shim, a
   composite build of `../cavs/cavs-kmp`, or the published artifacts (`composeApp/build.gradle.kts`);
-  the published cavs-kmp 0.1.25 is the default. Model references are bare names (`gemma-3-1b-it`):
+  the published cavs-kmp 0.1.26 is the default. Model references are bare names (`gemma-3-1b-it`):
   the source has no `latest` tag. Models are always ensured with the `native` engine (with
   `llama-server` on PATH, auto would pick llama.cpp, which does not run Gemma 4 with its towers).
   A catalog that changes an entry's model reference (a new version) makes the open screens load
