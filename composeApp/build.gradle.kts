@@ -17,7 +17,7 @@ val appVersion = "0.1.0"
 // Where the cavs-kmp SDK comes from: gradle.properties `cavchat.sdk` (shim | composite | maven).
 // This is the only place that changes when the SDK does.
 val sdkMode = providers.gradleProperty("cavchat.sdk").getOrElse("shim")
-val sdkVersion = providers.gradleProperty("cavchat.sdk.version").getOrElse("0.1.26")
+val sdkVersion = providers.gradleProperty("cavchat.sdk.version").getOrElse("0.1.27")
 
 /**
  * What the build tells the app's code, as constants of `com.bitlakelab.cavchat.BuildConfig`
