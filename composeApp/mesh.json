@@ -1,6 +1,6 @@
 {
-  "version": "0.9.17",
-  "commit": "68ba758",
+  "version": "0.9.18",
+  "commit": "8d6a175",
   "api": 1,
   "features": [
     "sources",
@@ -13,28 +13,28 @@
   "targets": {
     "darwin-arm64": {
       "file": "darwin-arm64/cavs-mesh",
-      "sha256": "84f3bb84bc2c489922102ebad46c5f7e9f6055f08bd4d7e7840684ddfcb8e433",
-      "size": 62718528
+      "sha256": "a761650e1b3b351bacd2e893bec1cf238cbfae9708785928a6f3b168a3c7bb6d",
+      "size": 62864048
     },
     "darwin-x64": {
       "file": "darwin-x64/cavs-mesh",
-      "sha256": "42d2c553c018a8bc880c5a6ccc8ee4664fe93effaae1c4ef9a4063a4e4146ca8",
-      "size": 69418216
+      "sha256": "fc8bf25beef7644cb24895b67ae971dc9f6ba13685b28b97b6ba8d536f9028fe",
+      "size": 69610760
     },
     "linux-arm64": {
       "file": "linux-arm64/cavs-mesh",
-      "sha256": "728572836151a4272bf1184e381a0c09705ab43bf60880888a8e8d4e63089333",
-      "size": 55475352
+      "sha256": "f899873c0b04aa68626ec70d7e5fc7bbcb8d93f783271c606f485a82ae6a0d8d",
+      "size": 55667032
     },
     "linux-x64": {
       "file": "linux-x64/cavs-mesh",
-      "sha256": "406508a760b90de33fce7e538e25a91cefe81189be49b7383b27e38d7df04a4b",
-      "size": 64142384
+      "sha256": "8445a5f00b7d7bd0ef1eea182558898f60433427c714be8c9f3aba6e0630e4bc",
+      "size": 64367600
     },
     "windows-x64": {
       "file": "windows-x64/cavs-mesh.exe",
-      "sha256": "bf159f1d2d5c69eb9449269cb676954dd947be938a840e8fe011b832c2b51116",
-      "size": 107704320
+      "sha256": "a4de1133a16f657a4df13446c5401904fb186bf91cbdea72177eddcbf73d078d",
+      "size": 107934720
     }
   }
 }
