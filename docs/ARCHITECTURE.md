@@ -262,7 +262,7 @@ computer's side:
 
 **ESP32** (`tools/esp32`). The board is driven through `cav-esp32 --json`, the tool the app ships,
 exactly as its contract says (cav-esp32
-[`docs/APP.md`](https://github.com/orelvis15/cav-esp32/blob/main/docs/APP.md), contract 1):
+[`docs/APP.md`](https://github.com/Bit-Lake-Lab/cav-esp32/blob/main/docs/APP.md), contract 1):
 NDJSON events on stdout (`Esp32Json`; unknown fields and events are ignored), stderr kept for
 "Show details", an `error` event and a non-zero exit when a command fails.
 

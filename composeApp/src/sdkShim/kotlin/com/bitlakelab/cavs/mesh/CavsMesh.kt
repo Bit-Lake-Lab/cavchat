@@ -2,7 +2,7 @@ package com.bitlakelab.cavs.mesh
 
 import kotlinx.coroutines.flow.Flow
 
-// A stand-in for the cavs-kmp SDK (orelvis15/cavs-kmp docs/API.md §2) used while the SDK is not
+// A stand-in for the cavs-kmp SDK (Bit-Lake-Lab/cavs-kmp docs/API.md §2) used while the SDK is not
 // available to this build (gradle.properties `cavchat.sdk=shim`). It has the SDK's types and
 // signatures; opening the runtime fails, so the app falls back to its demo engine.
 // Build with `-Pcavchat.sdk=composite` or `-Pcavchat.sdk=maven` to use the real SDK instead.
