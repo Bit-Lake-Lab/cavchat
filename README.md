@@ -365,4 +365,5 @@ sends one real ticket through the form.
 
 ## Licences
 
-Code and assets ported from Google AI Edge Gallery are Apache-2.0; see [NOTICE](NOTICE).
+CavChat is free software under the Apache License 2.0: see [LICENSE](LICENSE). Code and assets ported
+from Google AI Edge Gallery are Apache-2.0 too; see [NOTICE](NOTICE).
