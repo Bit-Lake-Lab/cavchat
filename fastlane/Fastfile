@@ -5,12 +5,14 @@
 #   bundle exec fastlane android build      signed App Bundle for Google Play (composeApp/build/outputs/bundle/release)
 #   bundle exec fastlane android validate   ... and Play checks it in an edit that is never committed (dry run)
 #   bundle exec fastlane android internal   ... and up to the internal testing track, as a draft release
+#   bundle exec fastlane android production ... and up to production, fully rolled out (a draft while the app is one)
 #   bundle exec fastlane android metadata   the Play listing: texts, icon, feature graphic, screenshots
 #   bundle exec fastlane ios build          signed App Store build of the iPhone/iPad app (build/fastlane/ios)
 #   bundle exec fastlane ios beta           ... and up to TestFlight
 #   bundle exec fastlane ios release        ... and up to the App Store, for a version (submit:true sends it to review)
-#   bundle exec fastlane ios metadata       the App Store listing: texts, age rating, screenshots, price; no build
-#                                           (countries:true also sets the countries, the first time)
+#   bundle exec fastlane ios metadata       the App Store listing: texts, age rating, screenshots, price, release as
+#                                           soon as approved; no build (countries:true sets the countries, first time)
+#   bundle exec fastlane ios submit         the version being prepared to App Review, with its latest build
 #
 # Options: build_number:N (iOS; default: the next one App Store Connect takes), version:X.Y.Z (default:
 # MARKETING_VERSION in iosApp/Configuration/Config.xcconfig for builds, appVersion in composeApp/build.gradle.kts
@@ -112,7 +114,9 @@ def cavchat_listing(options)
     content_rights: "USES_THIRD_PARTY_CONTENT",
     # mainland China asks generative AI apps for a licence CavChat does not have (docs/STORES.md)
     exclude_territories: (ENV["CAVCHAT_EXCLUDE_TERRITORIES"] || "CHN").split(",").map(&:strip).reject(&:empty?),
-    territories: options[:countries] == true || options[:countries].to_s == "true"
+    territories: options[:countries] == true || options[:countries].to_s == "true",
+    # CavChat goes live as soon as Apple approves a version
+    automatic_release: true
   )
 end
 
@@ -140,7 +144,14 @@ platform :android do
                         metadata: cavchat_play_metadata, version_name: cavchat_version)
   end
 
-  desc "The Play listing (texts and pictures); needs a release in Play first (internal)"
+  desc "The App Bundle and the listing to production, fully rolled out; a draft while the app is still one in Play Console"
+  lane :production do |options|
+    code = cavchat_version_code(options)
+    bitlake_play_upload(package: cavchat_id, aab: cavchat_aab(options, code), track: "production", status: "completed",
+                        metadata: cavchat_play_metadata, version_name: cavchat_version)
+  end
+
+  desc "The Play listing (texts and pictures); needs a release in Play first"
   lane :metadata do
     bitlake_play_listing(package: cavchat_id, metadata: cavchat_play_metadata)
   end
@@ -171,5 +182,10 @@ platform :ios do
   desc "Sends the App Store listing (texts, age rating, screenshots, price; countries:true adds the countries); no build, no review"
   lane :metadata do |options|
     cavchat_listing(options)
+  end
+
+  desc "Sends the version being prepared to App Review with its latest processed build; nothing is built"
+  lane :submit do |options|
+    bitlake_submit(app_identifier: cavchat_id, platform: "ios", version: options[:version] || cavchat_version)
   end
 end

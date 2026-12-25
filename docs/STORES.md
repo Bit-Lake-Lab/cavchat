@@ -13,7 +13,7 @@ Items marked **Decision** are the publisher's to make; the recommendation is giv
 | | Where |
 |---|---|
 | Release build, Android | `bundle exec fastlane android build`: a signed App Bundle, `composeApp/build/outputs/bundle/release/composeApp-release.aab`, checked against the upload key's certificate (SHA-256 `90:3F:E0:A6:…:EE:69:21`, in `fastlane/Fastfile`). About 70 MB; a phone downloads 43–45 MB of it (bundletool `get-size total`), far under Play's 200 MB. Version 0.1.0, version code 1 (the next one Play takes, from then on). |
-| Release build, iOS | `bundle exec fastlane ios build`: `build/fastlane/ios/CavChat.ipa`. Blocked until the App ID has the Increased Memory Limit capability (step A2 below). |
+| Release build, iOS | `bundle exec fastlane ios build`: `build/fastlane/ios/CavChat.ipa`, signed with a profile that has the Increased Memory Limit capability (step A2 below). |
 | Signing | Android: the upload keystore stays in BitLake Lab's credentials repo; Gradle reads its path and password from `cavchat.android.keystore` / `cavchat.android.keystorePassword` or `CAVCHAT_ANDROID_KEYSTORE` / `CAVCHAT_ANDROID_UPLOAD_PASSWORD`, which fastlane sets. Without them the release build is unsigned. iOS: the shared stores setup (certificate and profile from App Store Connect). |
 | Listing texts | `fastlane/metadata/android/<en-US,es-ES>` (title, short and full description, release notes) and `fastlane/metadata/ios/<en-US,es-ES>` (name, subtitle, promotional text, description, keywords, URLs, release notes; es-ES also fills es-MX), categories and copyright in `fastlane/metadata/ios`. |
 | Pictures | `fastlane/store/google-play`: icon (512 px), feature graphic (1024×500, en and es), phone screenshots (en and es). `fastlane/store/app-store/screenshots`: iPhone 6.9" and iPad 13" (en and es). Taken from the real app. |
@@ -28,11 +28,15 @@ The lanes (`fastlane/Fastfile`):
 bundle exec fastlane android build      # signed App Bundle
 bundle exec fastlane android validate   # dry run: Play checks the bundle and listing in an edit never committed
 bundle exec fastlane android internal   # bundle + listing to the internal testing track, as a draft release
+bundle exec fastlane android production # bundle + listing to production, fully rolled out (a draft while the
+                                        # app is still a draft in Play Console)
 bundle exec fastlane android metadata   # the Play listing alone (needs a release in Play first)
 bundle exec fastlane ios build          # signed .ipa
 bundle exec fastlane ios beta           # ... to TestFlight
-bundle exec fastlane ios metadata       # App Store listing, age rating, review notes, price, countries; no build
+bundle exec fastlane ios metadata       # App Store listing, age rating, review notes, price, release as soon as
+                                        # approved; no build (countries:true sets the countries, the first time)
 bundle exec fastlane ios release        # build to the App Store version (submit:true also sends it to review)
+bundle exec fastlane ios submit         # the version being prepared to App Review, with its latest build
 ```
 
 ## Manual steps, in order
@@ -41,8 +45,11 @@ bundle exec fastlane ios release        # build to the App Store version (submit
 
 1. **Create the app** in Play Console (All apps › Create app) with the answers in [Create app](#create-app).
 2. Leave **Play App Signing** on (Google generates and keeps the app signing key; ours is the upload key).
-3. `bundle exec fastlane android internal`: uploads the bundle and the listing to the internal track as a
-   draft. In Play Console, add testers (Testing › Internal testing › Testers) and roll the draft out.
+3. `bundle exec fastlane android production`: uploads the bundle and the listing to production. Until the
+   first release has gone through Play Console, Play only takes a draft ("Only releases with status draft may
+   be created on draft app"), so the lane leaves it as a draft. Done on 2026-12-25: production holds the
+   draft release 0.1.0 (version code 1) with its en-US and es-ES notes, and the listing (texts, icon,
+   feature graphics, phone screenshots) is in Play.
 4. **Register Play's app signing certificate in Firebase.** Google sign-in only works in apps installed
    from Play once the SHA-1 and SHA-256 of Play's app signing key are added to the Android app of
    Firebase project `cavchat-2a2ed` (`com.bitlakelab.cavchat`). They are in Play Console › Test and
@@ -50,38 +57,55 @@ bundle exec fastlane ios release        # build to the App Store version (submit
    (`generatedapks.list` gives the SHA-256; `generatedapks.download` gives an APK whose certificate has
    both), and added with the Firebase Management API (`projects.androidApps.sha.create`). The upload key's
    certificate is already registered.
+   Done on 2026-12-25 for version code 1. Play signs with a v3.0 signer for every Android version and adds a
+   v3.2 hybrid signer for Android 17 (API 37) and later; both classical certificates are in Firebase:
+   v3.0 SHA-1 `8e:2c:66:0e:48:64:6c:54:c9:ec:90:ca:d9:a5:2a:d9:ab:95:0c:67`, SHA-256
+   `4b:e6:a3:a6:cf:f3:ea:80:c9:01:50:5f:0b:f3:37:a7:9f:0b:c1:75:e0:72:11:ae:8d:28:85:9a:75:a3:ad:ae`;
+   v3.2 SHA-1 `da:94:cd:62:c1:ae:b0:9d:3d:ca:2c:25:bc:6c:d3:45:1e:ff:5a:c6`, SHA-256
+   `e5:73:50:a1:bd:e1:d8:c9:ec:ce:c5:9e:96:5c:b7:b0:51:95:b7:af:6c:00:4d:c3:26:f8:15:be:b2:40:71:65`
+   (the v3.2 post-quantum signer's ML-DSA certificate was not registered). Reading the
+   certificates of a Play-signed APK needs apksigner on JDK 24 or later (ML-DSA); keytool cannot read an
+   APK without a v1 signature.
 5. Fill in **App content** (Policy › App content) with [the answers below](#app-content): privacy policy,
    app access, ads, content rating, target audience, data safety, advertising ID, government, financial,
    health and news declarations.
 6. **Store settings** (Grow › Store presence › Store settings): category and contact details,
    [below](#store-settings). `bundle exec fastlane android metadata` resends the listing at any time.
-7. **Countries** (Test and release › Production › Countries/regions). **Decision**: recommended, every
-   country Play offers.
-8. A new personal developer account must run a closed test with at least 12 testers for 14 days before
-   production; an organisation account does not. Then promote the release to production and send it to
-   review (Publishing overview).
+7. **Countries**: decided, every country and region but mainland China. Play's API cannot set them (country
+   availability is read-only there), so in Play Console: Test and release › Production › Countries/regions ›
+   Add countries/regions › select all › Add › Save. Google Play is not offered in mainland China, so the list
+   has no China to leave out. Do the same on any closed or open testing track that is used; internal testing
+   has no country list.
+8. **First release, in Play Console** (the API cannot do it): Test and release › Production › Releases ›
+   0.1.0 › Edit release › Next › Save, then Publishing overview › Send changes for review, rolled out to 100 %.
+   Play reviews it and publishes it. Later versions go up with `bundle exec fastlane android production`
+   alone. A new personal developer account must first run a closed test with at least 12 testers for 14
+   days; an organisation account does not (Bit Lake Lab's Ascua already has a production release).
 
 ### App Store
 
 1. **A1. Create the app** in App Store Connect (Apps › + › New App) with the answers in
    [New App](#new-app).
-2. **A2. Enable Increased Memory Limit** on the App ID: developer.apple.com › Certificates, Identifiers &
+2. **A2. Enable Increased Memory Limit** on the App ID (done on 2026-12-25): developer.apple.com › Certificates, Identifiers &
    Profiles › Identifiers › `com.bitlakelab.cavchat` › Capabilities › Increased Memory Limit › Save. The
    App Store Connect API cannot turn this capability on, and the app's entitlements ask for it (large models
    need the memory), so until then `fastlane ios build` stops at the provisioning profile. After saving,
    run `bundle exec fastlane ios build` again: it makes a new profile with the capability.
 3. **A3. Export compliance** ([below](#export-compliance)): decide the answer, and with it whether the app
    is offered in France and what `ITSAppUsesNonExemptEncryption` in `iosApp/iosApp/Info.plist` says.
-4. `bundle exec fastlane ios beta`: the build to TestFlight. Test it on a device.
+4. `bundle exec fastlane ios beta` (or `release`): the build to App Store Connect. Done on 2026-12-25:
+   0.1.0 (1), processed; no TestFlight groups were set up.
 5. `bundle exec fastlane ios metadata`: texts, screenshots, age rating, review contact and notes, price
-   (free). Countries are not touched unless `countries:true` is given ([Availability](#availability));
-   otherwise they are chosen in Pricing and Availability.
+   (free), and the release type: released automatically as soon as Apple approves it. Countries are not
+   touched unless `countries:true` is given ([Availability](#availability)). Done on 2026-12-25 (en-US,
+   es-ES, es-MX), with build 1 selected on version 0.1.0.
 6. Fill in **App Privacy** (App › App Privacy) with [the answers below](#app-privacy), and publish them.
-7. On the version page: pick the build, answer the export compliance question if asked, check that the age
-   rating App Store Connect computed reads 18+ ([Age rating](#age-rating)), and in
-   Pricing and Availability turn off "Make this app available" for Mac (Apple silicon) and Apple Vision Pro
-   ([Availability](#availability)).
-8. Add for Review › Submit. Release by hand once approved (the lanes never release automatically).
+7. On the version page: check that the age rating App Store Connect computed reads 18+
+   ([Age rating](#age-rating)), and in Pricing and Availability turn off "Make this app available" for Mac
+   (Apple silicon) and Apple Vision Pro ([Availability](#availability)) before Apple approves the version,
+   since it is released as soon as it is approved.
+8. `bundle exec fastlane ios submit`: sends version 0.1.0 with its latest processed build to App Review
+   (or Add for Review › Submit in App Store Connect). Apple releases it on approval.
 
 ### Not done yet: Sign in with Apple token revocation
 
@@ -278,9 +302,15 @@ offered there.
 non-exempt encryption" on every upload. **Decision**, one of:
 
 - Recommended: set it to `true`, answer "standard algorithms" in App Store Connect, and either file the
-  ANSSI declaration (takes weeks) or leave France out of the countries until it is filed (add `FRA` to
-  `CAVCHAT_EXCLUDE_TERRITORIES` before the first `ios metadata`, or untick it in Pricing and Availability).
+  ANSSI declaration (takes weeks) or leave France out of the countries until it is filed (untick it in
+  Pricing and Availability).
 - Keep `false` only if counsel confirms the app's use qualifies as exempt.
+
+State on 2026-12-25: build 0.1.0 (1) carries `false` (read from Info.plist on upload; App Store Connect
+does not let it be changed afterwards) and the countries include France, so version 0.1.0 has not been
+sent to review yet. Keeping `false`: `bundle exec fastlane ios submit`. Changing to `true`: edit Info.plist,
+`bundle exec fastlane ios release` (build 2, selected on 0.1.0 by `ios submit`), answer the questions on
+the build in App Store Connect, untick France or upload the declaration, then `ios submit`.
 
 Google Play asks nothing beyond accepting the US export laws declaration.
 
@@ -295,10 +325,12 @@ Google Play asks nothing beyond accepting the US export laws declaration.
 ### Availability
 
 - Price: Free (sent by `ios metadata`).
-- Countries: **Decision**. Recommended: every territory but mainland China (CHN), where generative AI
-  services need a licence; France depends on [Export compliance](#export-compliance). Set them in Pricing and
-  Availability, or with `bundle exec fastlane ios metadata countries:true` (every territory but
-  `CAVCHAT_EXCLUDE_TERRITORIES`, default `CHN`; only while the app has no countries yet).
+- Countries: decided, every territory but mainland China (CHN), where generative AI services need a
+  licence, and new territories as Apple adds them. Set on 2026-12-25 through the App Store Connect API
+  (`POST /v2/appAvailabilities`: 174 territories, CHN off, `availableInNewTerritories` on). France still
+  depends on [Export compliance](#export-compliance). Later changes go in Pricing and Availability. For a
+  new app, `bundle exec fastlane ios metadata countries:true` does the same, except that deliver leaves new
+  territories off.
 - Mac (Apple silicon) and Apple Vision Pro: turn "available" off. The desktop app is distributed on its own,
   and the iPad build has not been tested on those devices.
 
