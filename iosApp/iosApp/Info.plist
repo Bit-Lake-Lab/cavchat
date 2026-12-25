@@ -24,13 +24,13 @@
 		<string>_cavcode._udp</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>CavChat records voice messages and dictation for the chat; they are processed on this device.</string>
+	<string>CavChat records voice messages and dictation for the chat. Voice messages, and dictation with a speech model you download, are processed on this device.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>CavChat takes photos you attach to a chat; they are processed on this device.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>CavChat reads the photos and videos you attach to a chat, on this device.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>CavChat turns your voice into text for dictation.</string>
+	<string>CavChat turns your voice into text with Apple&apos;s speech recognition when you dictate without a downloaded speech model.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

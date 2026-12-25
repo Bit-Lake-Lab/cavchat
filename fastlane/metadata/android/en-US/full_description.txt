@@ -1,0 +1,34 @@
+CavChat runs open-weight AI models, such as Gemma and Qwen, right on your phone or tablet. Your prompts, files and answers stay on the device: there is no server in the loop to log or bill your requests. No API keys, no subscription, and no account required.
+
+WHY LOCAL
+• Private by design: what you ask and what the model answers is processed and kept on your device.
+• Works offline: once a model is downloaded, the chat and its attachments work with no connection, airplane mode included.
+• Free, with no metering: your device does the work, so there are no tokens to buy.
+• No analytics, advertising or crash-reporting SDKs in the app.
+
+A CHAT THAT ADAPTS TO THE MODEL
+• Chats and history: start a new chat, search your conversations, rename, pin or delete any of them. Everything is kept on the device.
+• One model picker: search the catalog, filter by what a model can do and keep your favourites first. Download, update or remove models in the same place, and see which ones fit your device's memory.
+• Attach what the model takes: photos and images, videos, voice messages and audio files with the models that support them, and text files with any model.
+• Voice in and out: dictate with a speech model on the device or with your system's own recognition, and have answers read aloud.
+• Think: reasoning models get a Think switch, and their thinking stays folded with the answer, ready to open.
+• Skills: turn skills on or off, or add your own from a SKILL.md file, a folder, a zip or a link. Models that call tools use the enabled ones by themselves, and "/" picks one for the next message. Skills that look things up online use the network.
+• CPU or GPU: set Auto, CPU or GPU for each model. If the GPU can't load a model, CavChat moves it to the CPU.
+
+PICK A MODEL, THEN CHAT
+1. Install CavChat.
+2. Choose an open-weight model, or the one recommended for your device, and download it once, straight to the device. Models take from a few hundred megabytes to several gigabytes.
+3. Chat, attach files and use skills. The model answers on the device, online or not.
+
+AN ACCOUNT THAT KNOWS ALMOST NOTHING
+Signing in is optional. Sign in with Google or Apple to see the devices where you use CavChat and sign any of them out, and to work with CavCode, our coding agent for the terminal, on your own computers from the app. Your conversations never leave the device either way, and you can delete your account from the app or the web at any time.
+
+GOOD TO KNOW
+• AI models can be wrong or produce offensive content. Check what matters, and use "Report this answer" under any answer to tell us.
+• Each model comes from its publisher under its own licence, shown before you download it.
+• Larger models need more memory and storage; the picker tells you what fits your device.
+
+Something not working, or an idea? Settings → Help → Report a problem.
+
+Privacy policy: https://cavchat.bitlakelab.com/privacy
+Terms of use: https://cavchat.bitlakelab.com/terms

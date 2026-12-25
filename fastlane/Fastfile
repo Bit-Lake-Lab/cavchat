@@ -1,12 +1,24 @@
-# CavChat's App Store releases. The Apple account, signing, builds and uploads are shared by BitLake Lab's
-# apps and live outside this repo, in the stores folder (its README); nothing secret is in here.
+# CavChat's store releases: Google Play and the App Store. The Apple and Google accounts, signing, builds and
+# uploads are shared by BitLake Lab's apps and live outside this repo, in the stores folder (its README); nothing
+# secret is in here. What to fill in by hand in Play Console and App Store Connect is in docs/STORES.md.
 #
-#   bundle exec fastlane ios build     signed App Store build of the iPhone/iPad app (build/fastlane/ios)
-#   bundle exec fastlane ios beta      ... and up to TestFlight
-#   bundle exec fastlane ios release   ... and up to the App Store, for a version (submit:true sends it to review)
+#   bundle exec fastlane android build      signed App Bundle for Google Play (composeApp/build/outputs/bundle/release)
+#   bundle exec fastlane android validate   ... and Play checks it in an edit that is never committed (dry run)
+#   bundle exec fastlane android internal   ... and up to the internal testing track, as a draft release
+#   bundle exec fastlane android metadata   the Play listing: texts, icon, feature graphic, screenshots
+#   bundle exec fastlane ios build          signed App Store build of the iPhone/iPad app (build/fastlane/ios)
+#   bundle exec fastlane ios beta           ... and up to TestFlight
+#   bundle exec fastlane ios release        ... and up to the App Store, for a version (submit:true sends it to review)
+#   bundle exec fastlane ios metadata       the App Store listing: texts, age rating, screenshots, price; no build
+#                                           (countries:true also sets the countries, the first time)
 #
-# Options: build_number:N (default: the next one App Store Connect takes), version:X.Y.Z (default:
-# MARKETING_VERSION in iosApp/Configuration/Config.xcconfig).
+# Options: build_number:N (iOS; default: the next one App Store Connect takes), version:X.Y.Z (default:
+# MARKETING_VERSION in iosApp/Configuration/Config.xcconfig for builds, appVersion in composeApp/build.gradle.kts
+# for the listing), version_code:N (Android; default: the next one Play takes, at least 1), aab:/path (Android:
+# a bundle already built).
+#
+# Texts are in fastlane/metadata/<android|ios>, the pictures in fastlane/store/<google-play|app-store>, the age
+# rating in fastlane/app-rating.json.
 #
 # No Mac App Store lanes: the Mac App Store only takes sandboxed apps, and the desktop app shares its model
 # runtime and store with CavCode outside any sandbox (~/.local/share/cavchat/runtime, README).
@@ -32,7 +44,107 @@ def cavchat_ios_ipa(options)
                     version: options[:version])
 end
 
+# The version the listings and the Play release are for: the app's, as composeApp/build.gradle.kts gives it to
+# every platform (iosApp's MARKETING_VERSION follows it).
+def cavchat_version
+  File.read(File.join(bitlake_project_root, "composeApp/build.gradle.kts"))[/^val appVersion = "([^"]+)"/, 1]
+end
+
+def cavchat_store
+  File.join(bitlake_project_root, "fastlane/store")
+end
+
+# ---------------------------------------------------------------- Google Play
+
+# The certificate of CavChat's upload key (registered in Firebase too); Play checks every upload against it.
+CAVCHAT_UPLOAD_CERT_SHA256 = "90:3F:E0:A6:E9:C9:71:A2:87:4A:40:A9:FA:61:B5:E2:55:CE:CD:5D:99:08:82:7A:3D:21:3B:E0:03:EE:69:21"
+
+# The upload key reaches Gradle through the environment (composeApp/build.gradle.kts): the keystore from BitLake
+# Lab's credentials repo, outside this repo (CAVCHAT_ANDROID_KEYSTORE for another path), its password from the .env.
+def cavchat_android_signing_env
+  path = ENV["CAVCHAT_ANDROID_KEYSTORE"].to_s
+  path = "~/bitlakelab-credentials/android/cavchat/upload.jks" if path.empty?
+  ENV["CAVCHAT_ANDROID_KEYSTORE"] = File.expand_path(path)
+  UI.user_error!("No upload keystore at #{ENV['CAVCHAT_ANDROID_KEYSTORE']}") unless File.exist?(ENV["CAVCHAT_ANDROID_KEYSTORE"])
+  ENV["CAVCHAT_ANDROID_UPLOAD_PASSWORD"] = bitlake_env("CAVCHAT_ANDROID_UPLOAD_PASSWORD")
+end
+
+# A signed App Bundle with that version code, checked against the upload key; returns its path.
+def cavchat_aab(options, version_code)
+  return options[:aab] if options[:aab]
+
+  cavchat_android_signing_env
+  root = bitlake_project_root
+  aab = File.join(root, "composeApp/build/outputs/bundle/release/composeApp-release.aab")
+  FileUtils.rm_f(aab)
+  sh("cd #{root.shellescape} && ./gradlew --no-watch-fs :composeApp:bundleRelease -Pcavchat.android.versionCode=#{version_code.to_i}")
+  UI.user_error!("Gradle made no #{aab}") unless File.exist?(aab)
+  bitlake_aab_check_signer(aab, CAVCHAT_UPLOAD_CERT_SHA256)
+  aab
+end
+
+# The listing as supply reads it: the texts of fastlane/metadata/android with the pictures of fastlane/store.
+def cavchat_play_metadata
+  bitlake_play_metadata(metadata: File.join(bitlake_project_root, "fastlane/metadata/android"), store: cavchat_store,
+                        name: "android", locales: { "en-US" => "en", "es-ES" => "es" })
+end
+
+# The version code to build: the option, else the next one Play takes (at least 1, the first release's).
+def cavchat_version_code(options)
+  (options[:version_code] || bitlake_play_version_code(cavchat_id, 1)).to_i
+end
+
+# ---------------------------------------------------------------- App Store listing
+
+# The listing: texts in fastlane/metadata/ios (en-US and es-ES; the Spanish also fills es-MX), the age rating in
+# fastlane/app-rating.json, the screenshots in fastlane/store/app-store/screenshots/<device>/<lang>.
+# Countries only with countries:true (docs/STORES.md, "Availability"): every App Store territory but
+# CAVCHAT_EXCLUDE_TERRITORIES (comma-separated territory codes, default CHN). It only counts while the app has no
+# countries yet; later changes are made in App Store Connect.
+def cavchat_listing(options)
+  root = bitlake_project_root
+  bitlake_listing(
+    app_identifier: cavchat_id, platform: "ios", version: options[:version] || cavchat_version,
+    metadata: File.join(root, "fastlane/metadata/ios"), rating: File.join(root, "fastlane/app-rating.json"),
+    store: cavchat_store, devices: %w[iphone-6.9 ipad-13],
+    locales: { "en" => ["en-US"], "es" => ["es-ES", "es-MX"] }, price: "0",
+    # the open-weight models people download come from their publishers, under their own licences
+    content_rights: "USES_THIRD_PARTY_CONTENT",
+    # mainland China asks generative AI apps for a licence CavChat does not have (docs/STORES.md)
+    exclude_territories: (ENV["CAVCHAT_EXCLUDE_TERRITORIES"] || "CHN").split(",").map(&:strip).reject(&:empty?),
+    territories: options[:countries] == true || options[:countries].to_s == "true"
+  )
+end
+
 default_platform(:ios)
+
+platform :android do
+  desc "Signed App Bundle for Google Play, checked against the upload key"
+  lane :build do |options|
+    cavchat_aab(options, options[:version_code] || 1)
+  end
+
+  desc "Dry run: Play checks the bundle and the listing in an edit that is never committed"
+  lane :validate do |options|
+    UI.user_error!("#{cavchat_id} does not exist in Play Console: create the app there first (docs/STORES.md)") unless bitlake_play_app_exists?(cavchat_id)
+
+    code = cavchat_version_code(options)
+    bitlake_play_validate(package: cavchat_id, aab: cavchat_aab(options, code), track: "internal",
+                          metadata: cavchat_play_metadata, version_name: cavchat_version)
+  end
+
+  desc "The App Bundle and the listing to the internal testing track, as a draft release (rolled out in Play Console)"
+  lane :internal do |options|
+    code = cavchat_version_code(options)
+    bitlake_play_upload(package: cavchat_id, aab: cavchat_aab(options, code), track: "internal", status: "draft",
+                        metadata: cavchat_play_metadata, version_name: cavchat_version)
+  end
+
+  desc "The Play listing (texts and pictures); needs a release in Play first (internal)"
+  lane :metadata do
+    bitlake_play_listing(package: cavchat_id, metadata: cavchat_play_metadata)
+  end
+end
 
 platform :ios do
   desc "Registers the App ID and fetches the signing certificate and profile (every build does it too)"
@@ -54,5 +166,10 @@ platform :ios do
   desc "Builds and uploads to the App Store for a version (submit:true also sends it to review)"
   lane :release do |options|
     bitlake_app_store(app_identifier: cavchat_id, ipa: cavchat_ios_ipa(options), submit: options[:submit].to_s == "true")
+  end
+
+  desc "Sends the App Store listing (texts, age rating, screenshots, price; countries:true adds the countries); no build, no review"
+  lane :metadata do |options|
+    cavchat_listing(options)
   end
 end

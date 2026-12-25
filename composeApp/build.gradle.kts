@@ -524,7 +524,8 @@ android {
         applicationId = "com.bitlakelab.cavchat"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
+        // 1 for the first release; fastlane passes the next one Play takes (-Pcavchat.android.versionCode)
+        versionCode = providers.gradleProperty("cavchat.android.versionCode").map { it.toInt() }.getOrElse(1)
         versionName = appVersion
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -533,9 +534,30 @@ android {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
         jniLibs { useLegacyPackaging = true }
     }
+    // Google Play's upload key, from outside the repository (docs/STORES.md): the keystore's path
+    // and password as Gradle properties or environment variables, which fastlane sets. Without
+    // them a release build is left unsigned, and Play refuses it.
+    val uploadKeystore = providers.gradleProperty("cavchat.android.keystore")
+        .orElse(providers.environmentVariable("CAVCHAT_ANDROID_KEYSTORE")).orNull?.takeIf { it.isNotBlank() }
+    val uploadPassword = providers.gradleProperty("cavchat.android.keystorePassword")
+        .orElse(providers.environmentVariable("CAVCHAT_ANDROID_UPLOAD_PASSWORD")).orNull?.takeIf { it.isNotBlank() }
+    signingConfigs {
+        if (uploadKeystore != null && uploadPassword != null) {
+            create("upload") {
+                storeFile = file(uploadKeystore)
+                storePassword = uploadPassword
+                keyAlias = providers.gradleProperty("cavchat.android.keyAlias")
+                    .orElse(providers.environmentVariable("CAVCHAT_ANDROID_KEY_ALIAS")).getOrElse("upload")
+                keyPassword = providers.gradleProperty("cavchat.android.keyPassword")
+                    .orElse(providers.environmentVariable("CAVCHAT_ANDROID_KEY_PASSWORD")).getOrElse(uploadPassword)
+            }
+        }
+    }
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
+                ?: logger.info("composeApp: no upload keystore (cavchat.android.keystore): the release build is unsigned")
         }
     }
     compileOptions {

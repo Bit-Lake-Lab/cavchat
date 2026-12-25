@@ -1,0 +1,1 @@
+Run open-weight AI models on your iPhone or iPad. Your prompts, files and answers stay on the device: no account, no subscription, no API keys.

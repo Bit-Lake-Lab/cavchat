@@ -1,0 +1,1 @@
+La primera versión de CavChat para iPhone y iPad: modelos de IA de pesos abiertos que funcionan en tu dispositivo, con chats, voz, adjuntos, habilidades y una cuenta opcional.
