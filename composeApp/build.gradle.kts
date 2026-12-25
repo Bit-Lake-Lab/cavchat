@@ -602,7 +602,17 @@ compose.desktop {
                     runtimeEntitlementsFile.set(project.file("macos/entitlements.plist"))
                 }
             }
-            windows { iconFile.set(project.file("icons/cavchat.ico")) }
+            windows {
+                iconFile.set(project.file("icons/cavchat.ico"))
+                // jpackage adds no shortcut unless asked: without these the MSI installs into
+                // Program Files and the app is nowhere in the Start menu or on the desktop.
+                menu = true
+                menuGroup = "CavChat"
+                shortcut = true
+                // Fixed so a later MSI upgrades this install instead of sitting beside it,
+                // even if the vendor or package name changes. Never change it.
+                upgradeUuid = "1fe23529-5b0e-4e0f-b934-e25d705279d4"
+            }
             linux { iconFile.set(project.file("icons/cavchat-desktop.png")) }
         }
     }

@@ -121,7 +121,7 @@ the computer it runs on, so each installer is made on its own OS, with `-Pcavcha
 | Platform | Command | Installer |
 | --- | --- | --- |
 | macOS, Apple silicon | `scripts/release-macos.sh` | DMG signed with the Developer ID, notarized and stapled |
-| Windows x64 | `.\gradlew :composeApp:packageMsi` | MSI, unsigned (there is no Windows code-signing certificate yet): SmartScreen warns before the first run |
+| Windows x64 | `.\gradlew :composeApp:packageMsi` | MSI, unsigned (there is no Windows code-signing certificate yet): SmartScreen warns before the first run; installs into Program Files with a Start menu and a desktop shortcut |
 | Linux x64 | `./gradlew :composeApp:packageDeb` | .deb |
 
 Package with a JDK 21 that is not Homebrew's (Compose refuses it for packaging; Temurin works).
