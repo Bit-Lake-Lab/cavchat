@@ -39,15 +39,18 @@ out=composeApp/build/release
 rm -rf "$out"
 mkdir -p "$out/dmg"
 
+# Waits as long as Apple takes: a team's first submissions can stay "In Progress" for over an hour.
 notarize() {
-    local result
+    local result id
     result=$(xcrun notarytool submit "$1" --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" \
-        --wait --timeout 1h --output-format json)
+        --wait --output-format json) || true
     echo "$result"
     if ! echo "$result" | /usr/bin/grep -q '"status" *: *"Accepted"'; then
-        local id
         id=$(echo "$result" | sed -n 's/.*"id" *: *"\([^"]*\)".*/\1/p' | head -n 1)
-        [ -n "$id" ] && xcrun notarytool log "$id" --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" >&2
+        if [ -n "$id" ]; then
+            xcrun notarytool log "$id" --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" >&2 || true
+            echo "submission $id; if it is still in progress: xcrun notarytool wait $id …, then the remaining steps" >&2
+        fi
         echo "notarization of $1 was not accepted" >&2
         exit 1
     fi
