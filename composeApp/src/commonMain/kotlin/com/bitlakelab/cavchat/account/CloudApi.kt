@@ -126,6 +126,14 @@ class CloudApi(
         call(HttpMethod.Delete, "/v1/sessions/current", auth.idToken, auth.sessionId, null)
     }
 
+    /**
+     * Deletes the account: the Firebase user, and the sessions, devices and links the cloud keeps
+     * (cavchat-cloud docs/API.md, `DELETE /v1/me`).
+     */
+    suspend fun deleteAccount(auth: CloudAuth) {
+        call(HttpMethod.Delete, "/v1/me", auth.idToken, auth.sessionId, null)
+    }
+
     /** The account's computers running CavCode with remote on (cavchat-cloud docs/API.md). */
     suspend fun remoteHosts(auth: CloudAuth): List<com.bitlakelab.cavchat.cavcode.RemoteHost> =
         HostListJson.decodeFromString(

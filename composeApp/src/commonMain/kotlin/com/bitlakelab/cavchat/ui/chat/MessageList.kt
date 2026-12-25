@@ -48,6 +48,7 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -108,7 +109,10 @@ import com.bitlakelab.cavchat.ui.common.touchFirst
 import com.bitlakelab.cavchat.ui.markdown.MarkdownView
 import com.bitlakelab.cavchat.ui.theme.CodeStyle
 import kotlinx.coroutines.launch
+import com.bitlakelab.cavchat.resources.Res
+import com.bitlakelab.cavchat.resources.report_answer_action
 import org.jetbrains.compose.resources.decodeToImageBitmap
+import org.jetbrains.compose.resources.stringResource
 
 /** What the user can do with the messages; null hides the action. */
 class MessageActions(
@@ -121,6 +125,8 @@ class MessageActions(
     val onSwitchToCpu: (() -> Unit)? = null,
     /** The model's display name, for the stats. */
     val modelName: String? = null,
+    /** "Report this answer": opens the report form with the answer's text, for the user to send or not. */
+    val onReport: ((String) -> Unit)? = null,
 )
 
 /**
@@ -366,6 +372,9 @@ private fun AssistantMessage(
                 if (isLastAnswer && actions.onRegenerate != null) ActionIcon(Icons.Outlined.Refresh, "Regenerate", tag = "regenerate") { actions.onRegenerate.invoke() }
                 if (actions.onSpeak != null && m.text.isNotBlank()) ActionIcon(Icons.AutoMirrored.Outlined.VolumeUp, "Read aloud") { actions.onSpeak.invoke(m.text) }
                 if (touch && m.text.isNotBlank()) ActionIcon(Icons.Outlined.Share, "Share") { share(m.text) }
+                if (actions.onReport != null && m.text.isNotBlank()) {
+                    ActionIcon(Icons.Outlined.Flag, stringResource(Res.string.report_answer_action), tag = "report-answer") { actions.onReport.invoke(m.text) }
+                }
                 m.stats?.let { StatsButton(it, actions.modelName) }
             }
         }

@@ -65,3 +65,31 @@ data class ReportDetails(
 
 /** A ticket Support opened: its number ("#12") and the reporter's private page of it. */
 data class SubmittedTicket(val number: Int, val reference: String, val link: String?)
+
+/**
+ * What a form opened for a purpose starts with, all of it editable before it is sent: "Report
+ * this answer" opens it with the answer quoted, and the person keeps, changes or deletes it.
+ */
+data class ReportPrefill(val type: ReportType, val title: String, val description: String)
+
+/** "Report this answer" under a model's answer: offensive, harmful or wrong output. */
+object AnswerReport {
+    /** How reports of an answer name the screen they came from (the ticket's `screen`). */
+    const val SCREEN = "chat_answer"
+
+    /**
+     * The form for [answer]: [title], then [intro] (why it is reported, for the person to write),
+     * then the answer under [quote], cut to what Support takes in a description.
+     */
+    fun prefill(answer: String, title: String, intro: String, quote: String): ReportPrefill {
+        val head = "${intro.trim()}\n\n\n${quote.trim()}\n"
+        val room = (SupportLimits.DESCRIPTION_MAX - head.length).coerceAtLeast(0)
+        val text = answer.trim()
+        val quoted = if (text.length <= room) text else text.take((room - 1).coerceAtLeast(0)).trimEnd() + "…"
+        return ReportPrefill(
+            type = ReportType.Problem,
+            title = title.trim().take(SupportLimits.TITLE_MAX),
+            description = head + quoted,
+        )
+    }
+}

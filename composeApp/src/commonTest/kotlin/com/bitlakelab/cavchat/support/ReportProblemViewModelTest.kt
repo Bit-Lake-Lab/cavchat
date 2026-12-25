@@ -204,4 +204,42 @@ class ReportProblemViewModelTest {
         assertEquals("Half written", vm.editing.form.title)
         assertEquals("settings", vm.editing.details?.metadata?.get("screen"))
     }
+
+    @Test
+    fun reportingAnAnswerStartsWithItQuotedAndSendsOnlyWhatIsLeftInTheForm() = runTest {
+        val client = FakeSupportClient()
+        val identity = FakeReporterIdentity().apply { name = "Ana"; email = "ana@example.com" }
+        val vm = vm(client, identity)
+        vm.start("chat")
+        vm.setTitle("A half-written problem")
+        vm.closed()
+
+        val prefill = AnswerReport.prefill("The offensive answer.", "Report of an AI answer", "Why?", "The answer:")
+        vm.start(AnswerReport.SCREEN, prefill)
+        val form = vm.editing.form
+        assertEquals(ReportType.Problem, form.type)
+        assertEquals("Report of an AI answer", form.title)
+        assertEquals("Why?\n\n\nThe answer:\nThe offensive answer.", form.description)
+        assertEquals("Ana", form.name)
+        assertEquals(AnswerReport.SCREEN, vm.editing.details?.metadata?.get("screen"))
+
+        // the person decides what goes: here they drop the answer and write their own words
+        vm.setDescription("It insulted me.")
+        vm.send()
+        assertIs<ReportUiState.Sent>(vm.state.value)
+        val ticket = client.submissions.single().ticket
+        assertEquals("It insulted me.", ticket.description)
+        assertEquals("problem", ticket.category)
+        assertEquals(AnswerReport.SCREEN, ticket.context.metadata["screen"])
+        assertTrue(ticket.context.metadata.values.none { "offensive" in it })
+    }
+
+    @Test
+    fun anAnswerTooLongForSupportIsCut() {
+        val p = AnswerReport.prefill("x".repeat(20_000), "t".repeat(500), "Why?", "The answer:")
+        assertEquals(SupportLimits.DESCRIPTION_MAX, p.description.length)
+        assertTrue(p.description.endsWith("…"))
+        assertEquals(SupportLimits.TITLE_MAX, p.title.length)
+        assertEquals("Why?\n\n\nThe answer:\nshort", AnswerReport.prefill("  short \n", "t", "Why?", "The answer:").description)
+    }
 }

@@ -85,4 +85,10 @@
     <string name="report_error_images">Soporte no aceptó las imágenes. Quítalas o prueba con otras.</string>
     <string name="report_error_rejected">Soporte no aceptó el reporte. Revisa los campos y prueba de nuevo.</string>
     <string name="report_error_server">Soporte no pudo recibirlo ahora. Prueba de nuevo en un momento.</string>
+
+    <!-- «Reportar esta respuesta», bajo cada respuesta de un modelo: el formulario empieza con la respuesta citada -->
+    <string name="report_answer_action">Reportar esta respuesta</string>
+    <string name="report_answer_title">Reporte de una respuesta de IA</string>
+    <string name="report_answer_intro">¿Por qué reportas esta respuesta (ofensiva, dañina, falsa…)?</string>
+    <string name="report_answer_quote">La respuesta, tal como la escribió el modelo (puedes dejarla, editarla o borrarla antes de enviar):</string>
 </resources>

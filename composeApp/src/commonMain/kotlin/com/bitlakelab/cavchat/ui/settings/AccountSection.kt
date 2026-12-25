@@ -10,6 +10,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -20,6 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -32,11 +38,13 @@ import com.bitlakelab.cavchat.account.AccountState
 import com.bitlakelab.cavchat.platform.PlatformActions
 import com.bitlakelab.cavchat.ui.account.SignInButtons
 import com.bitlakelab.cavchat.ui.common.SectionHeader
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /**
  * Settings → Account: optional. Signed out it explains itself and offers Google and Apple;
- * signed in, who it is and where to manage devices.
+ * signed in, who it is, where to manage devices, and deleting the account (what the app stores
+ * ask of an app that creates accounts).
  */
 @Composable
 fun AccountSection(
@@ -50,7 +58,10 @@ fun AccountSection(
         when (val s = state) {
             is AccountState.SignedOut -> SignedOut(s, account)
             AccountState.Finishing -> Finishing(onCancel = account::cancelSignIn)
-            is AccountState.SignedIn -> SignedIn(s.profile, onManage = { actions.openUrl(endpoints.manageUrl) }, onSignOut = account::signOut)
+            is AccountState.SignedIn -> SignedIn(
+                s.profile, onManage = { actions.openUrl(endpoints.manageUrl) }, onSignOut = account::signOut,
+                onDelete = account::deleteAccount,
+            )
         }
     }
 }
@@ -75,7 +86,8 @@ internal fun Finishing(onCancel: () -> Unit) {
 }
 
 @Composable
-private fun SignedIn(profile: AccountProfile, onManage: () -> Unit, onSignOut: () -> Unit) {
+private fun SignedIn(profile: AccountProfile, onManage: () -> Unit, onSignOut: () -> Unit, onDelete: suspend () -> String?) {
+    var deleting by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         com.bitlakelab.cavchat.ui.account.Avatar(profile, 44)
         Column(Modifier.weight(1f)) {
@@ -96,6 +108,61 @@ private fun SignedIn(profile: AccountProfile, onManage: () -> Unit, onSignOut: (
         }
         TextButton(onClick = onSignOut, modifier = Modifier.testTag("account-sign-out")) { Text("Sign out") }
     }
+    TextButton(
+        onClick = { deleting = true }, modifier = Modifier.testTag("account-delete"),
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+    ) { Text("Delete account") }
+    if (deleting) DeleteAccountDialog(onDelete, onDismiss = { deleting = false })
+}
+
+/**
+ * Asks before deleting the account, says what goes and what stays, and shows why it failed; a
+ * deleted account signs out, which closes the dialog with the section.
+ */
+@Composable
+private fun DeleteAccountDialog(onDelete: suspend () -> String?, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("Delete your CavChat account?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("account-delete-dialog")) {
+                Text(
+                    "Your account, its devices and its sessions are deleted from CavChat at once, and you are signed out " +
+                        "everywhere, CavCode included. This can't be undone.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    "Your conversations, models and settings stay on this device, and CavChat keeps working without an account.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                error?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("account-delete-error"))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        val failure = onDelete()
+                        busy = false
+                        if (failure == null) onDismiss() else error = failure
+                    }
+                },
+                enabled = !busy,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.testTag("account-delete-confirm"),
+            ) {
+                if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Delete account")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } },
+    )
 }
 
 @Composable
