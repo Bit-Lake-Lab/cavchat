@@ -22,6 +22,30 @@
           }
         },
         {
+          "client_id": "69703539012-im2iso9cocossmutmmrupuljmbmfe6st.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.bitlakelab.cavchat",
+            "certificate_hash": "da94cd62c1aeb09d3dca2c25bc6cd3451eff5ac6"
+          }
+        },
+        {
+          "client_id": "69703539012-p71m1c1d5cc8c2jmmqgstb00ofcici9t.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.bitlakelab.cavchat",
+            "certificate_hash": "82a3f8bd94f7976f0a344b8b01f8c3e32d411920"
+          }
+        },
+        {
+          "client_id": "69703539012-td9bp61mj23ugslnu46ucpo31713dmro.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.bitlakelab.cavchat",
+            "certificate_hash": "8e2c660e48646c54c9ec90cad9a52ad9ab950c67"
+          }
+        },
+        {
           "client_id": "69703539012-267mhookqq0kp0h1lbur25ee474ce8tb.apps.googleusercontent.com",
           "client_type": 3
         }

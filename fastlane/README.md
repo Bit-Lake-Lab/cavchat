@@ -13,6 +13,51 @@ For _fastlane_ installation instructions, see [Installing _fastlane_](https://do
 
 # Available Actions
 
+## Android
+
+### android build
+
+```sh
+[bundle exec] fastlane android build
+```
+
+Signed App Bundle for Google Play, checked against the upload key
+
+### android validate
+
+```sh
+[bundle exec] fastlane android validate
+```
+
+Dry run: Play checks the bundle and the listing in an edit that is never committed
+
+### android internal
+
+```sh
+[bundle exec] fastlane android internal
+```
+
+The App Bundle and the listing to the internal testing track, as a draft release (rolled out in Play Console)
+
+### android production
+
+```sh
+[bundle exec] fastlane android production
+```
+
+The App Bundle and the listing to production, fully rolled out; a draft while the app is still one in Play Console
+
+### android metadata
+
+```sh
+[bundle exec] fastlane android metadata
+```
+
+The Play listing (texts and pictures); needs a release in Play first
+
+----
+
+
 ## iOS
 
 ### ios setup
@@ -46,6 +91,22 @@ Builds and uploads to TestFlight
 ```
 
 Builds and uploads to the App Store for a version (submit:true also sends it to review)
+
+### ios metadata
+
+```sh
+[bundle exec] fastlane ios metadata
+```
+
+Sends the App Store listing (texts, age rating, screenshots, price; countries:true adds the countries); no build, no review
+
+### ios submit
+
+```sh
+[bundle exec] fastlane ios submit
+```
+
+Sends the version being prepared to App Review with its latest processed build; nothing is built
 
 ----
 
