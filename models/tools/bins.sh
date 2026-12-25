@@ -4,7 +4,7 @@
 #   cavs-mesh  CAVS Mesh's CLI at a pinned commit of main: the converter (`cavs-mesh import`,
 #              with --tensor-type and Parakeet containers) and `cavs-mesh run`
 # Sources: $CAVS_DB_SRC and $CAVS_MESH_SRC, git checkouts of terragov/cavs-db and
-# orelvis15/cavs-mesh; each is exported at the ref asked ($CAVS_DB_REF, $CAVS_MESH_REF),
+# Bit-Lake-Lab/cavs-mesh; each is exported at the ref asked ($CAVS_DB_REF, $CAVS_MESH_REF),
 # never built in place, and rebuilt only when the ref changes. Prints the two paths.
 set -euo pipefail
 IAG_DATA="${IAG_DATA:-/Volumes/Data/iagallery}"

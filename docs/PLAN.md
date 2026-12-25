@@ -10,7 +10,7 @@ Google AI Edge Gallery (1.0.25, 2026-12-17), running every model on BitLake Lab'
 | SDK | cavs-kmp (Kotlin Multiplatform: Android, iOS, desktop) | LiteRT-LM Kotlin (Android) / Swift (iOS) |
 | app | iagallery (Compose Multiplatform: Android, iOS, desktop) | Android (Compose) / iOS / macOS apps |
 
-The SDK contract is `orelvis15/cavs-kmp` `docs/API.md`.
+The SDK contract is `Bit-Lake-Lab/cavs-kmp` `docs/API.md`.
 
 ## Features (Gallery 1.0.25 → CavChat)
 

@@ -34,7 +34,7 @@ dependencyResolutionManagement {
         mavenCentral()
         if (sdkMode == "maven") {
             mavenLocal { content { includeGroupAndSubgroups("com.bitlakelab") } }
-            maven("https://maven.pkg.github.com/orelvis15/cavs-kmp") {
+            maven("https://maven.pkg.github.com/Bit-Lake-Lab/cavs-kmp") {
                 content { includeGroupAndSubgroups("com.bitlakelab") }
                 credentials {
                     username = providers.gradleProperty("gpr.user").orElse(providers.environmentVariable("GITHUB_ACTOR")).getOrElse("")
