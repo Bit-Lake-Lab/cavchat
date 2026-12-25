@@ -107,7 +107,7 @@ fun ReportProblemHost(launcher: ReportProblemLauncher = koinInject(), launch: La
     val request by launcher.request.collectAsStateWithLifecycle()
     val r = request ?: return
     val vm = koinViewModel<ReportProblemViewModel>()
-    LaunchedEffect(r) { vm.start(r.screen) }
+    LaunchedEffect(r) { vm.start(r.screen, r.prefill) }
     ReportProblemDialog(vm, onDismiss = { vm.closed(); launcher.close() })
 }
 

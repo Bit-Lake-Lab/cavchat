@@ -99,6 +99,10 @@ class FakeCloud(private val now: () -> Long, var webBase: String = "https://cavc
                 s.active = false
                 Response(204)
             }
+            r.method == "DELETE" && p == "/v1/me" -> withSession(r) { s ->
+                deleteUser(s.uid)
+                Response(204)
+            }
             r.method == "POST" && p == "/v1/accounts:signInWithCustomToken" -> signInWithCustomToken(r)
             r.method == "POST" && p == "/v1/token" -> refresh(r)
             r.method == "POST" && p == "/v1/accounts:lookup" -> lookup(r)

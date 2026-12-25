@@ -69,6 +69,10 @@ import com.bitlakelab.cavchat.catalog.Capability
 import com.bitlakelab.cavchat.catalog.CatalogEntry
 import com.bitlakelab.cavchat.feature.chat.ChatMessageRecord
 import com.bitlakelab.cavchat.models.ModelHost
+import com.bitlakelab.cavchat.resources.Res
+import com.bitlakelab.cavchat.resources.report_answer_intro
+import com.bitlakelab.cavchat.resources.report_answer_quote
+import com.bitlakelab.cavchat.resources.report_answer_title
 import com.bitlakelab.cavchat.ui.common.Banner
 import com.bitlakelab.cavchat.ui.common.BannerKind
 import com.bitlakelab.cavchat.ui.common.GalleryTopBar
@@ -76,6 +80,7 @@ import com.bitlakelab.cavchat.ui.common.Shortcut
 import com.bitlakelab.cavchat.ui.common.ShortcutHandler
 import com.bitlakelab.cavchat.ui.models.ModelPickerButton
 import com.bitlakelab.cavchat.ui.models.ModelPickerDialog
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun ChatScreen(
@@ -262,6 +267,17 @@ private fun ChatBody(
         }
         wasBusy = busy
     }
+    // "Report this answer": the report form with the answer quoted; nothing goes until the user sends it
+    val reportLauncher = org.koin.compose.koinInject<com.bitlakelab.cavchat.ui.support.ReportProblemLauncher>()
+    val reportTitle = stringResource(Res.string.report_answer_title)
+    val reportIntro = stringResource(Res.string.report_answer_intro)
+    val reportQuote = stringResource(Res.string.report_answer_quote)
+    val reportAnswer: ((String) -> Unit)? = if (reportLauncher.available) { text: String ->
+        reportLauncher.open(
+            com.bitlakelab.cavchat.support.AnswerReport.SCREEN,
+            com.bitlakelab.cavchat.support.AnswerReport.prefill(text, reportTitle, reportIntro, reportQuote),
+        )
+    } else null
     Column(Modifier.fillMaxSize()) {
         if (ready && entry != null && !entry.runnable) {
             Banner("The catalog marks ${entry.displayName} as ${entry.status}: the runtime may not run it yet.", kind = BannerKind.Warning, modifier = Modifier.padding(12.dp))
@@ -276,6 +292,7 @@ private fun ChatBody(
                         onEdit = if (ready) vm::editAndResend else null,
                         onSwitchToCpu = if (ready && entry != null && vm.picksDevice && entry.id !in gpuFailed && vm.config(entry).accelerator != Accelerator.Cpu) vm::switchToCpuAndRetry else null,
                         modelName = entry?.displayName,
+                        onReport = reportAnswer,
                     ),
                 )
                 !ready -> ModelGateStatus(vm.host, onOpenModels)

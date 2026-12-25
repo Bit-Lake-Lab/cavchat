@@ -250,6 +250,38 @@ class AccountManager(
     }
 
     /**
+     * Deletes the account (`DELETE /v1/me`): the cloud deletes the Firebase user and everything it
+     * keeps about the account (devices, sessions), which signs it out everywhere, CavCode
+     * included. Then this device forgets it, as a sign-out does; what is on the device stays.
+     * Null once deleted (or with no account to delete); otherwise what went wrong, for the user to
+     * read, with the account still signed in here unless the failure signed it out.
+     */
+    suspend fun deleteAccount(): String? {
+        if (account == null) return null
+        val deleted = try {
+            authorizedOrThrow { cloud.deleteAccount(it); true }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return deleteFailure(e)
+        }
+        // null: signed out on the way (the session or the user was already gone)
+        if (deleted == null) return DELETE_SIGNED_OUT
+        signInJob?.cancel()
+        val gen = ++generation
+        wipe()
+        _state.value = AccountState.SignedOut(DELETED_NOTICE)
+        scope.launch { if (gen == generation) bestEffort { firebase.signOut() } }
+        return null
+    }
+
+    private fun deleteFailure(e: Exception): String = when {
+        e is CloudApiException && e.status == 429 -> "Too many attempts. Wait a minute and try again."
+        e is CloudApiException -> "Your account couldn't be deleted right now (${e.message}). Try again later."
+        else -> "Couldn't reach CavChat. Check your connection and try again."
+    }
+
+    /**
      * Runs [call] with a fresh ID token. Revocation (the session ended on the web, "sign out
      * everywhere", the Firebase user gone) signs out locally with a notice; anything else
      * (offline, a server error) gives null and changes nothing.
@@ -383,6 +415,10 @@ class AccountManager(
         const val NOT_FINISHED = "Signing in did not finish. Try again."
         const val REVOKED_NOTICE =
             "You were signed out of your CavChat account on this device. Your conversations are still here; sign in again whenever you like."
+        const val DELETED_NOTICE =
+            "Your CavChat account was deleted. Your conversations, models and settings are still on this device."
+        const val DELETE_SIGNED_OUT =
+            "You were signed out before the account could be deleted. Sign in again to delete it, or delete it on the web."
         const val UPGRADED_NOTICE =
             "CavChat now signs in with Google or Apple. Sign in again to see your devices; your conversations are still here."
     }

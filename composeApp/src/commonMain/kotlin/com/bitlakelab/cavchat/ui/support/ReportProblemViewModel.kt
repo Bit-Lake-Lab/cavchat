@@ -9,6 +9,7 @@ import com.bitlakelab.cavchat.support.ReportDetails
 import com.bitlakelab.cavchat.support.ReportDetailsSource
 import com.bitlakelab.cavchat.support.ReportForm
 import com.bitlakelab.cavchat.support.ReportImages
+import com.bitlakelab.cavchat.support.ReportPrefill
 import com.bitlakelab.cavchat.support.ReportType
 import com.bitlakelab.cavchat.support.ReportValidation
 import com.bitlakelab.cavchat.support.Reporter
@@ -99,9 +100,22 @@ class ReportProblemViewModel(
         }
     }
 
-    /** The form opens, from [from]: a new form after a sent one, the details gathered again. */
-    fun start(from: String) {
+    /**
+     * The form opens, from [from]: a new form after a sent one, the details gathered again. With
+     * [prefill] ("Report this answer") it starts over with what that gives, which the person can
+     * still change; a report being sent is left alone.
+     */
+    fun start(from: String, prefill: ReportPrefill? = null) {
         screen = from
+        _state.update { s ->
+            when {
+                s is ReportUiState.Sending -> s
+                prefill != null -> fresh(null).let { e ->
+                    e.copy(form = e.form.copy(type = prefill.type, title = prefill.title, description = prefill.description))
+                }
+                else -> s
+            }
+        }
         _state.update { s ->
             when (s) {
                 is ReportUiState.Sent -> fresh(null)

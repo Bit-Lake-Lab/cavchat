@@ -153,6 +153,37 @@ class AccountUiTest {
     }
 
     @Test
+    fun deleteTheAccountFromSettings() = runComposeUiTest {
+        val (dir, firebase, account) = start(Route.Settings)
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTagExists("account-google") }
+        kotlinx.coroutines.runBlocking { firebase.signIn(server.fake { it.customToken() }) }
+        account.providerSignedIn()
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTagExists("account-delete") }
+
+        // asking first, and Cancel leaves everything as it was
+        onNodeWithTag("account-delete").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("account-delete-dialog") }
+        onNodeWithText("Delete your CavChat account?").assertExists()
+        onNodeWithText("Your conversations, models and settings stay on this device", substring = true).assertExists()
+        shot("account-delete-dialog")
+        onNodeWithText("Cancel").performClick()
+        waitUntil(timeoutMillis = 5_000) { !onAllNodesWithTagExists("account-delete-dialog") }
+        assertTrue(server.fake { it.users.containsKey("u1") })
+
+        // confirmed: deleted in the cloud, signed out here with a notice
+        onNodeWithTag("account-delete").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("account-delete-confirm") }
+        onNodeWithTag("account-delete-confirm").performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTagExists("account-google") }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("account-notice") }
+        onNodeWithText(AccountManager.DELETED_NOTICE).assertExists()
+        assertTrue(!onAllNodesWithTagExists("account-delete-dialog"))
+        assertTrue(server.fake { !it.users.containsKey("u1") && it.activeSessions().isEmpty() })
+        assertTrue(!File(dir, "account.json").exists())
+        waitUntil(timeoutMillis = 10_000) { firebase.currentUser() == null }
+    }
+
+    @Test
     fun signInAndOutFromTheSidebarsAccountMenu() = runComposeUiTest {
         val started = start(Route.Home)
         val account = started.account

@@ -85,4 +85,10 @@
     <string name="report_error_images">Support didn't accept the images. Remove them, or try others.</string>
     <string name="report_error_rejected">Support didn't accept the report. Check the fields and try again.</string>
     <string name="report_error_server">Support couldn't take it right now. Try again in a moment.</string>
+
+    <!-- "Report this answer", under each of a model's answers: the form starts with the answer quoted -->
+    <string name="report_answer_action">Report this answer</string>
+    <string name="report_answer_title">Report of an AI answer</string>
+    <string name="report_answer_intro">Why are you reporting this answer (offensive, harmful, false…)?</string>
+    <string name="report_answer_quote">The answer, as the model wrote it (keep, edit or delete it before you send):</string>
 </resources>

@@ -353,6 +353,54 @@ class AccountManagerTest {
     }
 
     @Test
+    fun deletingTheAccountDeletesItInTheCloudThenSignsOutHere() = runTest {
+        val rig = Rig(this)
+        val m = rig.signedIn()
+        val session = rig.fake.activeSessions().single()
+        assertNull(m.deleteAccount())
+        val delete = rig.fake.requests.single { it.method == "DELETE" && it.path == "/v1/me" }
+        assertEquals(session.id, delete.headers["x-cavchat-session"])
+        assertTrue(delete.headers["authorization"]!!.startsWith("Bearer "))
+        assertNull(rig.fake.users["u1"])
+        assertFalse(session.active)
+        assertEquals(AccountState.SignedOut(AccountManager.DELETED_NOTICE), m.state.value)
+        assertFalse(m.signedIn)
+        assertNull(rig.store.value)
+        runCurrent()
+        // signed out: nothing more reaches the cloud
+        val before = rig.fake.requests.size
+        m.onForeground(); rig.advance(30.minutes)
+        assertEquals(before, rig.fake.requests.size)
+    }
+
+    @Test
+    fun aFailedDeletionKeepsTheAccountAndSaysWhy() = runTest {
+        val rig = Rig(this)
+        val m = rig.signedIn()
+        val stored = rig.store.value
+        rig.fake.offline = true
+        assertEquals("Couldn't reach CavChat. Check your connection and try again.", m.deleteAccount())
+        assertIs<AccountState.SignedIn>(m.state.value)
+        assertEquals(stored, rig.store.value)
+        // back online, trying again deletes it
+        rig.fake.offline = false
+        assertNull(m.deleteAccount())
+        assertNull(rig.fake.users["u1"])
+    }
+
+    @Test
+    fun deletingAnAccountAlreadySignedOutElsewhereSaysSo() = runTest {
+        val rig = Rig(this)
+        val m = rig.signedIn()
+        rig.fake.revokeSession(rig.fake.sessions.values.single().id)
+        assertEquals(AccountManager.DELETE_SIGNED_OUT, m.deleteAccount())
+        assertEquals(AccountState.SignedOut(AccountManager.REVOKED_NOTICE), m.state.value)
+        assertTrue(rig.fake.users.containsKey("u1"))
+        // with no account, there is nothing to delete
+        assertNull(m.deleteAccount())
+    }
+
+    @Test
     fun aDamagedStoreIsForgotten() = runTest {
         val rig = Rig(this, MemoryStore("not json"))
         val m = rig.manager()
