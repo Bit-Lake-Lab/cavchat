@@ -1,0 +1,1 @@
+ai,chat,offline,local,private,llm,assistant,chatbot,on-device,open source,models,voice,reasoning

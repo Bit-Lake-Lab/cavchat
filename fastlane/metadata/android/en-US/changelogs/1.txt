@@ -1,0 +1,1 @@
+The first release of CavChat for Android: open-weight AI models that run on your phone or tablet, with chats, voice, attachments, skills and an optional account.

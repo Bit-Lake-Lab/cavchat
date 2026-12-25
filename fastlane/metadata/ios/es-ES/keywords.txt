@@ -1,0 +1,1 @@
+ia,chat,sin conexión,offline,local,privado,llm,asistente,chatbot,modelos,voz,código abierto

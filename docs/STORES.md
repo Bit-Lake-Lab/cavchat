@@ -1,0 +1,320 @@
+# Google Play and App Store
+
+What it takes to put the Android and iPhone/iPad apps in the stores: what is ready in this repository,
+the answers to every form in Play Console and App Store Connect, and the steps that can only be done by
+hand, in order. The answers are derived from the code as of version 0.1.0; when the app starts to collect
+something new, the data safety and App Privacy answers (and `iosApp/iosApp/PrivacyInfo.xcprivacy`)
+change with it.
+
+Items marked **Decision** are the publisher's to make; the recommendation is given.
+
+## What is ready
+
+| | Where |
+|---|---|
+| Release build, Android | `bundle exec fastlane android build`: a signed App Bundle, `composeApp/build/outputs/bundle/release/composeApp-release.aab`, checked against the upload key's certificate (SHA-256 `90:3F:E0:A6:…:EE:69:21`, in `fastlane/Fastfile`). About 70 MB; a phone downloads 43–45 MB of it (bundletool `get-size total`), far under Play's 200 MB. Version 0.1.0, version code 1 (the next one Play takes, from then on). |
+| Release build, iOS | `bundle exec fastlane ios build`: `build/fastlane/ios/CavChat.ipa`. Blocked until the App ID has the Increased Memory Limit capability (step A2 below). |
+| Signing | Android: the upload keystore stays in BitLake Lab's credentials repo; Gradle reads its path and password from `cavchat.android.keystore` / `cavchat.android.keystorePassword` or `CAVCHAT_ANDROID_KEYSTORE` / `CAVCHAT_ANDROID_UPLOAD_PASSWORD`, which fastlane sets. Without them the release build is unsigned. iOS: the shared stores setup (certificate and profile from App Store Connect). |
+| Listing texts | `fastlane/metadata/android/<en-US,es-ES>` (title, short and full description, release notes) and `fastlane/metadata/ios/<en-US,es-ES>` (name, subtitle, promotional text, description, keywords, URLs, release notes; es-ES also fills es-MX), categories and copyright in `fastlane/metadata/ios`. |
+| Pictures | `fastlane/store/google-play`: icon (512 px), feature graphic (1024×500, en and es), phone screenshots (en and es). `fastlane/store/app-store/screenshots`: iPhone 6.9" and iPad 13" (en and es). Taken from the real app. |
+| Age rating, App Store | `fastlane/app-rating.json` (sent by `ios metadata`): 18+. |
+| App Review notes | `fastlane/metadata/ios/review_information/notes.txt` (sent by `ios metadata`, with the review contact from the stores `.env`). |
+| Privacy manifest | `iosApp/iosApp/PrivacyInfo.xcprivacy`: no tracking, the data types of the App Privacy answers below, and the reasons for the system APIs the app and its frameworks use. |
+| Policy features | In-app account deletion (Settings › Account › Delete account) and web deletion (https://cavchat.bitlakelab.com/delete-account); reporting an AI answer from the answer itself (flag icon › report form with the answer quoted, editable before sending); Sign in with Apple next to Google. |
+
+The lanes (`fastlane/Fastfile`):
+
+```sh
+bundle exec fastlane android build      # signed App Bundle
+bundle exec fastlane android validate   # dry run: Play checks the bundle and listing in an edit never committed
+bundle exec fastlane android internal   # bundle + listing to the internal testing track, as a draft release
+bundle exec fastlane android metadata   # the Play listing alone (needs a release in Play first)
+bundle exec fastlane ios build          # signed .ipa
+bundle exec fastlane ios beta           # ... to TestFlight
+bundle exec fastlane ios metadata       # App Store listing, age rating, review notes, price, countries; no build
+bundle exec fastlane ios release        # build to the App Store version (submit:true also sends it to review)
+```
+
+## Manual steps, in order
+
+### Google Play
+
+1. **Create the app** in Play Console (All apps › Create app) with the answers in [Create app](#create-app).
+2. Leave **Play App Signing** on (Google generates and keeps the app signing key; ours is the upload key).
+3. `bundle exec fastlane android internal`: uploads the bundle and the listing to the internal track as a
+   draft. In Play Console, add testers (Testing › Internal testing › Testers) and roll the draft out.
+4. **Register Play's app signing certificate in Firebase.** Google sign-in only works in apps installed
+   from Play once the SHA-1 and SHA-256 of Play's app signing key are added to the Android app of
+   Firebase project `cavchat-2a2ed` (`com.bitlakelab.cavchat`). They are in Play Console › Test and
+   release › App integrity › App signing; they can also be read with the service account
+   (`generatedapks.list` gives the SHA-256; `generatedapks.download` gives an APK whose certificate has
+   both), and added with the Firebase Management API (`projects.androidApps.sha.create`). The upload key's
+   certificate is already registered.
+5. Fill in **App content** (Policy › App content) with [the answers below](#app-content): privacy policy,
+   app access, ads, content rating, target audience, data safety, advertising ID, government, financial,
+   health and news declarations.
+6. **Store settings** (Grow › Store presence › Store settings): category and contact details,
+   [below](#store-settings). `bundle exec fastlane android metadata` resends the listing at any time.
+7. **Countries** (Test and release › Production › Countries/regions). **Decision**: recommended, every
+   country Play offers.
+8. A new personal developer account must run a closed test with at least 12 testers for 14 days before
+   production; an organisation account does not. Then promote the release to production and send it to
+   review (Publishing overview).
+
+### App Store
+
+1. **A1. Create the app** in App Store Connect (Apps › + › New App) with the answers in
+   [New App](#new-app).
+2. **A2. Enable Increased Memory Limit** on the App ID: developer.apple.com › Certificates, Identifiers &
+   Profiles › Identifiers › `com.bitlakelab.cavchat` › Capabilities › Increased Memory Limit › Save. The
+   App Store Connect API cannot turn this capability on, and the app's entitlements ask for it (large models
+   need the memory), so until then `fastlane ios build` stops at the provisioning profile. After saving,
+   run `bundle exec fastlane ios build` again: it makes a new profile with the capability.
+3. **A3. Export compliance** ([below](#export-compliance)): decide the answer, and with it whether the app
+   is offered in France and what `ITSAppUsesNonExemptEncryption` in `iosApp/iosApp/Info.plist` says.
+4. `bundle exec fastlane ios beta`: the build to TestFlight. Test it on a device.
+5. `bundle exec fastlane ios metadata`: texts, screenshots, age rating, review contact and notes, price
+   (free). Countries are not touched unless `countries:true` is given ([Availability](#availability));
+   otherwise they are chosen in Pricing and Availability.
+6. Fill in **App Privacy** (App › App Privacy) with [the answers below](#app-privacy), and publish them.
+7. On the version page: pick the build, answer the export compliance question if asked, check that the age
+   rating App Store Connect computed reads 18+ ([Age rating](#age-rating)), and in
+   Pricing and Availability turn off "Make this app available" for Mac (Apple silicon) and Apple Vision Pro
+   ([Availability](#availability)).
+8. Add for Review › Submit. Release by hand once approved (the lanes never release automatically).
+
+### Not done yet: Sign in with Apple token revocation
+
+Apple asks apps that offer Sign in with Apple to revoke the user's Apple tokens when the account is deleted
+(App Review Guideline 5.1.1(v)). Account deletion deletes the Firebase user and every record on our side, but
+does not call Apple's revoke endpoint. Doing so needs a Sign in with Apple key (developer.apple.com › Keys)
+set up in Firebase's Apple provider, and a change to the app (a fresh Apple authorization code at deletion,
+then Firebase's `revokeToken`). It is rarely checked in review, but it is a stated requirement: worth doing
+before or soon after the first release.
+
+## Google Play answers
+
+### Create app
+
+| Field | Answer |
+|---|---|
+| App name | `CavChat: On-Device AI Chat` (30 characters at most; the listing title, `fastlane/metadata/android/en-US/title.txt`) |
+| Default language | English (United States) – en-US |
+| App or game | App |
+| Free or paid | Free (it cannot become paid later) |
+| Declarations | Developer Program Policies: accept. US export laws: accept (the app uses standard encryption, mass market; see [Export compliance](#export-compliance)). |
+
+### App content
+
+**Privacy policy**: https://cavchat.bitlakelab.com/privacy
+
+**App access**: "All or some functionality in my app is restricted"? No: every feature works without an
+account. The optional account (Settings › Account) uses Sign in with Google or Apple; a reviewer can use any
+Google account, so no credentials are given. If Play asks anyway, the instructions: "No login is needed. The
+optional account is created with Sign in with Google from Settings › Account; any Google account works. Models
+are downloaded from the model picker at the top of the chat (Qwen3 0.6B is the smallest)."
+
+**Ads**: No, the app has no ads.
+
+**Content rating** (IARC questionnaire). Decided: the adult rating (18+). Category: All Other App Types.
+Contact email: contact@bitlakelab.com.
+
+The app's own screens show none of the themes below, but the answers are generated by open-weight models
+chosen by the user, on the device, with no server-side filter: at the user's request they can write about
+anything the model will. The questionnaire is answered for that generated text, which is what brings the
+rating to the adult level truthfully:
+
+| Question | Answer |
+|---|---|
+| Violence | Yes: realistic violence can be described in generated text, including strong descriptions; no images or animation of it |
+| Fear / horror | Yes: frightening or horror themes in generated text |
+| Sexuality | Yes: sexual content and nudity can be described in generated text; no images. Not designed or marketed for sexual content |
+| Language | Yes: strong language and crude humour in generated text |
+| Controlled substances | Yes: references to, and descriptions of, alcohol, tobacco and drug use in generated text |
+| Gambling (real or simulated) | No |
+| Users interact or exchange content with other users | No (conversations stay on the device; nothing is shared between users) |
+| Shares the user's location with other users | No |
+| Digital purchases | No |
+| Unrestricted internet access (web browser, search engine) | No |
+| Generative AI / AI-generated content (when asked) | Yes: unfiltered text from open-weight models the user downloads; every answer can be reported from the answer itself |
+
+If an answer offers a choice between "implied" and "explicit/graphic" text, pick the stronger one for
+violence, sexuality, language and substances: the models are not filtered, and the outcome must be the
+adult rating (PEGI 18, USK 18, ESRB Mature 17+ or higher). Check the summary IARC shows before saving.
+
+**Target audience and content**: decided, **18 and over only**. "Appeals to children": No. With no age
+group under 18, the teen-content questions and the Families policy (under 13) do not apply.
+
+**Data safety** (from the code; the privacy policy says the same):
+
+- Does the app collect or share any of the required user data types? **Yes**.
+- Is all user data collected encrypted in transit? **Yes** (HTTPS to Firebase, cavchat-api, Bit Lake Lab Support).
+- Account creation: **Yes**, with OAuth ("Sign in with Google", "Sign in with Apple"); no username and password.
+- Delete account URL: https://cavchat.bitlakelab.com/delete-account. In-app: Settings › Account › Delete account.
+- Can users request that their data be deleted without deleting the account? Not as such: deleting the
+  account deletes everything; support reports can be deleted on request (contact@bitlakelab.com). Answer
+  "No" to the separate data-deletion question unless the support process is offered for it.
+
+Collected (none is shared: Firebase/Google, MongoDB Atlas, Cloudflare, Vercel and Brevo process it on our
+behalf as service providers). None is processed ephemerally. Every item is **optional** (the account and
+reports are optional):
+
+| Data type | From | Purposes |
+|---|---|---|
+| Personal info › Name | account (Google/Apple profile); name typed in a report | Account management, App functionality |
+| Personal info › Email address | account; email typed in a report (for the reply) | Account management, App functionality |
+| Personal info › User IDs | the account's Firebase user id | Account management, App functionality |
+| Personal info › Other info | the profile picture link from Google/Apple | Account management |
+| Location › Approximate location | country derived from the IP address of the account's sessions (shown in the device list) | Account management, Fraud prevention/security |
+| Photos and videos › Photos | pictures attached to a report | App functionality (support) |
+| App activity › Other user-generated content | the text of a report, including an AI answer the user leaves in it | App functionality (support) |
+| App info and performance › Diagnostics | details sent with a report: app version, platform, OS version, device model, locale, model and runtime in use, GPU, memory | App functionality (support) |
+| Device or other IDs | the installation id (random, per install) registered with the account's sessions, with the device name, model, OS and app version | Account management, Fraud prevention/security |
+
+Not collected, and why:
+
+- Conversations, prompts, attachments, voice messages and answers: processed only on the device.
+- CavCode remote sessions: end-to-end encrypted between the user's own devices; the relay cannot read them.
+- Dictation without a downloaded speech model goes to the operating system's recognizer (Google on
+  Android) at the user's request; the app does not receive the audio.
+- Model downloads: the file servers (our catalog on Cloudflare, the Ollama registry, Hugging Face) see the
+  IP address of the download, as any download does; nothing is stored about the user.
+- Skills that reach the internet (Wikipedia lookup, map): the request goes straight from the device to that
+  service when the user runs the skill.
+- No analytics, advertising or crash-reporting SDKs.
+
+**Advertising ID**: No (the app does not declare `AD_ID` and has no ad SDK).
+
+**Government apps**: No. **Financial features**: "My app doesn't provide any financial features".
+**Health**: "My app does not have any health features". **News app**: No.
+
+**Permissions**: nothing to declare. The app asks for the microphone (voice messages, dictation) at use;
+photos come through the system picker (no media permission); `POST_NOTIFICATIONS`, `USE_BIOMETRIC` and
+`READ_GSERVICES` come from libraries (Credential Manager, Firebase). No foreground services, no location,
+no `QUERY_ALL_PACKAGES`.
+
+**Generative AI policy**: users can report an answer without leaving the app (flag icon on every answer,
+which opens the report form with the answer quoted). The listing does not promise unfiltered content.
+
+### Store settings
+
+| Field | Answer |
+|---|---|
+| App category | Productivity (**Decision**: Tools also fits) |
+| Tags | up to five of Play's list that match: e.g. AI assistant, chat, productivity |
+| Email | contact@bitlakelab.com |
+| Website | https://cavchat.bitlakelab.com |
+| Phone | optional, leave empty |
+| External marketing | on (default) |
+
+## App Store answers
+
+### New App
+
+| Field | Answer |
+|---|---|
+| Platforms | iOS |
+| Name | `CavChat: On-Device AI Chat` (`fastlane/metadata/ios/en-US/name.txt`; must be unique in the App Store: if taken, `CavChat – Local AI Chat` in every locale) |
+| Primary language | English (U.S.) |
+| Bundle ID | `com.bitlakelab.cavchat` (already registered, with Sign in with Apple) |
+| SKU | `cavchat-ios` (any unique text; never shown) |
+| User access | Full access |
+
+### App information
+
+| Field | Answer |
+|---|---|
+| Subtitle | from `fastlane/metadata/ios/<locale>/subtitle.txt` (sent by `ios metadata`) |
+| Category | Primary: Productivity; secondary: Utilities (`primary_category.txt`, `secondary_category.txt`) |
+| Content rights | Contains, shows or accesses third-party content: Yes, with the rights (the open-weight models users download come from their publishers under their licences, shown before download); sent by `ios metadata` |
+| Copyright | 2026 Bit Lake Lab LLC |
+| Support URL | https://cavchat.bitlakelab.com/ (es: /es). The home page has the contact address. **Decision**: a dedicated `/support` page on the website would be better (today `/support` is a 404). |
+| Marketing URL | https://cavchat.bitlakelab.com/ |
+| Privacy policy URL | https://cavchat.bitlakelab.com/privacy (es: /es/privacy) |
+
+### App Privacy
+
+Tracking: **No** data is used to track users; the privacy manifest declares no tracking domains.
+
+Data linked to the user (none used for tracking, advertising or analytics; collection is optional):
+
+| Apple category › type | What | Purpose |
+|---|---|---|
+| Contact Info › Name | account profile; name typed in a report | App Functionality |
+| Contact Info › Email Address | account; email typed in a report | App Functionality |
+| Identifiers › User ID | Firebase user id | App Functionality |
+| Identifiers › Device ID | the installation id registered with the account's sessions | App Functionality |
+| Location › Coarse Location | country derived from the sessions' IP address | App Functionality |
+| User Content › Photos or Videos | pictures attached to a report | App Functionality |
+| User Content › Customer Support | report text (including an AI answer the user leaves in it) | App Functionality |
+| Diagnostics › Other Diagnostic Data | details sent with a report (app and OS version, device model, model and runtime, GPU, memory) | App Functionality |
+
+Not collected: the same list as Play's data safety above (conversations stay on the device; remote
+sessions are end-to-end encrypted; Apple's speech recognition is Apple's service, used only without a
+downloaded speech model).
+
+### Age rating
+
+Decided: **18+**. `fastlane/app-rating.json` (sent by `ios metadata`) answers the questionnaire for an
+unfiltered local AI chat: the open-weight models can write, when asked, about alcohol, tobacco and drugs,
+sexual content, realistic violence, weapons, horror, profanity, mature themes and medical information, so
+those are "frequent or intense" (alcohol/drugs, sexual content and realistic violence at that level are
+what Apple's table maps to 18+). Graphic sexual content and prolonged graphic violence stay "none" (either
+would make the app unrated, which the App Store does not publish). No ads, no messaging between users, no
+user-generated content shared with others, no web browser, no gambling, no loot boxes, no parental
+controls or age assurance. App Store Connect shows the computed rating: it must read 18+.
+
+### Export compliance
+
+CavChat uses standard encryption beyond the operating system's: besides HTTPS through Apple's networking
+and CryptoKit, the direct connections to CavCode (`cavchat-p2p`, linked into the app) use QUIC/TLS
+(rustls, ring) and AES-GCM/Ed25519 from Rust crates. In Apple's questionnaire that is "Standard encryption
+algorithms instead of, or in addition to, using or accessing the encryption within Apple's operating
+system". For the US it is a mass-market item (EAR 740.17(b)(1), 5D992.c), with no documents to upload to
+Apple. For France, Apple requires the French encryption declaration (ANSSI) to be uploaded before the app is
+offered there.
+
+`iosApp/iosApp/Info.plist` says `ITSAppUsesNonExemptEncryption = false` today, which answers "no
+non-exempt encryption" on every upload. **Decision**, one of:
+
+- Recommended: set it to `true`, answer "standard algorithms" in App Store Connect, and either file the
+  ANSSI declaration (takes weeks) or leave France out of the countries until it is filed (add `FRA` to
+  `CAVCHAT_EXCLUDE_TERRITORIES` before the first `ios metadata`, or untick it in Pricing and Availability).
+- Keep `false` only if counsel confirms the app's use qualifies as exempt.
+
+Google Play asks nothing beyond accepting the US export laws declaration.
+
+### App Review
+
+- Contact: from the stores `.env` (`APPLE_REVIEW_*`), sent by `ios metadata`.
+- Demo account: none needed (everything works without an account; the notes say so).
+- Notes: `fastlane/metadata/ios/review_information/notes.txt` (purpose, how to use it, the account,
+  deletion, reporting answers, external services, why the Increased Memory Limit and local network
+  settings, regions).
+
+### Availability
+
+- Price: Free (sent by `ios metadata`).
+- Countries: **Decision**. Recommended: every territory but mainland China (CHN), where generative AI
+  services need a licence; France depends on [Export compliance](#export-compliance). Set them in Pricing and
+  Availability, or with `bundle exec fastlane ios metadata countries:true` (every territory but
+  `CAVCHAT_EXCLUDE_TERRITORIES`, default `CHN`; only while the app has no countries yet).
+- Mac (Apple silicon) and Apple Vision Pro: turn "available" off. The desktop app is distributed on its own,
+  and the iPad build has not been tested on those devices.
+
+## Listings
+
+| | Google Play | App Store |
+|---|---|---|
+| Title / name | `CavChat: On-Device AI Chat` / `CavChat: chat de IA local` | same |
+| Short description / subtitle | ≤ 80 characters, `short_description.txt` | ≤ 30, `subtitle.txt` |
+| Description | `full_description.txt` | `description.txt` (the same text for iPhone and iPad) |
+| Keywords | (none in Play) | `keywords.txt`, ≤ 100 bytes |
+| Release notes | `changelogs/1.txt` | `release_notes.txt` (App Store Connect takes none for a first version: deliver skips it) |
+| Icon | `fastlane/store/google-play/icon.png` (512 px, from `composeApp/icons/cavchat-play-store-512.png`) | from the build (`AppIcon`) |
+| Feature graphic | `fastlane/store/google-play/feature-graphic-<en,es>.png` | — |
+| Screenshots | `fastlane/store/google-play/screenshots/phone/<en,es>` (1080×1920) | `fastlane/store/app-store/screenshots/<iphone-6.9,ipad-13>/<en,es>` |
+
+The texts keep to what the website says: open-weight models on the user's device, private and offline
+after the download, free, optional account, no figures that were not measured. The interface is in English
+with parts in Spanish; the Spanish listing says so.

@@ -1,0 +1,1 @@
+La primera versión de CavChat para Android: modelos de IA de pesos abiertos que funcionan en tu móvil o tableta, con chats, voz, adjuntos, habilidades y una cuenta opcional.

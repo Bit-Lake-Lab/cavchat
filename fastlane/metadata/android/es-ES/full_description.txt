@@ -1,0 +1,35 @@
+CavChat ejecuta modelos de IA de pesos abiertos, como Gemma y Qwen, en tu propio móvil o tableta. Tus mensajes, archivos y respuestas se quedan en el dispositivo: no hay ningún servidor de por medio que registre o cobre tus peticiones. Sin claves de API, sin suscripción y sin necesidad de cuenta.
+
+POR QUÉ EN LOCAL
+• Privado por diseño: lo que preguntas y lo que responde el modelo se procesa y se guarda en tu dispositivo.
+• Funciona sin conexión: una vez descargado un modelo, el chat y sus adjuntos funcionan sin red, también en modo avión.
+• Gratis y sin contadores: el trabajo lo hace tu dispositivo, así que no hay tokens que comprar.
+• Sin SDK de analítica, publicidad ni informes de fallos en la app.
+
+UN CHAT QUE SE ADAPTA AL MODELO
+• Chats e historial: empieza un chat nuevo, busca en tus conversaciones y cambia el nombre, fija o borra cualquiera. Todo se guarda en el dispositivo.
+• Un solo selector de modelos: busca en el catálogo, filtra por lo que sabe hacer cada modelo y pon tus favoritos primero. Descarga, actualiza o elimina modelos en el mismo sitio y mira cuáles caben en la memoria de tu dispositivo.
+• Adjunta lo que el modelo admite: fotos e imágenes, vídeos, notas de voz y archivos de audio con los modelos que los admiten, y archivos de texto con cualquier modelo.
+• Voz de entrada y salida: dicta con un modelo de voz en el dispositivo o con el reconocimiento de tu sistema, y escucha las respuestas en voz alta.
+• Pensar: los modelos de razonamiento tienen un interruptor Pensar, y su razonamiento queda plegado junto a la respuesta, listo para abrirlo.
+• Habilidades: activa o desactiva habilidades, o añade las tuyas desde un archivo SKILL.md, una carpeta, un zip o un enlace. Los modelos que llaman a herramientas usan las activadas por sí solos, y «/» elige una para el siguiente mensaje. Las habilidades que buscan en internet usan la red.
+• CPU o GPU: elige Automático, CPU o GPU para cada modelo. Si la GPU no puede cargar un modelo, CavChat lo pasa a la CPU.
+
+ELIGE UN MODELO Y CHATEA
+1. Instala CavChat.
+2. Elige un modelo de pesos abiertos, o el recomendado para tu dispositivo, y descárgalo una vez, directamente al dispositivo. Los modelos ocupan desde unos cientos de megabytes hasta varios gigabytes.
+3. Chatea, adjunta archivos y usa habilidades. El modelo responde en el dispositivo, con conexión o sin ella.
+
+UNA CUENTA QUE NO SABE CASI NADA
+Iniciar sesión es opcional. Entra con Google o con Apple para ver los dispositivos donde usas CavChat y cerrar la sesión en cualquiera de ellos, y para trabajar desde la app con CavCode, nuestro agente de programación para la terminal, en tus propios ordenadores. Tus conversaciones nunca salen del dispositivo, y puedes borrar tu cuenta desde la app o desde la web cuando quieras.
+
+BUENO SABER
+• Los modelos de IA pueden equivocarse o generar contenido ofensivo. Comprueba lo importante y usa «Reportar esta respuesta» bajo cualquier respuesta para contárnoslo.
+• Cada modelo viene de quien lo publica, con su propia licencia, que se muestra antes de descargarlo.
+• Los modelos más grandes necesitan más memoria y espacio; el selector te dice cuáles caben en tu dispositivo.
+• La app está en inglés por ahora, con partes en español. Muchos modelos entienden y responden en español.
+
+¿Algo no funciona, o tienes una idea? Repórtalo desde la app, en la sección Ayuda de los ajustes.
+
+Política de privacidad: https://cavchat.bitlakelab.com/es/privacy
+Condiciones de uso: https://cavchat.bitlakelab.com/es/terms
