@@ -48,8 +48,8 @@ Mobile Actions and Tiny Garden still show in the history and open in the chat.
 |---|---|
 | `composeApp/` | the Compose Multiplatform app: `commonMain` (the app), `androidMain`, `iosMain`, `desktopMain` (thin platform code) |
 | `composeApp/src/sdkShim/` | the SDK's types without a runtime, compiled in when `cavchat.sdk=shim` |
-| `composeApp/mesh.json` | the `cavs-mesh` binary the desktop app ships, pinned per target (version, commit, API level, sha256) |
-| `composeApp/esp32.json` | the ESP32 tool, firmware and models Tools › ESP32 ships, pinned with sha256 (copied verbatim from the tool's dist); without it the build has no ESP32 tool |
+| `composeApp/mesh.json` | the `cavs-mesh` binary the desktop app ships, pinned per target (version, commit, API level, sha256; darwin-arm64 is a signed copy, see Desktop releases) |
+| `composeApp/esp32.json` | the ESP32 tool, firmware and models Tools › ESP32 ships, pinned with sha256 (copied from the tool's dist, but for the darwin-arm64 tool: its signed copy, see Desktop releases); without it the build has no ESP32 tool |
 | `composeApp/p2p.json` | the `cavchat-p2p` engine the apps ship (desktop sidecar per target, Android `.so` per ABI, iOS static library and header), pinned with sha256 |
 | `iosApp/` | the Xcode project that hosts the Compose framework |
 | `models/` | the model catalog and the CAVS DB repository scripts (models track) |
@@ -111,6 +111,44 @@ bundle exec fastlane ios release   # build and upload for an App Store version (
   `com.bitlakelab.cavchat`. The app record in App Store Connect (My Apps → +) is made by hand too.
 - No Mac App Store build: the store only takes sandboxed apps, and the desktop app shares its model
   runtime with CavCode outside any sandbox (below).
+
+### Desktop releases
+
+The desktop app is downloaded from our website, one installer per platform. Compose packages for
+the computer it runs on, so each installer is made on its own OS, with `-Pcavchat.mesh.dist`,
+`-Pcavchat.p2p.dist` and `-Pcavchat.esp32.dist` naming folders that hold that OS's pinned files:
+
+| Platform | Command | Installer |
+| --- | --- | --- |
+| macOS, Apple silicon | `scripts/release-macos.sh` | DMG signed with the Developer ID, notarized and stapled |
+| Windows x64 | `.\gradlew :composeApp:packageMsi` | MSI, unsigned (there is no Windows code-signing certificate yet): SmartScreen warns before the first run |
+| Linux x64 | `./gradlew :composeApp:packageDeb` | .deb |
+
+Package with a JDK 21 that is not Homebrew's (Compose refuses it for packaging; Temurin works).
+The installer carries that JDK's runtime, so use its latest update.
+
+On macOS, notarization needs every executable in the app signed with the Developer ID, the hardened
+runtime and a secure timestamp. With `-Pcavchat.macos.signIdentity` (and `-Pcavchat.macos.keychain`)
+the build signs the app, its Java runtime and the native libraries inside its jars, with the
+runtime's exceptions in `composeApp/macos/entitlements.plist` (what the JVM needs, and the
+microphone). The binaries the app checks against their pins before it runs them (cavs-mesh,
+cavchat-p2p, cav-esp32) are signed before they are pinned, since signing changes their bytes: the
+darwin-arm64 entries of `mesh.json`, `p2p.json` and `esp32.json` name `darwin-arm64-devid/`, a
+signed copy of the dist's `darwin-arm64/` binary, which stays as published (CavCode pins those
+bytes). The build's signing does not sign them again, and the build fails if packaging changes a
+pinned binary. When an engine is bumped, sign its copy and pin the copy's file, sha256 and size:
+
+```sh
+mkdir <dist>/<commit>/darwin-arm64-devid
+cp <dist>/<commit>/darwin-arm64/<binary> <dist>/<commit>/darwin-arm64-devid/
+codesign --force --sign "Developer ID Application: BIT LAKE LAB LLC (PG4M46AS57)" --options runtime \
+  --timestamp --identifier com.bitlakelab.cavchat.<binary> <dist>/<commit>/darwin-arm64-devid/<binary>
+```
+
+`scripts/release-macos.sh` builds the signed app, notarizes and staples it, puts it in a DMG with a
+link to Applications, and signs, notarizes and staples the DMG. It takes the identity and an App
+Store Connect API key from the environment (see the script). An Intel Mac release would need
+`darwin-x64-devid` copies the same way.
 
 ### Launch options
 
@@ -198,7 +236,7 @@ is downloaded or removed for both, and each app shows the other's downloads as t
   checked at start and on every reconnect. A newer one is never replaced.
 - The packaged app carries the binary for its OS, pinned in `composeApp/mesh.json`; the build
   (`prepareMeshBinary`) takes it from `-Pcavchat.mesh.dist` (default
-  `/Volumes/Data/cavcode-dist/mesh`, `<commit>/<target>/cavs-mesh`), checks its sha256 and puts it
+  `/Volumes/Data/cavcode-dist/mesh`, `<commit>/<file>` as pinned), checks its sha256 and puts it
   in the app's resources (pinned now: CAVS Mesh 0.9.21, `9db8843`, importer 2, features `sources`,
   `range-install`, `ollama-tensors`, `ollama-quant`, `repetition-penalty`, `reasoning-budget`). `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a
   binary (and `CAVCHAT_MESH_API` to its API level).
