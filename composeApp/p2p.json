@@ -3,9 +3,9 @@
   "commit": "5571c79",
   "targets": {
     "darwin-arm64": {
-      "file": "darwin-arm64/cavchat-p2p",
-      "sha256": "767b11e724ced308c4b4f3c9310f731dea6977201386c7efa8aff99009df99ce",
-      "size": 10394912
+      "file": "darwin-arm64-devid/cavchat-p2p",
+      "sha256": "0660ab594bd2fc296b05d91b38f5c005379504b92ab60a8cef07da7b94c2c7ed",
+      "size": 10413120
     },
     "darwin-x64": {
       "file": "darwin-x64/cavchat-p2p",

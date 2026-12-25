@@ -83,7 +83,8 @@ val p2pDist = providers.gradleProperty("cavchat.p2p.dist").orElse("/Volumes/Data
 
 /**
  * `composeApp/esp32.json`, when there is one: the ESP32 tool, firmware and models Tools › ESP32
- * carries (cav-esp32 docs/APP.md), copied verbatim from `<cavchat.esp32.dist>/<commit>/esp32.json`.
+ * carries (cav-esp32 docs/APP.md), copied from `<cavchat.esp32.dist>/<commit>/esp32.json` but for the
+ * darwin-arm64 tool, which is its Developer ID signed copy (README "Desktop releases").
  * Without it the build carries no ESP32 tool and the app says so on the tool's card.
  */
 val esp32Pin: Map<String, Any?>? = readPin("esp32.json")
@@ -574,6 +575,32 @@ compose.desktop {
                     if (v[0] == "0") (listOf("1") + v.drop(1)).joinToString(".") else appVersion
                 }
                 iconFile.set(project.file("icons/cavchat.icns"))
+                // What macOS asks the user before the app may record (voice messages, dictation)
+                // or reach this network (CavCode on the user's computers, a CAVS DB server).
+                infoPlist {
+                    extraKeysRawXml = """
+                        <key>NSMicrophoneUsageDescription</key>
+                        <string>CavChat records voice messages and dictation for the chat; they are processed on this computer.</string>
+                        <key>NSLocalNetworkUsageDescription</key>
+                        <string>CavChat finds and connects to CavCode on your computers on this network, and downloads models from a CAVS DB server on your network.</string>
+                    """.trimIndent()
+                }
+                // A release for download from our website is signed with the Developer ID
+                // (-Pcavchat.macos.signIdentity="BIT LAKE LAB LLC (PG4M46AS57)", and
+                // -Pcavchat.macos.keychain=<keychain> when it is not in the default list), then
+                // put in a DMG and notarized (README "Desktop releases"). The pinned binaries in
+                // the resources are signed before they are pinned (mesh.json, p2p.json and
+                // esp32.json: darwin-arm64-devid): the build's signing does not sign them again, and
+                // the check at the end of this file fails the build if their bytes change.
+                providers.gradleProperty("cavchat.macos.signIdentity").orNull?.takeIf { it.isNotBlank() }?.let { id ->
+                    signing {
+                        sign.set(true)
+                        identity.set(id)
+                        providers.gradleProperty("cavchat.macos.keychain").orNull?.takeIf { it.isNotBlank() }?.let { keychain.set(it) }
+                    }
+                    entitlementsFile.set(project.file("macos/entitlements.plist"))
+                    runtimeEntitlementsFile.set(project.file("macos/entitlements.plist"))
+                }
             }
             windows { iconFile.set(project.file("icons/cavchat.ico")) }
             linux { iconFile.set(project.file("icons/cavchat-desktop.png")) }
