@@ -6,10 +6,9 @@
 	<true/>
 	<key>CFBundleDisplayName</key>
 	<string>CavChat</string>
-	<!-- Standard encryption beyond the OS's (rustls, ring, AES-GCM, Ed25519 in the direct connections):
-	     App Store Connect's answer is "standard encryption algorithms" (docs/STORES.md, Export compliance). -->
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<true/>
+	<!-- No ITSAppUsesNonExemptEncryption on purpose: the app uses standard encryption beyond the OS's, which
+	     is answered for each build in App Store Connect. `true` without a compliance code is refused on
+	     upload (ITMS-90592), and Apple issues no code for this answer (docs/STORES.md, Export compliance). -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<!-- Models come from a CAVS DB server, often on the local network over plain HTTP. -->
