@@ -9,7 +9,7 @@ PRODUCT_BUNDLE_IDENTIFIER=com.bitlakelab.cavchat
 // fastlane builds take MARKETING_VERSION from appVersion (composeApp/build.gradle.kts) and the build
 // number from App Store Connect; these are what Xcode builds get.
 CURRENT_PROJECT_VERSION=2
-MARKETING_VERSION=0.1.1
+MARKETING_VERSION=0.1.2
 
 // Test overrides (other servers, a test token and the contract's test authority from the launch
 // arguments, cavchat-cloud docs/DIRECT.md §5.2) only in the Debug configuration: archives and
