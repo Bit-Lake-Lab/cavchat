@@ -13,10 +13,11 @@ plugins {
 }
 
 // The version of every platform's build. A new release raises it and androidVersionCode, Google Play's
-// number for it (one more each release: 0.1.0 was 1); the iOS build number is App Store Connect's,
-// macOS packages 0.x as 1.x (below) and Windows upgrades the installed MSI when this is higher.
+// number for it (one more each upload: 0.1.0 was 1, 0.1.1 was 2, and 3 once rebuilt with R8); the iOS
+// build number is App Store Connect's, macOS packages 0.x as 1.x (below) and Windows upgrades the
+// installed MSI when this is higher.
 val appVersion = "0.1.1"
-val androidVersionCode = 2
+val androidVersionCode = 3
 
 // Where the cavs-kmp SDK comes from: gradle.properties `cavchat.sdk` (shim | composite | maven).
 // This is the only place that changes when the SDK does.

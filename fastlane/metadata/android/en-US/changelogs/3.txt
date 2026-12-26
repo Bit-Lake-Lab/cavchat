@@ -1,0 +1,1 @@
+Deleting an account that uses Sign in with Apple now tells you how to remove CavChat from your Apple Account too.

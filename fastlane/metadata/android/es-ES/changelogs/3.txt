@@ -1,0 +1,1 @@
+Al eliminar una cuenta que usa Iniciar sesión con Apple, la app ahora te indica cómo quitar CavChat también de tu cuenta de Apple.
