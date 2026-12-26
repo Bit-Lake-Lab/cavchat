@@ -35,7 +35,15 @@ object KmpAuthSession : FirebaseSession {
     private val REVOKED_REASONS = listOf("INVALID_REFRESH_TOKEN", "USER_NOT_FOUND", "TOKEN_EXPIRED", "USER_DISABLED")
 }
 
-internal fun KMPAuthUser.toFirebaseUser() = FirebaseUser(uid, email, displayName, photoUrl)
+/**
+ * KMPAuth's user as the account needs it. Its providers come from the user's linked identities
+ * (the native SDKs' provider data, the desktop's lookup); a session kept without them falls back
+ * to the provider it signed in with.
+ */
+internal fun KMPAuthUser.toFirebaseUser() = FirebaseUser(
+    uid, email, displayName, photoUrl,
+    providers = providerIds.filter { it.isNotBlank() }.ifEmpty { listOfNotNull(providerId?.takeIf { it.isNotBlank() }) },
+)
 
 /** The two ways in. */
 enum class SignInProvider(val label: String) { Google("Google"), Apple("Apple") }

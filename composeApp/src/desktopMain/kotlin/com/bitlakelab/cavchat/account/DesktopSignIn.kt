@@ -73,3 +73,7 @@ object KmpAuthFolder {
         view.acl = listOf(entry.build())
     }
 }
+
+/** Apple accounts are made on iOS; the desktop has no native Sign in with Apple sheet to confirm with. */
+@Composable
+actual fun rememberAppleConfirmation(): AppleConfirmation? = null

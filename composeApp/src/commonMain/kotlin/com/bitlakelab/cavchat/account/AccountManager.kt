@@ -1,5 +1,7 @@
 package com.bitlakelab.cavchat.account
 
+import com.mmk.kmpauth.core.auth.KMPAuthNetworkException
+import com.mmk.kmpauth.core.auth.KMPAuthUserCancelledException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -49,6 +51,13 @@ internal data class StoredAccount(
     val profile: AccountProfile get() = AccountProfile(name, email, photoUrl)
 }
 
+/**
+ * Why the account was not deleted: [message] for the user. [atApple]: it stopped at Apple's
+ * confirmation, which the user may skip (the account is then deleted without revoking its Apple
+ * tokens, and they remove CavChat from their Apple Account themselves).
+ */
+data class DeleteRefusal(val message: String, val atApple: Boolean = false)
+
 /** What an earlier version kept (it signed in through the device link, with its own tokens). */
 @Serializable
 internal data class LegacyAccount(
@@ -76,6 +85,8 @@ class AccountManager(
     private val now: () -> Instant = { Clock.System.now() },
     /** Ends the sign-in an earlier version kept; null leaves its session to the web. */
     private val legacyAuth: FirebaseAuthRest? = null,
+    /** Revokes the Apple tokens of an account being deleted; null leaves them to the user. */
+    private val appleRevocation: FirebaseAuthRest? = null,
 ) {
     @Volatile
     private var account: StoredAccount? = null
@@ -250,30 +261,102 @@ class AccountManager(
     }
 
     /**
+     * Whether the signed-in account is linked to Sign in with Apple: deleting it then revokes its
+     * Apple tokens, where the user can confirm with Apple ([deleteAccount]).
+     */
+    val signsInWithApple: Boolean
+        get() = account != null && runCatching { firebase.currentUser() }.getOrNull()?.signsInWithApple == true
+
+    /**
      * Deletes the account (`DELETE /v1/me`): the cloud deletes the Firebase user and everything it
      * keeps about the account (devices, sessions), which signs it out everywhere, CavCode
      * included. Then this device forgets it, as a sign-out does; what is on the device stays.
-     * Null once deleted (or with no account to delete); otherwise what went wrong, for the user to
-     * read, with the account still signed in here unless the failure signed it out.
+     * Null once deleted (or with no account to delete); otherwise why not, for the user to read,
+     * with the account still signed in here unless the failure signed it out.
+     *
+     * An account linked to Sign in with Apple has its Apple tokens revoked first (App Store Review
+     * Guideline 5.1.1(v)): [confirmWithApple] asks the user to confirm with Apple, for a fresh
+     * authorization code, and Firebase revokes the tokens with it, while the user still exists.
+     * If Apple doesn't confirm (closed, no connection, no Apple Account on the device), nothing is
+     * deleted and the refusal says so, [DeleteRefusal.atApple]: the user may try again, or delete
+     * without Apple by calling this again with no [confirmWithApple]. When Firebase or Apple refuse
+     * the revocation itself, the account is deleted all the same (the user asked for that, and
+     * only they can finish it), and the notice says where to remove CavChat from their Apple
+     * Account; as it does where Apple can't be asked ([confirmWithApple] null: Android, desktop).
      */
-    suspend fun deleteAccount(): String? {
-        if (account == null) return null
+    suspend fun deleteAccount(confirmWithApple: AppleConfirmation? = null): DeleteRefusal? {
+        val acc = account ?: return null
+        val apple = signsInWithApple
+        var appleRevoked = false
+        val revocation = appleRevocation
+        if (apple && confirmWithApple != null && revocation != null) {
+            val code = try {
+                confirmWithApple.authorizationCode()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: KMPAuthUserCancelledException) {
+                return DeleteRefusal(APPLE_CANCELLED, atApple = true)
+            } catch (_: KMPAuthNetworkException) {
+                return DeleteRefusal(APPLE_UNREACHABLE, atApple = true)
+            } catch (e: Exception) {
+                val detail = appleErrorDetail(e)
+                println("CavChat account: Apple did not confirm the deletion (${detail ?: e::class.simpleName})")
+                return DeleteRefusal(appleFailed(detail), atApple = true)
+            }
+            // signed out (revoked, or by the user elsewhere in the app) while Apple asked
+            if (account?.sessionId != acc.sessionId) return DeleteRefusal(DELETE_SIGNED_OUT)
+            when (revokeApple(acc, code, revocation)) {
+                Revocation.Revoked -> appleRevoked = true
+                Revocation.Failed -> Unit
+                Revocation.SignedOut -> return DeleteRefusal(DELETE_SIGNED_OUT)
+            }
+        }
         val deleted = try {
             authorizedOrThrow { cloud.deleteAccount(it); true }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return deleteFailure(e)
+            return DeleteRefusal(deleteFailure(e))
         }
         // null: signed out on the way (the session or the user was already gone)
-        if (deleted == null) return DELETE_SIGNED_OUT
+        if (deleted == null) return DeleteRefusal(DELETE_SIGNED_OUT)
         signInJob?.cancel()
         val gen = ++generation
         wipe()
-        _state.value = AccountState.SignedOut(DELETED_NOTICE)
+        _state.value = AccountState.SignedOut(if (apple && !appleRevoked) DELETED_APPLE_NOTICE else DELETED_NOTICE)
         scope.launch { if (gen == generation) bestEffort { firebase.signOut() } }
         return null
     }
+
+    private enum class Revocation { Revoked, Failed, SignedOut }
+
+    /** Revokes the account's Apple tokens with [code]; a failure is only logged, by its kind. */
+    private suspend fun revokeApple(acc: StoredAccount, code: String, revocation: FirebaseAuthRest): Revocation {
+        val why = try {
+            val token = token(acc, force = false) ?: return Revocation.SignedOut
+            val done = withTimeoutOrNull(REVOKE_TIMEOUT) { revocation.revokeAppleToken(token, code); true }
+            if (done == true) return Revocation.Revoked
+            "timeout"
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failureKind(e)
+        }
+        logAppleNotRevoked(why)
+        return Revocation.Failed
+    }
+
+    /** Firebase's reason (`INVALID_ACTION` …) or the failure's type: never a token or a code. */
+    private fun failureKind(e: Exception): String = (e as? FirebaseAuthException)?.reason ?: e::class.simpleName ?: "unknown"
+
+    private fun logAppleNotRevoked(why: String) = println("CavChat account: the Apple tokens were not revoked ($why)")
+
+    /**
+     * Apple's error as "AuthorizationError 1000", out of the message KMPAuth gives it, which ends
+     * with the error's domain and code; null for anything else.
+     */
+    private fun appleErrorDetail(e: Exception): String? =
+        Regex("""\(([\w.]+)\s+(-?\d+)\)\s*$""").find(e.message.orEmpty())?.let { "${it.groupValues[1].substringAfterLast('.')} ${it.groupValues[2]}" }
 
     private fun deleteFailure(e: Exception): String = when {
         e is CloudApiException && e.status == 429 -> "Too many attempts. Wait a minute and try again."
@@ -417,6 +500,15 @@ class AccountManager(
             "You were signed out of your CavChat account on this device. Your conversations are still here; sign in again whenever you like."
         const val DELETED_NOTICE =
             "Your CavChat account was deleted. Your conversations, models and settings are still on this device."
+        /** Where an Apple account's user removes CavChat from it themselves. */
+        const val APPLE_SETTINGS_HINT =
+            "You can also remove CavChat from your Apple Account, in its settings under Sign in with Apple."
+        const val DELETED_APPLE_NOTICE = "$DELETED_NOTICE $APPLE_SETTINGS_HINT"
+        const val APPLE_CANCELLED =
+            "Your account signs in with Apple, so deleting it asks Apple to confirm first. Nothing was deleted."
+        const val APPLE_UNREACHABLE = "Couldn't reach Apple. Check your connection and try again. Nothing was deleted."
+        fun appleFailed(detail: String?): String = "Apple couldn't confirm" + (detail?.let { " ($it)" } ?: "") + ". Nothing was deleted."
+        val REVOKE_TIMEOUT: Duration = 20.seconds
         const val DELETE_SIGNED_OUT =
             "You were signed out before the account could be deleted. Sign in again to delete it, or delete it on the web."
         const val UPGRADED_NOTICE =

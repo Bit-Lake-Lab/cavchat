@@ -107,6 +107,7 @@ val appModule = module {
             scope = get(APP_SCOPE),
             appVersion = com.bitlakelab.cavchat.AppInfo.VERSION,
             legacyAuth = rest,
+            appleRevocation = rest,
         ).also { account ->
             if (testSession != null && testToken != null) account.signInWith { testSession.signIn(testToken) }
         }

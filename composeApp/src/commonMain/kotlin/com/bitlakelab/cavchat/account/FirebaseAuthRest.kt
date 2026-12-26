@@ -16,7 +16,14 @@ import kotlinx.serialization.Serializable
 /** An ID token, the refresh token that renews it, and how long the ID token lasts. */
 data class FirebaseTokens(val idToken: String, val refreshToken: String, val expiresInSeconds: Long, val uid: String? = null)
 
-data class FirebaseProfile(val uid: String?, val email: String?, val name: String?, val photoUrl: String?)
+data class FirebaseProfile(
+    val uid: String?,
+    val email: String?,
+    val name: String?,
+    val photoUrl: String?,
+    /** The linked identity providers (`google.com`, `apple.com`). */
+    val providers: List<String> = emptyList(),
+)
 
 /**
  * A refusal from Firebase Authentication; [reason] is the error's first word
@@ -50,7 +57,18 @@ private data class LookupUser(
     val email: String? = null,
     val displayName: String? = null,
     val photoUrl: String? = null,
+    val providerUserInfo: List<LookupProvider> = emptyList(),
 )
+
+@Serializable
+private data class LookupProvider(val providerId: String? = null)
+
+/**
+ * Identity Platform's `accounts:revokeToken`: [token] is what the provider gave, of [tokenType]
+ * (`CODE` for an authorization code), [idToken] the signed-in user's.
+ */
+@Serializable
+private data class RevokeTokenRequest(val idToken: String, val providerId: String, val tokenType: String, val token: String)
 
 @Serializable
 private data class FirebaseErrorBody(val error: FirebaseErrorDetail? = null)
@@ -61,9 +79,10 @@ private data class FirebaseErrorDetail(val message: String = "")
 /**
  * Firebase Authentication over REST (Identity Toolkit and Secure Token), with the platform's
  * public API key. The app signs in through KMPAuth ([KmpAuthSession]); this is what ends a
- * sign-in kept by an earlier version (the device link, which held its own tokens), and the
- * custom-token sign-in the tests use. [extraHeaders] are what the key's app restriction checks
- * (Android package and certificate, iOS bundle id).
+ * sign-in kept by an earlier version (the device link, which held its own tokens), what revokes
+ * the Apple tokens of an account being deleted, and the custom-token sign-in the tests use.
+ * [extraHeaders] are what the key's app restriction checks (Android package and certificate,
+ * iOS bundle id).
  */
 class FirebaseAuthRest(
     private val http: HttpClient,
@@ -108,7 +127,24 @@ class FirebaseAuthRest(
             },
         )
         val u = AccountJson.decodeFromString(LookupResponse.serializer(), text).users.firstOrNull() ?: return null
-        return FirebaseProfile(u.localId, u.email, u.displayName, u.photoUrl)
+        return FirebaseProfile(u.localId, u.email, u.displayName, u.photoUrl, u.providerUserInfo.mapNotNull { it.providerId })
+    }
+
+    /**
+     * Revokes the user's Sign in with Apple tokens (App Store Review Guideline 5.1.1(v)), before
+     * the account is deleted: Firebase exchanges [authorizationCode], fresh from Apple's sheet,
+     * for the user's Apple tokens with the key set up in its Apple provider, then revokes them
+     * with Apple. [idToken] is the signed-in user's, who must be linked to Apple. Throws
+     * [FirebaseAuthException] when Firebase or Apple refuse; neither value is ever logged.
+     */
+    suspend fun revokeAppleToken(idToken: String, authorizationCode: String) {
+        val body = RevokeTokenRequest(idToken = idToken, providerId = APPLE_PROVIDER, tokenType = "CODE", token = authorizationCode)
+        check(
+            http.post("$identityToolkit/v2/accounts:revokeToken?key=$apiKey") {
+                extraHeaders.forEach { (k, v) -> header(k, v) }
+                setBody(TextContent(AccountJson.encodeToString(RevokeTokenRequest.serializer(), body), ContentType.Application.Json))
+            },
+        )
     }
 
     private suspend fun check(response: HttpResponse): String {

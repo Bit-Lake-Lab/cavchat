@@ -1,6 +1,11 @@
 package com.bitlakelab.cavchat.account
 
+import com.mmk.kmpauth.core.auth.KMPAuthNetworkException
+import com.mmk.kmpauth.core.auth.KMPAuthUser
+import com.mmk.kmpauth.core.auth.KMPAuthUserCancelledException
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -39,7 +44,13 @@ class AccountManagerTest {
             appVersion = "1.0.0",
             now = { Instant.fromEpochMilliseconds(clock()) },
             legacyAuth = rest,
+            appleRevocation = rest,
         )
+
+        /** Makes u1 an account made with Sign in with Apple. */
+        fun appleUser() {
+            fake.users["u1"] = FakeCloud.User("u1", "ana@privaterelay.appleid.com", "Ana", providers = listOf("apple.com"))
+        }
 
         fun calls(path: String) = fake.requests.count { it.path == path }
 
@@ -379,7 +390,7 @@ class AccountManagerTest {
         val m = rig.signedIn()
         val stored = rig.store.value
         rig.fake.offline = true
-        assertEquals("Couldn't reach CavChat. Check your connection and try again.", m.deleteAccount())
+        assertEquals(DeleteRefusal("Couldn't reach CavChat. Check your connection and try again."), m.deleteAccount())
         assertIs<AccountState.SignedIn>(m.state.value)
         assertEquals(stored, rig.store.value)
         // back online, trying again deletes it
@@ -393,11 +404,227 @@ class AccountManagerTest {
         val rig = Rig(this)
         val m = rig.signedIn()
         rig.fake.revokeSession(rig.fake.sessions.values.single().id)
-        assertEquals(AccountManager.DELETE_SIGNED_OUT, m.deleteAccount())
+        assertEquals(DeleteRefusal(AccountManager.DELETE_SIGNED_OUT), m.deleteAccount())
         assertEquals(AccountState.SignedOut(AccountManager.REVOKED_NOTICE), m.state.value)
         assertTrue(rig.fake.users.containsKey("u1"))
         // with no account, there is nothing to delete
         assertNull(m.deleteAccount())
+    }
+
+    // ---- Sign in with Apple: revoking the Apple tokens when the account is deleted -------------
+
+    /** Apple's sheet: a new authorization code each time, or [failure]. */
+    private class FakeApple(var failure: Exception? = null, val onAsk: () -> Unit = {}) : AppleConfirmation {
+        var asked = 0
+        override suspend fun authorizationCode(): String {
+            asked++
+            onAsk()
+            failure?.let { throw it }
+            return "apple-code-$asked"
+        }
+    }
+
+    private val revokePath = "/v2/accounts:revokeToken"
+
+    @Test
+    fun deletingAnAppleAccountRevokesItsAppleTokensFirst() = runTest {
+        val rig = Rig(this)
+        rig.appleUser()
+        val m = rig.signedIn()
+        assertTrue(m.signsInWithApple)
+        val apple = FakeApple()
+        assertNull(m.deleteAccount(apple))
+        assertEquals(1, apple.asked)
+        assertEquals(listOf("u1" to "apple-code-1"), rig.fake.revokedAppleCodes)
+
+        // revoked while the user still existed, then deleted
+        val revoke = rig.fake.requests.indexOfFirst { it.path == revokePath }
+        val delete = rig.fake.requests.indexOfFirst { it.method == "DELETE" && it.path == "/v1/me" }
+        assertTrue(revoke in 0 until delete, "revoke at $revoke, delete at $delete")
+
+        // the request Firebase's iOS SDK makes: Identity Platform v2, the app's key and bundle id
+        val r = rig.fake.requests[revoke]
+        assertEquals("POST", r.method)
+        assertEquals("KEY", r.query["key"])
+        assertEquals("x", r.headers["x-ios-bundle-identifier"])
+        assertTrue(r.headers["content-type"]!!.startsWith("application/json"))
+        val body = AccountJson.parseToJsonElement(r.body).jsonObject
+        assertEquals(setOf("idToken", "providerId", "tokenType", "token"), body.keys)
+        assertEquals("apple.com", body["providerId"]!!.jsonPrimitive.content)
+        assertEquals("CODE", body["tokenType"]!!.jsonPrimitive.content)
+        assertEquals("apple-code-1", body["token"]!!.jsonPrimitive.content)
+        assertEquals(rig.fake.requests[delete].headers["authorization"]!!.removePrefix("Bearer "), body["idToken"]!!.jsonPrimitive.content)
+
+        assertNull(rig.fake.users["u1"])
+        assertEquals(AccountState.SignedOut(AccountManager.DELETED_NOTICE), m.state.value)
+        assertNull(rig.store.value)
+    }
+
+    @Test
+    fun withoutAppleNothingIsAskedOrRevoked() = runTest {
+        val rig = Rig(this)
+        val m = rig.signedIn() // Google
+        assertFalse(m.signsInWithApple)
+        val apple = FakeApple()
+        assertNull(m.deleteAccount(apple))
+        assertEquals(0, apple.asked)
+        assertEquals(0, rig.calls(revokePath))
+        assertNull(rig.fake.users["u1"])
+        assertEquals(AccountState.SignedOut(AccountManager.DELETED_NOTICE), m.state.value)
+        // signed out, nothing is linked to anything
+        assertFalse(m.signsInWithApple)
+    }
+
+    @Test
+    fun closingApplesSheetDeletesNothing() = runTest {
+        val rig = Rig(this)
+        rig.appleUser()
+        val m = rig.signedIn()
+        val stored = rig.store.value
+        val apple = FakeApple(KMPAuthUserCancelledException("The user cancelled the sign-in flow."))
+        assertEquals(DeleteRefusal(AccountManager.APPLE_CANCELLED, atApple = true), m.deleteAccount(apple))
+        assertEquals(0, rig.calls(revokePath))
+        assertEquals(0, rig.calls("/v1/me"))
+        assertIs<AccountState.SignedIn>(m.state.value)
+        assertEquals(stored, rig.store.value)
+        assertTrue(rig.fake.users.containsKey("u1"))
+
+        // no connection to Apple: nothing deleted either, with its own message
+        apple.failure = KMPAuthNetworkException("Apple sign-in failed because of a network problem")
+        assertEquals(DeleteRefusal(AccountManager.APPLE_UNREACHABLE, atApple = true), m.deleteAccount(apple))
+        assertEquals(0, rig.calls(revokePath))
+        assertEquals(0, rig.calls("/v1/me"))
+        assertIs<AccountState.SignedIn>(m.state.value)
+
+        // confirmed the next time: revoked, then deleted
+        apple.failure = null
+        assertNull(m.deleteAccount(apple))
+        assertEquals(listOf("u1" to "apple-code-3"), rig.fake.revokedAppleCodes)
+        assertNull(rig.fake.users["u1"])
+        assertEquals(AccountState.SignedOut(AccountManager.DELETED_NOTICE), m.state.value)
+    }
+
+    @Test
+    fun aFailedRevocationStillDeletesTheAccountAndSaysHowToFinish() = runTest {
+        // Firebase or Apple failing (a server error, Apple's invalid_grant for a stale code)
+        for (failure in listOf(500 to "INTERNAL_ERROR", 400 to "INVALID_IDP_RESPONSE : invalid_grant")) {
+            val rig = Rig(this)
+            rig.appleUser()
+            val m = rig.signedIn()
+            rig.fake.revokeFailure = failure
+            assertNull(m.deleteAccount(FakeApple()), "$failure")
+            assertEquals(1, rig.calls(revokePath))
+            assertTrue(rig.fake.revokedAppleCodes.isEmpty())
+            assertNull(rig.fake.users["u1"])
+            assertEquals(AccountState.SignedOut(AccountManager.DELETED_APPLE_NOTICE), m.state.value)
+            assertNull(rig.store.value)
+        }
+    }
+
+    @Test
+    fun aRevocationThatNeverAnswersDoesNotHoldTheDeletion() = runTest {
+        val rig = Rig(this)
+        rig.appleUser()
+        val m = rig.signedIn()
+        rig.fake.revokeDelayMillis = 10.minutes.inWholeMilliseconds
+        val start = testScheduler.currentTime
+        assertNull(m.deleteAccount(FakeApple()))
+        assertTrue(testScheduler.currentTime - start <= AccountManager.REVOKE_TIMEOUT.inWholeMilliseconds + 1_000)
+        assertNull(rig.fake.users["u1"])
+        assertEquals(AccountState.SignedOut(AccountManager.DELETED_APPLE_NOTICE), m.state.value)
+    }
+
+    @Test
+    fun appleFailingOnItsOwnDeletesNothingUntilTheUserSkipsApple() = runTest {
+        val rig = Rig(this)
+        rig.appleUser()
+        val m = rig.signedIn()
+        // not a cancel nor the network: AuthenticationServices' own error (no Apple Account on the
+        // device, closed), as KMPAuth gives it
+        val apple = FakeApple(IllegalStateException("The operation couldn't be completed. (com.apple.AuthenticationServices.AuthorizationError 1000)"))
+        assertEquals(DeleteRefusal("Apple couldn't confirm (AuthorizationError 1000). Nothing was deleted.", atApple = true), m.deleteAccount(apple))
+        assertEquals(1, apple.asked)
+        assertEquals(0, rig.calls(revokePath))
+        assertEquals(0, rig.calls("/v1/me"))
+        assertIs<AccountState.SignedIn>(m.state.value)
+        assertTrue(rig.fake.users.containsKey("u1"))
+        // an error without a code says less, and still deletes nothing
+        apple.failure = IllegalStateException("Unable to fetch identity token")
+        assertEquals(DeleteRefusal("Apple couldn't confirm. Nothing was deleted.", atApple = true), m.deleteAccount(apple))
+        assertTrue(rig.fake.users.containsKey("u1"))
+
+        // "Delete without Apple": deleted, and the notice says how to finish on Apple's side
+        assertNull(m.deleteAccount(null))
+        assertEquals(2, apple.asked)
+        assertEquals(0, rig.calls(revokePath))
+        assertNull(rig.fake.users["u1"])
+        assertEquals(AccountState.SignedOut(AccountManager.DELETED_APPLE_NOTICE), m.state.value)
+    }
+
+    @Test
+    fun whereAppleCantBeAskedAnAppleAccountIsDeletedWithTheSettingsHint() = runTest {
+        val rig = Rig(this)
+        rig.appleUser()
+        val m = rig.signedIn()
+        assertTrue(m.signsInWithApple)
+        assertNull(m.deleteAccount(null)) // Android, desktop
+        assertEquals(0, rig.calls(revokePath))
+        assertNull(rig.fake.users["u1"])
+        assertEquals(AccountState.SignedOut(AccountManager.DELETED_APPLE_NOTICE), m.state.value)
+        assertTrue(AccountManager.APPLE_SETTINGS_HINT in AccountManager.DELETED_APPLE_NOTICE)
+    }
+
+    @Test
+    fun offlineAnAppleAccountStaysUntilItCanBeDeleted() = runTest {
+        val rig = Rig(this)
+        rig.appleUser()
+        val m = rig.signedIn()
+        val stored = rig.store.value
+        val apple = FakeApple()
+        rig.fake.offline = true
+        assertEquals(DeleteRefusal("Couldn't reach CavChat. Check your connection and try again."), m.deleteAccount(apple))
+        assertIs<AccountState.SignedIn>(m.state.value)
+        assertEquals(stored, rig.store.value)
+        assertTrue(rig.fake.users.containsKey("u1"))
+
+        // back online: Apple is asked again (a code serves once), revoked, deleted
+        rig.fake.offline = false
+        assertNull(m.deleteAccount(apple))
+        assertEquals(2, apple.asked)
+        assertEquals(listOf("u1" to "apple-code-2"), rig.fake.revokedAppleCodes)
+        assertEquals(AccountState.SignedOut(AccountManager.DELETED_NOTICE), m.state.value)
+    }
+
+    @Test
+    fun anAppleAccountDeletedElsewhereWhileAppleAskedSaysSo() = runTest {
+        val rig = Rig(this)
+        rig.appleUser()
+        val m = rig.signedIn()
+        // deleted on the web while the sheet was up
+        val apple = FakeApple(onAsk = { rig.fake.deleteUser("u1") })
+        assertEquals(DeleteRefusal(AccountManager.DELETE_SIGNED_OUT), m.deleteAccount(apple))
+        assertTrue(rig.fake.revokedAppleCodes.isEmpty()) // Firebase no longer has the user
+        assertEquals(AccountState.SignedOut(AccountManager.REVOKED_NOTICE), m.state.value)
+        assertNull(rig.store.value)
+    }
+
+    @Test
+    fun kmpAuthsLinkedProvidersReachTheAccount() {
+        fun user(ids: List<String>, id: String?) = object : KMPAuthUser {
+            override val uid = "u1"
+            override val email: String? = null
+            override val displayName: String? = null
+            override val photoUrl: String? = null
+            override val providerId = id
+            override val providerIds = ids
+            override val raw: Any? = null
+        }
+        assertTrue(user(listOf("apple.com"), "Firebase").toFirebaseUser().signsInWithApple)
+        assertTrue(user(listOf("google.com", "apple.com"), "firebase").toFirebaseUser().signsInWithApple)
+        assertFalse(user(listOf("google.com"), "firebase").toFirebaseUser().signsInWithApple)
+        // a desktop session kept without its linked providers: the one it signed in with
+        assertTrue(user(emptyList(), "apple.com").toFirebaseUser().signsInWithApple)
+        assertEquals(emptyList(), user(emptyList(), null).toFirebaseUser().providers)
     }
 
     @Test

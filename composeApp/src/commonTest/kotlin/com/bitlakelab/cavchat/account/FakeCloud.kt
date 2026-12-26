@@ -15,8 +15,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
- * The CavChat Cloud API's session endpoints (cavchat-cloud docs/API.md) and three Firebase
- * Authentication REST calls (custom-token sign-in, refresh, lookup), in memory. The unit tests
+ * The CavChat Cloud API's session endpoints (cavchat-cloud docs/API.md) and four Firebase
+ * Authentication REST calls (custom-token sign-in, refresh, lookup, revoking Apple tokens), in memory. The unit tests
  * reach it through Ktor's MockEngine, the JVM end-to-end test through a real HTTP server
  * (MockCloudServer). [customToken] stands in for the provider's sign-in.
  */
@@ -29,7 +29,11 @@ class FakeCloud(private val now: () -> Long, var webBase: String = "https://cavc
         val product: String, val device: JsonObject, var active: Boolean = true, var heartbeats: Int = 0,
     )
 
-    class User(val uid: String, val email: String, val name: String, val photoUrl: String? = null, var tokensValidAfter: Long = 0)
+    class User(
+        val uid: String, val email: String, val name: String, val photoUrl: String? = null, var tokensValidAfter: Long = 0,
+        /** The linked identity providers, as lookup's `providerUserInfo` lists them. */
+        val providers: List<String> = listOf("google.com"),
+    )
 
     private class IdToken(val uid: String, val issuedAt: Long, val expiresAt: Long)
 
@@ -45,6 +49,12 @@ class FakeCloud(private val now: () -> Long, var webBase: String = "https://cavc
     var offline = false
     /** The refresh endpoint's error (`INVALID_REFRESH_TOKEN`, ...), or null to answer. */
     var refreshFailure: String? = null
+    /** revokeToken's error (status and message), or null to revoke. */
+    var revokeFailure: Pair<Int, String>? = null
+    /** How long revokeToken takes to answer (virtual time in the unit tests). */
+    var revokeDelayMillis = 0L
+    /** The Apple authorization codes revokeToken took, per uid. */
+    val revokedAppleCodes = mutableListOf<Pair<String, String>>()
 
     private val customTokens = mutableMapOf<String, String>()
     private val refreshTokens = mutableMapOf<String, String>()
@@ -106,6 +116,7 @@ class FakeCloud(private val now: () -> Long, var webBase: String = "https://cavc
             r.method == "POST" && p == "/v1/accounts:signInWithCustomToken" -> signInWithCustomToken(r)
             r.method == "POST" && p == "/v1/token" -> refresh(r)
             r.method == "POST" && p == "/v1/accounts:lookup" -> lookup(r)
+            r.method == "POST" && p == "/v2/accounts:revokeToken" -> revokeToken(r)
             else -> error(404, "not_found", "no route ${r.method} $p")
         }
     }
@@ -192,9 +203,31 @@ class FakeCloud(private val now: () -> Long, var webBase: String = "https://cavc
                     put("email", u.email)
                     put("displayName", u.name)
                     u.photoUrl?.let { put("photoUrl", it) }
+                    put("providerUserInfo", buildJsonArray {
+                        u.providers.forEach { provider -> add(buildJsonObject { put("providerId", provider); put("rawId", "${provider}-${u.uid}") }) }
+                    })
                 })
             })
         }.toString())
+    }
+
+    /**
+     * Identity Platform's `accounts:revokeToken` as Firebase answers it: the user's ID token, an
+     * Apple authorization code, and a user linked to Apple (otherwise `INVALID_ACTION`).
+     */
+    private fun revokeToken(r: Request): Response {
+        if (r.query["key"].isNullOrBlank()) return firebaseError("API key not valid. Please pass a valid API key.")
+        revokeFailure?.let { (status, message) -> return firebaseError(message, status) }
+        val body = AccountJson.parseToJsonElement(r.body).jsonObject
+        val id = idTokens[body["idToken"]?.jsonPrimitive?.content] ?: return firebaseError("INVALID_ID_TOKEN")
+        if (id.expiresAt <= now()) return firebaseError("TOKEN_EXPIRED")
+        val u = users[id.uid] ?: return firebaseError("USER_NOT_FOUND")
+        if (body["providerId"]?.jsonPrimitive?.content != "apple.com") return firebaseError("INVALID_PROVIDER_ID")
+        if (body["tokenType"]?.jsonPrimitive?.content != "CODE") return firebaseError("INVALID_TOKEN_TYPE")
+        val code = body["token"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: return firebaseError("MISSING_TOKEN")
+        if ("apple.com" !in u.providers) return firebaseError("INVALID_ACTION : unable to find fed record under provider apple.com")
+        revokedAppleCodes += u.uid to code
+        return Response(200, "{}")
     }
 
     private fun issue(uid: String): Pair<String, String> {
@@ -215,8 +248,8 @@ class FakeCloud(private val now: () -> Long, var webBase: String = "https://cavc
     private fun error(status: Int, code: String, message: String) =
         Response(status, buildJsonObject { put("error", buildJsonObject { put("code", code); put("message", message) }) }.toString())
 
-    private fun firebaseError(message: String) =
-        Response(400, buildJsonObject { put("error", buildJsonObject { put("code", 400); put("message", message) }) }.toString())
+    private fun firebaseError(message: String, status: Int = 400) =
+        Response(status, buildJsonObject { put("error", buildJsonObject { put("code", status); put("message", message) }) }.toString())
 
     /** A Ktor client whose every call lands here. */
     fun httpClient(dispatcher: CoroutineDispatcher? = null): HttpClient = HttpClient(MockEngine) {
@@ -224,6 +257,7 @@ class FakeCloud(private val now: () -> Long, var webBase: String = "https://cavc
             dispatcher?.let { this.dispatcher = it }
             addHandler { req ->
                 if (offline) throw kotlinx.io.IOException("offline")
+                if (req.url.encodedPath == "/v2/accounts:revokeToken" && revokeDelayMillis > 0) kotlinx.coroutines.delay(revokeDelayMillis)
                 val body = req.body.toByteArray().decodeToString()
                 val res = handle(
                     Request(

@@ -17,3 +17,7 @@ actual fun rememberGoogleSignIn(onResult: (Result<KMPAuthUser>) -> Unit): SignIn
     rememberGoogleAuthState(onResult = onResult)
 
 actual val signInOpensBrowser: Boolean = false
+
+/** Apple accounts are made on iOS; Android has no native Sign in with Apple sheet to confirm with. */
+@Composable
+actual fun rememberAppleConfirmation(): AppleConfirmation? = null

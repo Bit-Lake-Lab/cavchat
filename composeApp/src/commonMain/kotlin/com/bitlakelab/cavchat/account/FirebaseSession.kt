@@ -1,12 +1,22 @@
 package com.bitlakelab.cavchat.account
 
-/** The Firebase user signed in on this device, as the account needs it. */
+/**
+ * The Firebase user signed in on this device, as the account needs it. [providers] are the
+ * identity providers linked to it (`google.com`, `apple.com`), empty when unknown.
+ */
 data class FirebaseUser(
     val uid: String,
     val email: String? = null,
     val name: String? = null,
     val photoUrl: String? = null,
-)
+    val providers: List<String> = emptyList(),
+) {
+    /** Linked to Sign in with Apple: deleting the account revokes its Apple tokens. */
+    val signsInWithApple: Boolean get() = APPLE_PROVIDER in providers
+}
+
+/** Firebase's id of Sign in with Apple. */
+const val APPLE_PROVIDER = "apple.com"
 
 /**
  * The Firebase session of this device. In the app it is KMPAuth's ([KmpAuthSession]): the user

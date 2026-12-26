@@ -26,7 +26,8 @@ class CustomTokenSession(
         tokens = t
         expiresAt = now() + t.expiresInSeconds * 1000
         val profile = auth.lookup(t.idToken)
-        return FirebaseUser(profile?.uid ?: t.uid ?: "?", profile?.email, profile?.name, profile?.photoUrl).also { user = it }
+        return FirebaseUser(profile?.uid ?: t.uid ?: "?", profile?.email, profile?.name, profile?.photoUrl, profile?.providers.orEmpty())
+            .also { user = it }
     }
 
     override fun currentUser(): FirebaseUser? = user
