@@ -223,6 +223,16 @@ class DesktopUpdaterTest {
     }
 
     @Test
+    fun theInstallerOfTheRunningVersionIsRemoved() = runBlocking<Unit> {
+        version = "0.1.2"
+        updates.mkdirs()
+        File(updates, "CavChat-0.1.2-windows-x64.msi").writeText("x")
+        updater().check()
+        assertEquals(UpdateState.Idle, updater().state.value)
+        assertTrue(updates.list().orEmpty().isEmpty(), updates.list().orEmpty().joinToString())
+    }
+
+    @Test
     fun cancelStopsTheDownload() = runBlocking<Unit> {
         // big enough to report progress (every 256 KB) long before it ends
         val big = Random(5).nextBytes(4_000_000)

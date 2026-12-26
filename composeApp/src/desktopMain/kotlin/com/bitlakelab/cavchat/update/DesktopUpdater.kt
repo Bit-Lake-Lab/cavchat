@@ -127,9 +127,9 @@ class DesktopUpdater(
         checkedOnce = true
         val previous = if (first) withContext(Dispatchers.IO) { takePreviousResult() } else null
         val release = UpdateManifest.parse(text, platform, url, osArch, allowHttp)
-        if (first) withContext(Dispatchers.IO) { tidy(release) }
+        val newer = release != null && UpdateManifest.isNewer(release.version, current)
+        if (first) withContext(Dispatchers.IO) { tidy(release?.takeIf { newer }) }
         if (release == null || _state.value != UpdateState.Idle) return
-        val newer = UpdateManifest.isNewer(release.version, current)
         if (previous != null && previous.startsWith("failed") && newer) {
             // the helper started this version again after the installer failed or was cancelled
             _state.value = UpdateState.Failed(release, if (previous.endsWith(":1602")) FailReason.Cancelled else FailReason.Install, previous)
@@ -243,7 +243,10 @@ class DesktopUpdater(
         return text
     }
 
-    /** Removes what earlier updates left in `updates/` (but the installer of [offered] and the logs) and a staged bundle. */
+    /**
+     * Removes what earlier updates left in `updates/` and a staged bundle: all but the installer of
+     * [offered] (a version still to install) and the logs, so the one just installed goes too.
+     */
     private fun tidy(offered: DesktopRelease?) {
         val keep = setOfNotNull(offered?.fileName, UpdateInstaller.LOG_FILE, UpdateInstaller.MSI_LOG_FILE)
         dir.listFiles().orEmpty().filter { it.name !in keep }.forEach { runCatching { it.deleteRecursively() } }
