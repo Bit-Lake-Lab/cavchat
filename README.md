@@ -151,6 +151,43 @@ link to Applications, and signs, notarizes and staples the DMG. It takes the ide
 Store Connect API key from the environment (see the script). An Intel Mac release would need
 `darwin-x64-devid` copies the same way.
 
+### Desktop updates
+
+The installed desktop app reads the public downloads manifest (`GET https://cavchat-api.bitlakelab.com/v1/downloads`,
+the one the website reads) 15 s after start-up and then every 6 h. When its platform's entry is `available` with a
+newer version (semver) than the app's, it shows a dialog: **Update and restart** or **Later** (hidden until the next
+start-up, or for 24 h in an app left open; a newer version is offered at once). Network trouble while checking is
+silent. Only release builds that run installed check (`jpackage.app-path` is set); a debug build checks only a test
+manifest named by `--cavchat-update-manifest`, never ours (code in `composeApp/src/desktopMain/.../update/`).
+
+Accepting downloads the installer into `updates/` in the app's data folder, keeps it only when its size and sha256
+are the manifest's, then:
+
+| Platform | What happens |
+| --- | --- |
+| macOS | The DMG is mounted out of sight (`hdiutil attach -nobrowse -readonly`), its app copied with `ditto` next to the installed bundle (`.CavChat.app.update`) and checked with `codesign --verify --deep --strict` against our bundle id and a Developer ID certificate of team `PG4M46AS57`. After the app quits, a helper swaps the two bundles (the old one comes back if the swap fails) and opens the app with `open -n`. A bundle the user can't replace (another user's, a read-only or translocated place) gets the DMG opened in Finder with an explanation instead. |
+| Windows | After the app quits, a helper (PowerShell) runs `msiexec /i <msi> /passive /norestart`, which upgrades the installation in place (the fixed `upgradeUuid`); Windows asks for permission for the per-machine install. The helper starts the app again either way; a cancelled (1602) or failed install is reported by the restarted app with "Try again". |
+| Linux (.deb) | The app runs `pkexec apt-get install -y <deb>` (or `pkexec dpkg -i` without apt; directly as root), the desktop asking for the password, then starts `/opt/cavchat/bin/CavChat` again once it has quit. A closed password window is a cancel; without pkexec, or when it may not ask, the .deb opens in the desktop's package installer (`xdg-open`) with an explanation. |
+
+Before handing over, the app stops the shared model runtime when it runs this installation's `cavs-mesh` (one
+started from the app's resources; never CavCode's), so Windows can replace the binary and the new version runs; either
+app starts the runtime again when it needs it. The p2p sidecar and the tools run from copies in the data folder and
+stop with the app. The data folder and settings are not touched, and the variables the app was started with
+(`CAVCHAT_*`) go to the restarted app. Every failure shows a message with **Download from the website**
+(https://cavchat.bitlakelab.com). Installs that can't update themselves (run from Gradle, an app image elsewhere)
+offer the website instead of **Update and restart**. Versions before 0.1.2 have no updater: they are updated by
+hand once.
+
+A release that installed apps should pick up needs, as today: the installers published with `cavchatctl downloads
+publish` (the manifest's version, size and sha256); the macOS DMG with `CavChat.app` at its root, signed with the
+Developer ID of team `PG4M46AS57` (notarized for first installs); the MSI with the same `upgradeUuid` and a higher
+version; the .deb as package `cavchat` in `/opt/cavchat`.
+
+To try it end to end, package two versions as debug builds (`-Pcavchat.desktop.debug=true`, a higher `appVersion`
+for the second), serve the second one's installer and a manifest that lists it from this computer, and start the
+first with `--cavchat-update-manifest=http://127.0.0.1:<port>/<manifest>.json` (and scratch `CAVCHAT_DATA_DIR` and
+`CAVCHAT_RUNTIME_DIR`).
+
 ### Launch options
 
 Scripts open a screen, send a prompt and pick the engine without touching the UI. The keys are
@@ -173,6 +210,8 @@ the same everywhere:
 | `account-test-token` | a Firebase custom token to sign in with instead of Google or Apple, for test runs (desktop; debug builds on Android and iOS); minting one takes the project's service account |
 | `report` | opens "Report a problem" at start; the value is sent as the screen it was opened from |
 | `support-url`, `support-key` | where reports go instead of Bit Lake Lab Support, and with which public key (desktop; debug builds on Android and iOS): see [Report a problem](#report-a-problem) |
+| `update-manifest` | a downloads manifest URL to check for desktop updates instead of none (desktop debug builds only; release builds always read ours): see [Desktop updates](#desktop-updates) |
+| `update-accept` | `<seconds>`: accept an update offer by itself after that long, for scripted end-to-end runs (desktop debug builds only) |
 
 ```sh
 # desktop
