@@ -165,6 +165,7 @@ class AccountUiTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("account-delete-dialog") }
         onNodeWithText("Delete your CavChat account?").assertExists()
         onNodeWithText("Your conversations, models and settings stay on this device", substring = true).assertExists()
+        assertTrue(!onAllNodesWithTagExists("account-delete-apple")) // a Google account: nothing about Apple
         shot("account-delete-dialog")
         onNodeWithText("Cancel").performClick()
         waitUntil(timeoutMillis = 5_000) { !onAllNodesWithTagExists("account-delete-dialog") }
@@ -181,6 +182,29 @@ class AccountUiTest {
         assertTrue(server.fake { !it.users.containsKey("u1") && it.activeSessions().isEmpty() })
         assertTrue(!File(dir, "account.json").exists())
         waitUntil(timeoutMillis = 10_000) { firebase.currentUser() == null }
+    }
+
+    @Test
+    fun deleteAnAppleAccountOnTheDesktop() = runComposeUiTest {
+        // an account made with Sign in with Apple on an iPhone, signed in here too
+        server.fake { it.users["u1"] = FakeCloud.User("u1", "ana@privaterelay.appleid.com", "Ana", providers = listOf("apple.com")) }
+        val (dir, firebase, account) = start(Route.Settings)
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTagExists("account-google") }
+        kotlinx.coroutines.runBlocking { firebase.signIn(server.fake { it.customToken() }) }
+        account.providerSignedIn()
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTagExists("account-delete") }
+
+        // the desktop can't ask Apple: the dialog says where to remove CavChat from the Apple Account
+        onNodeWithTag("account-delete").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTagExists("account-delete-dialog") }
+        onNodeWithText(AccountManager.APPLE_SETTINGS_HINT).assertExists()
+        shot("account-delete-apple-dialog")
+        onNodeWithTag("account-delete-confirm").performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTagExists("account-notice") }
+        onNodeWithText(AccountManager.DELETED_APPLE_NOTICE).assertExists()
+        shot("account-delete-apple-deleted")
+        assertTrue(server.fake { f -> !f.users.containsKey("u1") && f.requests.none { it.path == "/v2/accounts:revokeToken" } })
+        assertTrue(!File(dir, "account.json").exists())
     }
 
     @Test

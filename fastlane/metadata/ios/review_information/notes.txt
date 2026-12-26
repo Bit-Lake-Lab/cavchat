@@ -9,7 +9,7 @@ An AI chat assistant for adults and teenagers who want to use open-weight models
 - The menu at the top left lists the conversations; Settings is at the bottom of that menu.
 - Report this answer: every AI answer has a flag icon. It opens a report form with the answer quoted; the user can edit or delete anything before sending it to our own support team (Bit Lake Lab Support). Settings > Help > Report a problem sends any other report.
 - Optional account: Settings > Account > Sign in > Continue with Apple or Continue with Google. It lists the user's devices and lets CavChat connect to CavCode, our coding assistant, on the user's own computers.
-- Account deletion: Settings > Account > Delete account > Delete account. It deletes the account and its data on our servers at once; the conversations stay on the device.
+- Account deletion: Settings > Account > Delete account > Delete account. It deletes the account and its data on our servers at once; the conversations stay on the device. For an account created with Sign in with Apple, the app first asks the user to confirm with Apple and then revokes the user's Apple tokens (through Firebase Authentication, which calls Apple's REST API).
 There is no content shared between users.
 
 3. EXTERNAL SERVICES

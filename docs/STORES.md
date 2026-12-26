@@ -20,7 +20,7 @@ Items marked **Decision** are the publisher's to make; the recommendation is giv
 | Age rating, App Store | `fastlane/app-rating.json` (sent by `ios metadata`): 18+. |
 | App Review notes | `fastlane/metadata/ios/review_information/notes.txt` (sent by `ios metadata`, with the review contact from the stores `.env`). |
 | Privacy manifest | `iosApp/iosApp/PrivacyInfo.xcprivacy`: no tracking, the data types of the App Privacy answers below, and the reasons for the system APIs the app and its frameworks use. |
-| Policy features | In-app account deletion (Settings › Account › Delete account) and web deletion (https://cavchat.bitlakelab.com/delete-account); reporting an AI answer from the answer itself (flag icon › report form with the answer quoted, editable before sending); Sign in with Apple next to Google. |
+| Policy features | In-app account deletion (Settings › Account › Delete account) and web deletion (https://cavchat.bitlakelab.com/delete-account); reporting an AI answer from the answer itself (flag icon › report form with the answer quoted, editable before sending); Sign in with Apple next to Google, with the user's Apple tokens revoked when an Apple account is deleted ([below](#sign-in-with-apple-token-revocation)). |
 
 The lanes (`fastlane/Fastfile`):
 
@@ -107,14 +107,48 @@ bundle exec fastlane ios submit         # the version being prepared to App Revi
 8. `bundle exec fastlane ios submit`: sends version 0.1.0 with its latest processed build to App Review
    (or Add for Review › Submit in App Store Connect). Apple releases it on approval.
 
-### Not done yet: Sign in with Apple token revocation
+### Sign in with Apple token revocation
 
 Apple asks apps that offer Sign in with Apple to revoke the user's Apple tokens when the account is deleted
-(App Review Guideline 5.1.1(v)). Account deletion deletes the Firebase user and every record on our side, but
-does not call Apple's revoke endpoint. Doing so needs a Sign in with Apple key (developer.apple.com › Keys)
-set up in Firebase's Apple provider, and a change to the app (a fresh Apple authorization code at deletion,
-then Firebase's `revokeToken`). It is rarely checked in review, but it is a stated requirement: worth doing
-before or soon after the first release.
+(App Review Guideline 5.1.1(v)). The builds after 0.1.0 (1) do it (0.1.0 (1) itself, sent to review on
+2026-12-25, only deletes the account):
+
+- **iOS**, where Apple accounts are made: Settings › Account › Delete account, for an account linked to
+  `apple.com`, says that Apple will ask to confirm. On Delete account the system's Sign in with Apple sheet
+  gives a fresh authorization code; the app sends it with the user's Firebase ID token to Firebase's
+  `POST https://identitytoolkit.googleapis.com/v2/accounts:revokeToken` (`providerId: apple.com`,
+  `tokenType: CODE`, the iOS key and bundle id), which exchanges it with Apple and revokes the tokens; then
+  `DELETE /v1/me` deletes the account as before. Revoking needs the user to still exist, so it comes first.
+  - Apple not confirming (the sheet closed, no connection, no Apple Account on the device, which shows
+    "Sign in to your Apple Account"): nothing is deleted, the dialog says why and offers **Delete without
+    Apple**, which deletes the account without revoking and says where to remove CavChat from the Apple
+    Account. So a deletion never happens without the user's say, and never stays blocked on Apple.
+  - Firebase or Apple refusing the revocation itself (or not answering within 20 s): the account is deleted
+    all the same, and the notice tells the user to remove CavChat from their Apple Account (its settings ›
+    Sign in with Apple). Only the user can finish that, and holding back the deletion they asked for would
+    not revoke anything either. The app logs only the kind of failure (Firebase's reason, such as
+    `INVALID_IDP_RESPONSE`, or Apple's error code), never a code or a token.
+- **Android and desktop** have no Apple sheet to confirm with (Apple sign-in works only on iOS today): an
+  Apple account is deleted as any other, and the dialog and the notice say where to remove CavChat from the
+  Apple Account. So does the web's deletion page (https://cavchat.bitlakelab.com/delete-account).
+- Accounts without Apple: unchanged.
+- App Review notes (`notes.txt`, account deletion line) say so for these builds: send them (`ios metadata`)
+  with the first of them, not while 0.1.0 (1) is the version in review.
+
+What it relies on, in Firebase (project `cavchat-2a2ed`, provider `apple.com`): `clientId` and
+`appleSignInConfig.bundleIds` set to `com.bitlakelab.cavchat`, and `codeFlowConfig` with team `PG4M46AS57`,
+the Sign in with Apple key `A3PFV6N2M4` and its private key (kept in the BitLake Lab `.env` as
+`CAVCHAT_APPLE_SIWA_KEY_ID` / `CAVCHAT_APPLE_SIWA_KEY_P8_B64`). If the key is revoked or replaced, update
+`codeFlowConfig`; until then deletions still work, without revocation.
+
+Tested: the deletion logic with fakes (`AccountManagerTest`: Apple or not, cancel, no connection, Apple's own
+errors and Delete without Apple, refusals, timeouts, offline), the desktop dialog (`AccountUiTest`), and the request against the real project with a
+throwaway user that has no Apple link (`AppleRevocationLiveTest`, which expects `INVALID_ACTION`). On
+2026-12-25 a throwaway user given a made-up Apple link got `INVALID_IDP_RESPONSE … invalid_grant (The code
+has expired or has been revoked)` for a made-up code: Firebase reaches Apple with the key, and only a real
+code is missing. Not tested: a real Apple ID end to end on a device; worth one run with a real account
+before or after the next release (sign in with Apple on an iPhone, delete the account, then check that CavChat
+is gone from the Apple Account's Sign in with Apple list).
 
 ## Google Play answers
 
