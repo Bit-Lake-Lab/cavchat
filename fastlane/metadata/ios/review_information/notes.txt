@@ -1,10 +1,10 @@
 CavChat runs open-weight AI models on the device and needs no account, so no demo account is required: every feature can be reviewed without signing in.
 
 1. PURPOSE AND AUDIENCE
-An AI chat assistant for adults and teenagers who want to use open-weight models (such as Qwen and Gemma) privately. The model runs on the iPhone or iPad: prompts, attachments and answers stay on the device, and the chat works offline once a model is downloaded. It is free, with no ads, no in-app purchases and no subscription.
+An AI chat assistant for adults (rated 18+) who want to use open-weight models (such as Qwen and Gemma) privately. The model runs on the iPhone or iPad: prompts, attachments and answers stay on the device, and the chat works offline once a model is downloaded. It is free, with no ads, no in-app purchases and no subscription.
 
 2. HOW TO USE IT
-- On first launch, tap the model name at the top (or "Choose a model"), pick a small model and tap "Download and start". For a quick review we suggest Qwen3 0.6B (about 0.5 GB) or Qwen3 1.7B (about 1.3 GB). The download comes from the model's public source (the Ollama registry or Hugging Face) and the app then prepares it on the device; this takes a few minutes.
+- On first launch, tap the model name at the top (or "Choose a model"), pick a small model and tap "Download and start". For a quick review we suggest Qwen3 0.6B (about 0.5 GB) or Qwen3 1.7B (about 1.3 GB). The download and setup take a few minutes.
 - Type a message and send it. The paperclip attaches photos, files or a recorded voice message, the microphone dictates, the puzzle icon turns skills on or off, and the light bulb turns step-by-step thinking on or off for models that support it.
 - The menu at the top left lists the conversations; Settings is at the bottom of that menu.
 - Report this answer: every AI answer has a flag icon. It opens a report form with the answer quoted; the user can edit or delete anything before sending it to our own support team (Bit Lake Lab Support). Settings > Help > Report a problem sends any other report.
@@ -22,14 +22,14 @@ The app has no analytics, advertising or crash-reporting SDKs.
 
 4. ENTITLEMENTS AND SETTINGS
 - Increased Memory Limit: language models need several gigabytes of memory while they answer; without the entitlement larger models stop on devices that have the memory for them.
-- Local network (NSLocalNetworkUsageDescription, Bonjour): CavChat finds CavCode running on the user's computers and CAVS DB model servers on the user's own network. These are servers the user runs at home or at work, usually over plain HTTP on a local address, which is why App Transport Security allows local networking; CavChat's own services all use HTTPS.
+- Local network (NSLocalNetworkUsageDescription, Bonjour): CavChat finds CavCode running on the user's computers and CAVS DB model servers on the user's own network. They usually answer over plain HTTP on a local address, so App Transport Security allows local networking; CavChat's own services all use HTTPS.
 - Camera, photos and microphone: only when the user attaches a photo or records a voice message or dictation.
 
 5. AI-GENERATED CONTENT
 The answers are written by open-weight models from their publishers (Alibaba's Qwen, Google's Gemma and others), with the publishers' own safety training. Each model's licence is shown before it is downloaded. Users can report any answer from the answer itself (section 2).
 
 6. REGIONS
-The app works the same in every region; the interface is in English, with parts in Spanish. It is not offered in mainland China, where generative AI services need a licence from the regulator that we do not have.
+The app works the same in every region; the interface is in English, with parts in Spanish. It is not offered in mainland China, where generative AI services need a licence from the regulator that we do not have, nor, for now, in France.
 
 7. IN-APP PURCHASES
 None. The app is free and has no ads.
