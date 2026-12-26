@@ -20,6 +20,12 @@ interface Platform {
      */
     val exportDir: String? get() = null
 
+    /**
+     * A new id for this installation (the account's device `installation_id`), made once and kept
+     * in the settings: a random UUID; the desktop makes it from the computer instead.
+     */
+    fun newInstallationId(): String = com.bitlakelab.cavchat.account.newInstallationId()
+
     /** The process's peak resident memory in bytes, null where the platform does not say. */
     fun peakMemoryBytes(): Long? = null
 

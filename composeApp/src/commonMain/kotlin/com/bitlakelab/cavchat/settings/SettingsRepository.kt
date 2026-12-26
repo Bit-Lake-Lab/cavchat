@@ -30,10 +30,10 @@ class SettingsRepository(private val platform: Platform) {
         save(state.value)
     }
 
-    /** The installation id, made once (see [AppSettings.installationId]). */
+    /** The installation id, made once and then kept as it is (see [AppSettings.installationId]). */
     fun installationId(): String {
         state.value.installationId.takeIf { it.isNotBlank() }?.let { return it }
-        val id = com.bitlakelab.cavchat.account.newInstallationId()
+        val id = platform.newInstallationId()
         update { if (it.installationId.isBlank()) it.copy(installationId = id) else it }
         return state.value.installationId
     }
