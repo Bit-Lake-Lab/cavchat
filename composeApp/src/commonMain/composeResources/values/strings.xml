@@ -91,4 +91,33 @@
     <string name="report_answer_title">Report of an AI answer</string>
     <string name="report_answer_intro">Why are you reporting this answer (offensive, harmful, false…)?</string>
     <string name="report_answer_quote">The answer, as the model wrote it (keep, edit or delete it before you send):</string>
+
+    <!-- Desktop updates (the desktop app's update dialog): a new version, its download and install -->
+    <string name="update_available_title">CavChat %1$s is available</string>
+    <string name="update_available_body">You have version %1$s. The update downloads (%2$s), installs and restarts CavChat. Your chats, models and settings stay as they are.</string>
+    <string name="update_available_body_manual">You have version %1$s. Download the new version from the website and install it over this one. Your chats, models and settings stay as they are.</string>
+    <string name="update_later">Later</string>
+    <string name="update_install">Update and restart</string>
+    <string name="update_website">Download from the website</string>
+    <string name="update_downloading_title">Downloading CavChat %1$s</string>
+    <string name="update_downloading_progress">%1$s of %2$s</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_installing_title">Installing CavChat %1$s</string>
+    <string name="update_installing_body">Checking the download and getting the new version ready…</string>
+    <string name="update_installing_password">Enter your password if your computer asks for it.</string>
+    <string name="update_restarting_title">Restarting CavChat</string>
+    <string name="update_restarting_body">CavChat closes and opens again with the new version.</string>
+    <string name="update_restarting_body_windows">CavChat closes while Windows installs the update, then opens again. Windows may ask for your permission.</string>
+    <string name="update_manual_title">Finish the update</string>
+    <string name="update_manual_dmg">CavChat can't replace itself in this folder. In the Finder window that opened, drag CavChat to the Applications folder and replace the old one, then open CavChat again.</string>
+    <string name="update_manual_deb">In the window that opened, install the package (it may ask for your password), then open CavChat again.</string>
+    <string name="update_ok">OK</string>
+    <string name="update_failed_title">The update wasn't installed</string>
+    <string name="update_failed_network">CavChat couldn't download the update. Check your connection and try again.</string>
+    <string name="update_failed_verification">The download didn't match the published version, so nothing was installed. Try again, or download it from the website.</string>
+    <string name="update_failed_signature">The downloaded app isn't signed by Bit Lake Lab, so nothing was installed. Download CavChat from the website.</string>
+    <string name="update_failed_cancelled">The installation was cancelled. Nothing changed.</string>
+    <string name="update_failed_install">Something went wrong while installing, and nothing changed. Try again, or download CavChat from the website.</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_close">Close</string>
 </resources>

@@ -6,9 +6,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.bitlakelab.cavchat.di.APP_SCOPE
 import com.bitlakelab.cavchat.di.initKoin
+import com.bitlakelab.cavchat.platform.Platform
+import com.bitlakelab.cavchat.platform.PlatformActions
 import com.bitlakelab.cavchat.platform.desktopModule
+import com.bitlakelab.cavchat.settings.SettingsRepository
 import com.bitlakelab.cavchat.ui.common.Shortcuts
+import com.bitlakelab.cavchat.ui.theme.CavChatTheme
+import com.bitlakelab.cavchat.update.DesktopUpdater
+import com.bitlakelab.cavchat.update.UpdateDialogHost
+import kotlinx.coroutines.CoroutineScope
 import java.awt.Taskbar
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
@@ -19,9 +29,22 @@ fun main(args: Array<String>) {
     System.setProperty("apple.awt.application.name", "CavChat")
     val icon = AppIcon.load()
     AppIcon.showInDock(icon)
-    initKoin(desktopModule, LaunchOptions.parse(args.toList()))
+    val options = LaunchOptions.parse(args.toList())
+    val koin = initKoin(desktopModule, options).koin
+    // new versions: checked a little after start-up and then every few hours (installed release builds)
+    val updater = DesktopUpdater.create(
+        options.values, koin.get<Platform>().dataDir, koin.get<CoroutineScope>(APP_SCOPE), koin.get<PlatformActions>()::openUrl,
+    )
+    updater.start()
+    val settingsRepo = koin.get<SettingsRepository>()
     val windowIcon = icon?.let { BitmapPainter(it.toComposeImageBitmap()) }
     application {
+        // an update quits like the window's close button; the helper that installs it waits for this
+        // process to end, so it also ends if something still holds it a few seconds later
+        updater.quit = {
+            Thread({ runCatching { Thread.sleep(8_000) }; Runtime.getRuntime().exit(0) }, "update-exit").apply { isDaemon = true; start() }
+            exitApplication()
+        }
         Window(
             onCloseRequest = ::exitApplication,
             title = "CavChat",
@@ -30,7 +53,12 @@ fun main(args: Array<String>) {
             state = rememberWindowState(width = 1100.dp, height = 820.dp),
             // ⌘/Ctrl+N, ⌘/Ctrl+K and Esc, wherever the focus is
             onPreviewKeyEvent = Shortcuts::dispatch,
-        ) { App() }
+        ) {
+            App()
+            // the update dialog, over any screen, in the app's theme
+            val settings by settingsRepo.settings.collectAsState()
+            CavChatTheme(settings.theme) { UpdateDialogHost(updater) }
+        }
     }
 }
 
