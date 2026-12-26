@@ -12,7 +12,7 @@ Items marked **Decision** are the publisher's to make; the recommendation is giv
 
 | | Where |
 |---|---|
-| Release build, Android | `bundle exec fastlane android build`: a signed App Bundle, `composeApp/build/outputs/bundle/release/composeApp-release.aab`, checked against the upload key's certificate (SHA-256 `90:3F:E0:A6:…:EE:69:21`, in `fastlane/Fastfile`). About 70 MB; a phone downloads 43–45 MB of it (bundletool `get-size total`), far under Play's 200 MB. Version 0.1.0, version code 1 (the next one Play takes, from then on). |
+| Release build, Android | `bundle exec fastlane android build`: a signed App Bundle, `composeApp/build/outputs/bundle/release/composeApp-release.aab`, checked against the upload key's certificate (SHA-256 `90:3F:E0:A6:…:EE:69:21`, in `fastlane/Fastfile`). About 70 MB; a phone downloads 43–45 MB of it (bundletool `get-size total`), far under Play's 200 MB. Version and version code: `appVersion` and `androidVersionCode` in `composeApp/build.gradle.kts` ([A new version](#a-new-version)). |
 | Release build, iOS | `bundle exec fastlane ios build`: `build/fastlane/ios/CavChat.ipa`, signed with a profile that has the Increased Memory Limit capability (step A2 below). |
 | Signing | Android: the upload keystore stays in BitLake Lab's credentials repo; Gradle reads its path and password from `cavchat.android.keystore` / `cavchat.android.keystorePassword` or `CAVCHAT_ANDROID_KEYSTORE` / `CAVCHAT_ANDROID_UPLOAD_PASSWORD`, which fastlane sets. Without them the release build is unsigned. iOS: the shared stores setup (certificate and profile from App Store Connect). |
 | Listing texts | `fastlane/metadata/android/<en-US,es-ES>` (title, short and full description, release notes) and `fastlane/metadata/ios/<en-US,es-ES>` (name, subtitle, promotional text, description, keywords, URLs, release notes; es-ES also fills es-MX), categories and copyright in `fastlane/metadata/ios`. |
@@ -91,8 +91,8 @@ bundle exec fastlane ios submit         # the version being prepared to App Revi
    App Store Connect API cannot turn this capability on, and the app's entitlements ask for it (large models
    need the memory), so until then `fastlane ios build` stops at the provisioning profile. After saving,
    run `bundle exec fastlane ios build` again: it makes a new profile with the capability.
-3. **A3. Export compliance** ([below](#export-compliance)): decide the answer, and with it whether the app
-   is offered in France and what `ITSAppUsesNonExemptEncryption` in `iosApp/iosApp/Info.plist` says.
+3. **A3. Export compliance** ([below](#export-compliance)): decided, standard encryption algorithms and not
+   in France; builds from 0.1.1 (2) say so in `iosApp/iosApp/Info.plist`.
 4. `bundle exec fastlane ios beta` (or `release`): the build to App Store Connect. Done on 2026-12-25:
    0.1.0 (1), processed; no TestFlight groups were set up.
 5. `bundle exec fastlane ios metadata`: texts, screenshots, age rating, review contact and notes, price
@@ -106,6 +106,23 @@ bundle exec fastlane ios submit         # the version being prepared to App Revi
    since it is released as soon as it is approved.
 8. `bundle exec fastlane ios submit`: sends version 0.1.0 with its latest processed build to App Review
    (or Add for Review › Submit in App Store Connect). Apple releases it on approval.
+
+### A new version
+
+1. In `composeApp/build.gradle.kts`, raise `appVersion` (every platform's version; the iOS builds' too) and
+   `androidVersionCode` (one more). `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in
+   `iosApp/Configuration/Config.xcconfig` follow, for Xcode builds; fastlane takes the version from
+   `appVersion` and the build number from App Store Connect.
+2. Release notes: `fastlane/metadata/android/<en-US,es-ES>/changelogs/<version code>.txt` and
+   `fastlane/metadata/ios/<en-US,es-ES>/release_notes.txt`.
+3. `bundle exec fastlane android build` and `bundle exec fastlane ios build`, then, with the files they made,
+   `bundle exec fastlane android production aab:<.aab>` and `bundle exec fastlane ios release ipa:<.ipa>`
+   (it makes the new version in App Store Connect), the build's encryption declaration
+   ([Export compliance](#export-compliance)), `bundle exec fastlane ios metadata` and
+   `bundle exec fastlane ios submit`.
+
+Not while the previous version waits for App Review: fastlane treats a version that is waiting for review
+as the one being prepared and renames it to the new version. Wait until it is approved (or rejected).
 
 ### Sign in with Apple token revocation
 
@@ -332,19 +349,25 @@ system". For the US it is a mass-market item (EAR 740.17(b)(1), 5D992.c), with n
 Apple. For France, Apple requires the French encryption declaration (ANSSI) to be uploaded before the app is
 offered there.
 
-`iosApp/iosApp/Info.plist` says `ITSAppUsesNonExemptEncryption = false` today, which answers "no
-non-exempt encryption" on every upload. **Decision**, one of:
+Decided on 2026-12-25: `ITSAppUsesNonExemptEncryption = true` in `iosApp/iosApp/Info.plist`, the answer
+"standard encryption algorithms", and France left out of the countries (no ANSSI declaration filed). Build
+0.1.0 (1) went to review carrying `false` (App Store Connect reads it from Info.plist on upload and does not
+let it be changed afterwards); the builds from 0.1.1 (2) carry `true`.
 
-- Recommended: set it to `true`, answer "standard algorithms" in App Store Connect, and either file the
-  ANSSI declaration (takes weeks) or leave France out of the countries until it is filed (untick it in
-  Pricing and Availability).
-- Keep `false` only if counsel confirms the app's use qualifies as exempt.
+A build that says `true` waits in App Store Connect ("Missing Compliance") until an encryption declaration
+is assigned to it, and cannot be submitted before. Either on the build's page (Manage › standard
+encryption algorithms › not available in France), or through the App Store Connect API:
 
-State on 2026-12-25: build 0.1.0 (1) carries `false` (read from Info.plist on upload; App Store Connect
-does not let it be changed afterwards) and the countries include France, so version 0.1.0 has not been
-sent to review yet. Keeping `false`: `bundle exec fastlane ios submit`. Changing to `true`: edit Info.plist,
-`bundle exec fastlane ios release` (build 2, selected on 0.1.0 by `ios submit`), answer the questions on
-the build in App Store Connect, untick France or upload the declaration, then `ios submit`.
+1. `POST /v1/appEncryptionDeclarations` with `containsProprietaryCryptography: false`,
+   `containsThirdPartyCryptography: true` (standard algorithms instead of, or in addition to, the
+   operating system's), `availableOnFrenchStore: false`, an `appDescription`, and the app as its `app`
+   relationship. Outside France Apple asks no documents for standard algorithms (App Store Connect Help,
+   "Export compliance documentation for encryption"), so its `appEncryptionDeclarationState` should read
+   `APPROVED`, with a `codeValue`.
+2. `PATCH /v1/builds/{id}/relationships/appEncryptionDeclaration` with that declaration, for the build.
+
+Once the declaration exists, its `codeValue` can go in Info.plist as `ITSEncryptionExportComplianceCode`
+(next to `ITSAppUsesNonExemptEncryption = true`): later builds then arrive with the declaration assigned.
 
 Google Play asks nothing beyond accepting the US export laws declaration.
 
@@ -361,10 +384,10 @@ Google Play asks nothing beyond accepting the US export laws declaration.
 - Price: Free (sent by `ios metadata`).
 - Countries: decided, every territory but mainland China (CHN), where generative AI services need a
   licence, and new territories as Apple adds them. Set on 2026-12-25 through the App Store Connect API
-  (`POST /v2/appAvailabilities`: 174 territories, CHN off, `availableInNewTerritories` on). France still
-  depends on [Export compliance](#export-compliance). Later changes go in Pricing and Availability. For a
-  new app, `bundle exec fastlane ios metadata countries:true` does the same, except that deliver leaves new
-  territories off.
+  (`POST /v2/appAvailabilities`: 174 territories, CHN off, `availableInNewTerritories` on); France (FRA)
+  was taken off on 2026-12-25 ([Export compliance](#export-compliance)), which leaves 173. Later changes go
+  in Pricing and Availability. For a new app, `bundle exec fastlane ios metadata countries:true` does the
+  same (`CAVCHAT_EXCLUDE_TERRITORIES`, default `CHN,FRA`), except that deliver leaves new territories off.
 - Mac (Apple silicon) and Apple Vision Pro: turn "available" off. The desktop app is distributed on its own,
   and the iPad build has not been tested on those devices.
 
@@ -376,7 +399,7 @@ Google Play asks nothing beyond accepting the US export laws declaration.
 | Short description / subtitle | ≤ 80 characters, `short_description.txt` | ≤ 30, `subtitle.txt` |
 | Description | `full_description.txt` | `description.txt` (the same text for iPhone and iPad) |
 | Keywords | (none in Play) | `keywords.txt`, ≤ 100 bytes |
-| Release notes | `changelogs/1.txt` | `release_notes.txt` (App Store Connect takes none for a first version: deliver skips it) |
+| Release notes | `changelogs/<version code>.txt` | `release_notes.txt` (App Store Connect takes none for a first version: deliver skips it) |
 | Icon | `fastlane/store/google-play/icon.png` (512 px, from `composeApp/icons/cavchat-play-store-512.png`) | from the build (`AppIcon`) |
 | Feature graphic | `fastlane/store/google-play/feature-graphic-<en,es>.png` | — |
 | Screenshots | `fastlane/store/google-play/screenshots/phone/<en,es>` (1080×1920) | `fastlane/store/app-store/screenshots/<iphone-6.9,ipad-13>/<en,es>` |

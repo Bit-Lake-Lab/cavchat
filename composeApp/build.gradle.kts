@@ -12,7 +12,11 @@ plugins {
     alias(libs.plugins.google.services)
 }
 
-val appVersion = "0.1.0"
+// The version of every platform's build. A new release raises it and androidVersionCode, Google Play's
+// number for it (one more each release: 0.1.0 was 1); the iOS build number is App Store Connect's,
+// macOS packages 0.x as 1.x (below) and Windows upgrades the installed MSI when this is higher.
+val appVersion = "0.1.1"
+val androidVersionCode = 2
 
 // Where the cavs-kmp SDK comes from: gradle.properties `cavchat.sdk` (shim | composite | maven).
 // This is the only place that changes when the SDK does.
@@ -524,8 +528,8 @@ android {
         applicationId = "com.bitlakelab.cavchat"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // 1 for the first release; fastlane passes the next one Play takes (-Pcavchat.android.versionCode)
-        versionCode = providers.gradleProperty("cavchat.android.versionCode").map { it.toInt() }.getOrElse(1)
+        // androidVersionCode, unless fastlane passes another (-Pcavchat.android.versionCode)
+        versionCode = providers.gradleProperty("cavchat.android.versionCode").map { it.toInt() }.getOrElse(androidVersionCode)
         versionName = appVersion
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

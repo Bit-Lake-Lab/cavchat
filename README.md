@@ -102,7 +102,8 @@ bundle exec fastlane ios release   # build and upload for an App Store version (
 ```
 
 - The build number is the next one App Store Connect takes (or `build_number:N`); the version is
-  `MARKETING_VERSION` in `iosApp/Configuration/Config.xcconfig` (or `version:X.Y.Z`).
+  `appVersion` in `composeApp/build.gradle.kts` (or `version:X.Y.Z`). `ios beta` and `ios release` take
+  `ipa:<path>` to upload an .ipa already built instead.
 - fastlane registers the App ID `com.bitlakelab.cavchat` with Sign in with Apple, makes the
   certificate and the profile when they are missing, and signs manually for the build only: the Xcode
   project keeps automatic signing for development.
