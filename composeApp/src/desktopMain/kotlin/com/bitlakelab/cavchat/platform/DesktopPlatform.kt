@@ -16,6 +16,10 @@ class DesktopPlatform : Platform {
     override val defaultSourceUrl: String get() =
         com.bitlakelab.cavchat.engine.serve.SharedRuntime.source(com.bitlakelab.cavchat.engine.serve.SharedRuntime.folder())
 
+    /** Made from the computer, so installing the app again keeps its device in the account; random without a machine id. */
+    override fun newInstallationId(): String =
+        com.bitlakelab.cavchat.account.MachineInstallationId.get() ?: com.bitlakelab.cavchat.account.newInstallationId()
+
     /** VmHWM on Linux; the JVM has no peak figure on macOS or Windows. */
     override fun peakMemoryBytes(): Long? = runCatching {
         File("/proc/self/status").takeIf { it.exists() }?.readLines()?.firstOrNull { it.startsWith("VmHWM:") }

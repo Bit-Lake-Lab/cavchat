@@ -60,7 +60,7 @@ data class AppSettings(
     val ttsSpeed: Float = 1f,
     /**
      * This installation's id for the optional account (the device object's `installation_id`):
-     * a random UUID made the first time the user signs in, kept from then on.
+     * made the first time the user signs in ([com.bitlakelab.cavchat.platform.Platform.newInstallationId]), kept from then on.
      */
     val installationId: String = "",
     /** Catalog ids the user starred in the model picker; they show first there. */
