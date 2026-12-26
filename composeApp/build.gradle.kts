@@ -559,7 +559,12 @@ android {
     }
     buildTypes {
         getByName("release") {
-            isMinifyEnabled = false
+            // R8 shrinks, optimizes and obfuscates the release build: Google Play flags a bundle
+            // whose code is not obfuscated. The rules are proguard-rules.pro plus each library's
+            // own (the cavs-kmp SDK keeps its JNI classes). The bundle carries R8's mapping
+            // (BUNDLE-METADATA), which Play uses to deobfuscate crash reports.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("upload")?.let { signingConfig = it }
                 ?: logger.info("composeApp: no upload keystore (cavchat.android.keystore): the release build is unsigned")
         }
