@@ -33,14 +33,9 @@ dependencyResolutionManagement {
         }
         mavenCentral()
         if (sdkMode == "maven") {
+            // Maven Central above has every release from 0.2.0; mavenLocal is for an SDK built
+            // and published locally (cavs-kmp scripts/publish.sh).
             mavenLocal { content { includeGroupAndSubgroups("com.bitlakelab") } }
-            maven("https://maven.pkg.github.com/Bit-Lake-Lab/cavs-kmp") {
-                content { includeGroupAndSubgroups("com.bitlakelab") }
-                credentials {
-                    username = providers.gradleProperty("gpr.user").orElse(providers.environmentVariable("GITHUB_ACTOR")).getOrElse("")
-                    password = providers.gradleProperty("gpr.key").orElse(providers.environmentVariable("GITHUB_TOKEN")).getOrElse("")
-                }
-            }
         }
     }
 }

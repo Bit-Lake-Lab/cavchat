@@ -19,10 +19,11 @@ plugins {
 val appVersion = "0.1.2"
 val androidVersionCode = 3
 
-// Where the cavs-kmp SDK comes from: gradle.properties `cavchat.sdk` (shim | composite | maven).
+// Where the cavs-kmp SDK (com.bitlakelab:cav-runtime) comes from: gradle.properties `cavchat.sdk`
+// (shim | composite | maven).
 // This is the only place that changes when the SDK does.
 val sdkMode = providers.gradleProperty("cavchat.sdk").getOrElse("shim")
-val sdkVersion = providers.gradleProperty("cavchat.sdk.version").getOrElse("0.1.29")
+val sdkVersion = providers.gradleProperty("cavchat.sdk.version").getOrElse("0.2.0")
 
 /**
  * What the build tells the app's code, as constants of `com.bitlakelab.cavchat.BuildConfig`
@@ -199,7 +200,7 @@ kotlin {
                 implementation(libs.kmpauth.uihelper)
                 implementation(libs.cryptography.core)
                 if (sdkMode != "shim") {
-                    implementation("com.bitlakelab.cavs:mesh:$sdkVersion")
+                    implementation("com.bitlakelab:cav-runtime:$sdkVersion")
                 }
             }
         }
@@ -265,17 +266,17 @@ interface ArchiveServices {
     @get:javax.inject.Inject val archives: ArchiveOperations
 }
 if (sdkMode == "maven") {
-    val meshJvm = configurations.detachedConfiguration(dependencies.create("com.bitlakelab.cavs:mesh-jvm:$sdkVersion"))
+    val meshJvm = configurations.detachedConfiguration(dependencies.create("com.bitlakelab:cav-runtime-jvm:$sdkVersion"))
         .apply { isTransitive = false }
     val archives = objects.newInstance<ArchiveServices>().archives
     val meshJvmWithoutNatives = tasks.register<Jar>("meshJvmWithoutNatives") {
         from(meshJvm.elements.map { files -> files.map { archives.zipTree(it.asFile) } }) { exclude("natives/**", "META-INF/MANIFEST.MF") }
-        archiveFileName.set("mesh-jvm-$sdkVersion-without-natives.jar")
+        archiveFileName.set("cav-runtime-jvm-$sdkVersion-without-natives.jar")
         destinationDirectory.set(layout.buildDirectory.dir("meshJvm"))
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     }
     configurations.matching { it.name == "desktopRuntimeClasspath" || it.name == "desktopTestRuntimeClasspath" }.configureEach {
-        exclude(group = "com.bitlakelab.cavs", module = "mesh-jvm")
+        exclude(group = "com.bitlakelab", module = "cav-runtime-jvm")
     }
     kotlin.sourceSets.getByName("desktopMain").dependencies { runtimeOnly(files(meshJvmWithoutNatives)) }
     kotlin.sourceSets.getByName("desktopTest").dependencies { runtimeOnly(files(meshJvmWithoutNatives)) }
