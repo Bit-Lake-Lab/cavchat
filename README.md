@@ -226,7 +226,7 @@ adb -s <device> shell "am start -a android.intent.action.VIEW -d 'cavchat://open
 ### SDK modes
 
 `gradle.properties` `cavchat.sdk` says where the cavs-kmp SDK comes from (override with `-Pcavchat.sdk=…`).
-The default is `maven`: `com.bitlakelab.cavs:mesh:0.1.29` (CAVS Mesh
+The default is `maven`: `com.bitlakelab:cav-runtime:0.2.0` (CAVS Mesh
 0.9.21, 9db8843: models from the backend's catalog, downloaded from their publishers and converted
 on the device, an installed model loaded at its version until the app asks for an update, an
 update fetching only what the device lacks (the catalog's index) and saying how much beforehand
@@ -254,10 +254,10 @@ library from the jar, since models run in the computer's shared runtime (below).
 |---|---|---|
 | `shim` | the API types compiled into the app (`composeApp/src/sdkShim`) | none: model calls fail saying so |
 | `composite` | built from source: `includeBuild(cavchat.sdk.path)`, default `../cavs/cavs-kmp` | CAVS Mesh |
-| `maven` | `com.bitlakelab.cavs:*:<cavchat.sdk.version>` from mavenLocal or GitHub Packages | CAVS Mesh |
+| `maven` | `com.bitlakelab:cav-runtime:<cavchat.sdk.version>` from Maven Central, or mavenLocal | CAVS Mesh |
 
-GitHub Packages needs `gpr.user` / `gpr.key` in `~/.gradle/gradle.properties` (a token with
-`read:packages`), or `GITHUB_ACTOR` / `GITHUB_TOKEN`.
+Maven Central needs no token. Up to 0.1.30 the SDK was `com.bitlakelab.cavs:mesh`; 0.2.0 renamed
+the artifacts only (the Kotlin packages are the same), and its runtime is 0.1.29's.
 
 ### Models on the desktop: the shared runtime
 
