@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -58,24 +59,29 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -90,14 +96,16 @@ import com.bitlakelab.cavchat.catalog.formatBytes
 import com.bitlakelab.cavchat.engine.EngineManager
 import com.bitlakelab.cavchat.engine.InstallErrors
 import com.bitlakelab.cavchat.models.ModelHost
-import com.bitlakelab.cavchat.ui.common.Banner
-import com.bitlakelab.cavchat.ui.common.BannerKind
 import com.bitlakelab.cavchat.models.ModelManager
 import com.bitlakelab.cavchat.models.ModelStatus
 import com.bitlakelab.cavchat.platform.Os
 import com.bitlakelab.cavchat.platform.Platform
 import com.bitlakelab.cavchat.settings.SettingsRepository
+import com.bitlakelab.cavchat.ui.common.Banner
+import com.bitlakelab.cavchat.ui.common.BannerKind
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 /** The chat's model, in its top bar: opens the [ModelPickerDialog]. */
@@ -129,7 +137,8 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
     val settingsRepo = koinInject<SettingsRepository>()
     val desktop = koinInject<Platform>().os == Os.Desktop
     val catalog by catalogRepo.catalog.collectAsStateWithLifecycle()
-    val status by manager.status.collectAsStateWithLifecycle()
+    // read where it is shown: a download's progress redraws its row, not the whole picker
+    val status = manager.status.collectAsStateWithLifecycle()
     val settings by settingsRepo.settings.collectAsStateWithLifecycle()
     val selected by host.selected.collectAsStateWithLifecycle()
     val updates by manager.updates.collectAsStateWithLifecycle()
@@ -143,20 +152,18 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
     var licenseFor by remember { mutableStateOf<CatalogEntry?>(null) }
     val runtime by manager.runtime.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val startDownload = rememberDownloadFlow(downloadStarter(manager))
-    val favourites = settings.favoriteModels.toSet()
+    val startDownload by rememberUpdatedState(rememberDownloadFlow(downloadStarter(manager)))
+    val pick by rememberUpdatedState<(String) -> Unit> { onPick(it); onDismiss() }
+    val favourites = remember(settings.favoriteModels) { settings.favoriteModels.toSet() }
 
-    fun statusOf(e: CatalogEntry) = status[e.id] ?: ModelStatus.NotInstalled
+    fun statusOf(e: CatalogEntry) = status.value[e.id] ?: ModelStatus.NotInstalled
     fun onDevice(e: CatalogEntry) = statusOf(e).let { it is ModelStatus.Installed || it is ModelStatus.Downloading }
-    fun toggleFavourite(e: CatalogEntry) = settingsRepo.update { s ->
-        s.copy(favoriteModels = if (e.id in s.favoriteModels) s.favoriteModels - e.id else s.favoriteModels + e.id)
-    }
-    fun use(e: CatalogEntry) {
-        when {
-            ModelTrait.Dictation.of(e) -> settingsRepo.update { it.copy(asrEngine = e.id) }
-            ModelTrait.ReadAloud.of(e) -> settingsRepo.update { it.copy(ttsEngine = e.id) }
-            else -> { onPick(e.id); onDismiss() }
-        }
+    // the same object while the picker is open, so a row is drawn again only when its model changes
+    val actions = remember(manager, settingsRepo) {
+        RowActions(
+            manager, settingsRepo, pick = { pick(it) }, startDownload = { startDownload(it) },
+            onLicense = { licenseFor = it }, onRemove = { removing = it },
+        )
     }
     fun inUse(e: CatalogEntry) = when {
         ModelTrait.Dictation.of(e) -> settings.asrEngine == e.id
@@ -174,7 +181,6 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
     }
     val search = remember(candidates) { ModelSearch(candidates) }
     val matching = remember(search, candidates, query, filters) { search.filter(candidates, query, filters) }
-    val shown = matching.filter { !it.retired || onDevice(it) }
     // Where a model sits is decided when it first shows and kept while the picker is open: starring
     // or downloading a model does not move it away from under the pointer. Favourites come first,
     // then what is on this device, then the rest, in the catalog's order within each.
@@ -184,15 +190,30 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
             e.leftover -> ON_DEVICE
             ModelTrait.Dictation.of(e) -> DICTATION
             ModelTrait.ReadAloud.of(e) -> READ_ALOUD
-            e.id in favourites -> FAVOURITES
+            e.id in settings.favoriteModels -> FAVOURITES
             onDevice(e) -> ON_DEVICE
             else -> AVAILABLE
         }
     }
-    val sections = buildList {
-        val bySection = shown.groupBy(::sectionOf)
-        for (title in listOf(FAVOURITES, ON_DEVICE, AVAILABLE, DICTATION, READ_ALOUD)) add(title to bySection[title].orEmpty())
-    }.filter { it.second.isNotEmpty() }
+    // every line of the list, headers and models; the pager says how many of them are shown yet
+    val lines by remember(matching) {
+        derivedStateOf {
+            val bySection = matching.filter { !it.retired || onDevice(it) }.groupBy(::sectionOf)
+            buildList {
+                for (title in listOf(FAVOURITES, ON_DEVICE, AVAILABLE, DICTATION, READ_ALOUD)) {
+                    val list = bySection[title] ?: continue
+                    add(PickerLine(title, null))
+                    list.forEach { add(PickerLine(title, it)) }
+                }
+            }
+        }
+    }
+    val listState = rememberLazyListState()
+    // a search or a filter starts from the top with as many lines as the screen shows now
+    val pager = remember(query, filters) { ListPager(start = Snapshot.withoutReadObservation { listState.layoutInfo.visibleItemsInfo.size }) }
+    LoadPages(pager, listState, lines.size)
+    LaunchedEffect(pager) { listState.scrollToItem(0) }
+    LaunchedEffect(search) { withContext(Dispatchers.Default) { search.warm() } }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -252,8 +273,8 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
                         FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
                     }
                     HorizontalDivider(Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("model-list"), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp)) {
-                        if (sections.isEmpty()) {
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("model-list"), state = listState, contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp)) {
+                        if (lines.isEmpty()) {
                             item(key = "none") {
                                 Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
@@ -266,35 +287,22 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
                                 }
                             }
                         }
-                        sections.forEach { (title, list) ->
-                            item(key = "h-$title") {
+                        items(lines.take(pager.loaded), key = { it.key }, contentType = { it.model == null }) { line ->
+                            val e = line.model
+                            if (e == null) {
                                 Text(
-                                    title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                                    line.section, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(start = 12.dp, top = 16.dp, bottom = 6.dp),
                                 )
-                            }
-                            items(list, key = { "$title-${it.id}" }) { e ->
+                            } else {
+                                val state by remember(e.id) { derivedStateOf { statusOf(e) } }
                                 ModelRow(
-                                    e, statusOf(e), inUse = inUse(e), favourite = e.id in favourites, update = e.id in updates,
+                                    e, state, inUse = inUse(e), favourite = e.id in favourites, update = e.id in updates,
                                     updateBytes = if (e.id in updates) manager.updateBytes(e, updateSizes) else 0L,
                                     reconvert = e.id in reconverts, reconvertBytes = if (e.id in reconverts) manager.reconvertBytes(e) else 0L,
-                                    fit = manager.fit(e), runtimeTooOld = e.needsNewerRuntime(runtime.importer),
-                                    onClick = {
-                                        when (statusOf(e)) {
-                                            is ModelStatus.Installed -> if (!e.leftover) use(e)
-                                            is ModelStatus.Downloading -> Unit
-                                            else -> if (e.downloadable && !e.needsNewerRuntime(runtime.importer)) startDownload(e)
-                                        }
-                                    },
-                                    onLicense = { licenseFor = e },
-                                    onFavourite = { toggleFavourite(e) },
-                                    onDownload = { startDownload(e) },
-                                    onCancel = { manager.cancel(e) },
-                                    onUse = { use(e) },
-                                    onUpdate = { manager.update(e) },
-                                    onReconvert = { manager.reconvert(e) },
-                                    onRemove = { removing = e },
+                                    fit = remember(e) { manager.fit(e) }, runtimeTooOld = e.needsNewerRuntime(runtime.importer),
+                                    actions = actions,
                                 )
                             }
                         }
@@ -334,6 +342,47 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
         )
     }
+}
+
+/** A line of the picker's list: a section's header, or one of its models. */
+private data class PickerLine(val section: String, val model: CatalogEntry?) {
+    val key: String get() = if (model == null) "h-$section" else "$section-${model.id}"
+}
+
+/** What a model's row does. */
+@Stable
+private class RowActions(
+    private val manager: ModelManager,
+    private val settings: SettingsRepository,
+    private val pick: (String) -> Unit,
+    val startDownload: (CatalogEntry) -> Unit,
+    val onLicense: (CatalogEntry) -> Unit,
+    val onRemove: (CatalogEntry) -> Unit,
+) {
+    /** A tap on the row: uses an installed model, downloads one that can be. */
+    fun open(e: CatalogEntry) {
+        when (manager.statusOf(e.id)) {
+            is ModelStatus.Installed -> if (!e.leftover) use(e)
+            is ModelStatus.Downloading -> Unit
+            else -> if (e.downloadable && !manager.needsNewerRuntime(e)) startDownload(e)
+        }
+    }
+
+    fun use(e: CatalogEntry) {
+        when {
+            ModelTrait.Dictation.of(e) -> settings.update { it.copy(asrEngine = e.id) }
+            ModelTrait.ReadAloud.of(e) -> settings.update { it.copy(ttsEngine = e.id) }
+            else -> pick(e.id)
+        }
+    }
+
+    fun toggleFavourite(e: CatalogEntry) = settings.update { s ->
+        s.copy(favoriteModels = if (e.id in s.favoriteModels) s.favoriteModels - e.id else s.favoriteModels + e.id)
+    }
+
+    fun cancel(e: CatalogEntry) = manager.cancel(e)
+    fun update(e: CatalogEntry) = manager.update(e)
+    fun reconvert(e: CatalogEntry) = manager.reconvert(e)
 }
 
 private const val FAVOURITES = "Favourites"
@@ -381,28 +430,20 @@ private fun ModelRow(
     fit: DeviceFit.Result,
     /** The runtime is too old to install it: only a newer CavChat can. */
     runtimeTooOld: Boolean,
-    onClick: () -> Unit,
-    onLicense: () -> Unit,
-    onFavourite: () -> Unit,
-    onDownload: () -> Unit,
-    onCancel: () -> Unit,
-    onUse: () -> Unit,
-    onUpdate: () -> Unit,
-    onReconvert: () -> Unit,
-    onRemove: () -> Unit,
+    actions: RowActions,
 ) {
     var menu by remember { mutableStateOf(false) }
     val chat = ModelTrait.isChat(e)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 72.dp)
             .background(if (inUse) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(14.dp))
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = { actions.open(e) })
             .padding(start = 4.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
             .testTag("model-${e.id}"),
         verticalAlignment = Alignment.Top,
     ) {
         // a leftover is only there to be removed: nothing to star or to use
-        if (e.leftover) Spacer(Modifier.size(40.dp)) else IconButton(onClick = onFavourite, modifier = Modifier.size(40.dp).testTag("favourite-${e.id}")) {
+        if (e.leftover) Spacer(Modifier.size(40.dp)) else IconButton(onClick = { actions.toggleFavourite(e) }, modifier = Modifier.size(40.dp).testTag("favourite-${e.id}")) {
             Icon(
                 if (favourite) Icons.Outlined.Star else Icons.Outlined.StarOutline,
                 if (favourite) "Remove ${e.displayName} from favourites" else "Add ${e.displayName} to favourites",
@@ -444,7 +485,7 @@ private fun ModelRow(
                 if (e.license != null || e.sourceName != null) {
                     Text(
                         licenseLabel(e), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable(role = Role.Button, onClick = onLicense).testTag("license-${e.id}")
+                        modifier = Modifier.clickable(role = Role.Button, onClick = { actions.onLicense(e) }).testTag("license-${e.id}")
                             .semantics { contentDescription = "Read the licence of ${e.displayName}" },
                     )
                 }
@@ -476,11 +517,11 @@ private fun ModelRow(
         }
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             when (status) {
-                is ModelStatus.Downloading -> IconButton(onClick = onCancel, modifier = Modifier.testTag("cancel-${e.id}")) { Icon(Icons.Outlined.Close, "Cancel the download of ${e.displayName}") }
+                is ModelStatus.Downloading -> IconButton(onClick = { actions.cancel(e) }, modifier = Modifier.testTag("cancel-${e.id}")) { Icon(Icons.Outlined.Close, "Cancel the download of ${e.displayName}") }
                 is ModelStatus.Installed -> {
                     if (update && !runtimeTooOld) {
                         TextButton(
-                            onClick = onUpdate,
+                            onClick = { actions.update(e) },
                             modifier = Modifier.testTag("update-${e.id}").semantics {
                                 contentDescription = "Update ${e.displayName}" + if (updateBytes > 0) ", downloads ${formatBytes(updateBytes)}" else ""
                             },
@@ -488,14 +529,14 @@ private fun ModelRow(
                     }
                     if (reconvert) {
                         TextButton(
-                            onClick = onReconvert,
+                            onClick = { actions.reconvert(e) },
                             modifier = Modifier.testTag("reconvert-${e.id}").semantics {
                                 contentDescription = "Convert ${e.displayName} again" + if (reconvertBytes > 0) ", downloads ${formatBytes(reconvertBytes)}" else ""
                             },
                         ) { Text("Convert again") }
                     }
                     if (e.leftover) {
-                        TextButton(onClick = onRemove, modifier = Modifier.testTag("remove-leftover-${e.id}")) {
+                        TextButton(onClick = { actions.onRemove(e) }, modifier = Modifier.testTag("remove-leftover-${e.id}")) {
                             Text("Remove", color = MaterialTheme.colorScheme.error)
                         }
                     } else if (inUse) {
@@ -505,7 +546,7 @@ private fun ModelRow(
                             Text("In use", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         }
                     } else {
-                        FilledTonalButton(onClick = onUse, modifier = Modifier.testTag("use-${e.id}")) {
+                        FilledTonalButton(onClick = { actions.use(e) }, modifier = Modifier.testTag("use-${e.id}")) {
                             Text(when { ModelTrait.Dictation.of(e) -> "Use for dictation"; ModelTrait.ReadAloud.of(e) -> "Use to read aloud"; else -> "Use" })
                         }
                     }
@@ -515,7 +556,7 @@ private fun ModelRow(
                             DropdownMenuItem(
                                 text = { Text("Remove from this device", color = MaterialTheme.colorScheme.error) },
                                 leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) },
-                                onClick = { menu = false; onRemove() }, modifier = Modifier.testTag("remove-${e.id}"),
+                                onClick = { menu = false; actions.onRemove(e) }, modifier = Modifier.testTag("remove-${e.id}"),
                             )
                         }
                     }
@@ -524,7 +565,7 @@ private fun ModelRow(
                     runtimeTooOld || (status as? ModelStatus.Failed)?.action == InstallErrors.Action.UpdateApp ->
                         Text("Update CavChat", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(horizontal = 8.dp))
                     e.downloadable && (status as? ModelStatus.Failed)?.action != InstallErrors.Action.None -> {
-                        OutlinedButton(onClick = onDownload, contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.testTag("get-${e.id}")) {
+                        OutlinedButton(onClick = { actions.startDownload(e) }, contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.testTag("get-${e.id}")) {
                             Icon(Icons.Outlined.CloudDownload, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(if (status is ModelStatus.Failed) "Retry" else "Download")
