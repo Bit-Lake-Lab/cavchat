@@ -77,10 +77,14 @@ enum class ModelTrait(val label: String, val icon: ImageVector, val description:
 
 /**
  * The picker's search and filters over a catalog that may list hundreds of models: each entry's
- * text is lower-cased once per catalog, and a query is split once, so typing stays quick.
+ * text is lower-cased once per catalog, and a query is split once, so typing stays quick. The
+ * text is made on the first search, or before by [warm]: opening the picker does not wait for it.
  */
 class ModelSearch(entries: List<CatalogEntry>) {
-    private val text = HashMap<String, String>(entries.size * 2).apply { entries.forEach { put(it.id, ModelTrait.haystack(it)) } }
+    private val text by lazy { HashMap<String, String>(entries.size * 2).apply { entries.forEach { put(it.id, ModelTrait.haystack(it)) } } }
+
+    /** Makes the text the searches look in, off the UI's thread. */
+    fun warm() { text.size }
 
     /** [entries] that match [query] and pass [filters], in their order. */
     fun filter(entries: List<CatalogEntry>, query: String, filters: Set<ModelTrait>): List<CatalogEntry> {

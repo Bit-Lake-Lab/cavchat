@@ -13,6 +13,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runComposeUiTest
@@ -214,6 +215,54 @@ class ModelPickerUiTest {
         waitUntil(timeoutMillis = 10_000) { !exists("model-pocket-tts-en") }
         assertEquals(listOf("pocket-tts-en@v2"), runtime.removed)
         assertTrue(exists("model-qwen3-0.6b") && manager.statusOf("qwen3-0.6b") is ModelStatus.Installed)
+    }
+
+    @Test
+    fun aLongCatalogLoadsAsItIsScrolled() = runDesktopComposeUiTest(width = 1000, height = 800) {
+        val dir = Files.createTempDirectory("cavchat-picker-long").toString()
+        System.setProperty("cavchat.dataDir", dir)
+        val models = (1..300).joinToString(",") { n ->
+            """{"id":"m$n","name":"Model $n","kind":"chat","capabilities":{"text":true},"products":["chat"],"size_bytes":1000000,"status":"ready"}"""
+        }
+        val catalogFile = File(dir, "test-catalog.json").apply { writeText("""{"version":4,"models":[$models]}""") }
+        File(dir, "settings.json").writeText("""{"catalogUrl":"${catalogFile.invariantSeparatorsPath}"}""")
+        initKoin(desktopModule, LaunchOptions(), fakeEngine(FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1)))
+        val owner = object : ViewModelStoreOwner, LifecycleOwner {
+            override val viewModelStore = ViewModelStore()
+            val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+            override val lifecycle: Lifecycle get() = registry
+        }
+        setContent {
+            CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalLifecycleOwner provides owner) { App() }
+        }
+        waitUntil(timeoutMillis = 10_000) { textShown("Model 1") }
+
+        // the window opens before its rows, which come over the next frames
+        mainClock.autoAdvance = false
+        onNodeWithTag("model-selector").performClick()
+        mainClock.advanceTimeByFrame()
+        waitForIdle()
+        assertTrue(exists("model-picker") && !exists("model-m8"))
+        mainClock.autoAdvance = true
+        waitForIdle()
+        assertTrue(exists("model-m1") && !exists("model-m300"))
+
+        // scrolling to the end of what is loaded brings the next page, down to the last model
+        var turns = 0
+        while (!exists("model-m300")) {
+            assertTrue(turns++ < 200, "the last model never came")
+            onNodeWithTag("model-list").performMouseInput { moveTo(center); scroll(30f) }
+            waitForIdle()
+        }
+        assertTrue(turns > 5, "300 models in $turns turns: not paged")
+
+        // a search looks in every model, loaded or not, and starts from the top
+        onNodeWithTag("model-search").performTextInput("model 29")
+        waitForIdle()
+        assertTrue(exists("model-m29") && exists("model-m290"))
+        onNodeWithTag("model-search").performTextReplacement("")
+        waitForIdle()
+        assertTrue(exists("model-m1") && !exists("model-m300"))
     }
 
     @Test

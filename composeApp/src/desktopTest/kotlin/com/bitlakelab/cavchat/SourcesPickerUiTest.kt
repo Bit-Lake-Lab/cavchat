@@ -315,6 +315,7 @@ class SourcesPickerUiTest {
         waitUntil(timeoutMillis = 10_000) { manager.statusOf("qwen3-0.6b") is ModelStatus.Installed }
 
         // a failure in plain words: how much space it needs
+        onNodeWithTag("model-list").performScrollToNode(hasTestTag("get-kokoro"))
         onNodeWithTag("get-kokoro").performClick()
         waitUntil(timeoutMillis = 5_000) { exists("failed-kokoro") }
         assertTrue(textIn("failed-kokoro", "needs 2.1 GB free, and 900 MB is free"))
