@@ -286,13 +286,9 @@ fun FilesButton(files: ChatFiles) {
 fun WithFilesPanel(vm: ChatViewModel, busy: Boolean, chat: @Composable () -> Unit) {
     val files = vm.files ?: return chat()
     val panel by files.panel.collectAsStateWithLifecycle()
-    val drafts by files.drafts.collectAsStateWithLifecycle()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val beside = maxWidth >= PanelBesideMinWidth
         SideEffect { files.beside = beside }
-        // a page being written opens by itself, once, where there is room for it
-        val page = drafts.firstOrNull { FileKind.of(it.name) == FileKind.Page }?.name
-        LaunchedEffect(page, beside) { if (page != null && beside) files.open(page) }
         val ask: (String) -> Unit = { t -> vm.send(t); if (!beside) files.close() }
         val open = panel
         Row(Modifier.fillMaxSize()) {

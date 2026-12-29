@@ -63,6 +63,8 @@ class ChatFiles(
 
     private val revision = MutableStateFlow(0L)
     private var draftShownAt = 0L
+    /** This answer's page has opened by itself: closed since, it stays closed. */
+    private var pageOpened = false
 
     private val site = object : PreviewSite {
         override fun read(path: String): ByteArray? {
@@ -87,6 +89,7 @@ class ChatFiles(
         workspace = Workspace(store.workspaceDir(taskId, conversationId), ::nowMs)
         _files.value = workspace!!.list()
         _drafts.value = emptyList()
+        pageOpened = false
         _panel.value = null
         _problems.value = emptyList()
         _internet.value = false
@@ -104,6 +107,11 @@ class ChatFiles(
         val before = _drafts.value
         if (parts == before) return
         _drafts.value = parts
+        val page = parts.firstOrNull { FileKind.of(it.name) == FileKind.Page }
+        if (page != null && beside && !pageOpened) {
+            pageOpened = true
+            open(page.name)
+        }
         val now = nowMs()
         if (parts.count { it.closed } != before.count { it.closed } || now - draftShownAt >= DRAFT_MS) {
             draftShownAt = now
@@ -124,13 +132,15 @@ class ChatFiles(
         }
         _drafts.value = emptyList()
         if (out.isNotEmpty() || text.contains("```")) changed()
-        // a page has opened already, while it was written: closed since, it stays closed
-        if (beside && _panel.value == null && out.none { FileKind.of(it.path) == FileKind.Page }) out.firstOrNull()?.let { open(it.path) }
+        // a file named only at the end, or a page that came all at once, has not opened yet
+        if (beside && _panel.value == null && !pageOpened) out.firstOrNull()?.let { open(it.path) }
+        pageOpened = false
         return out
     }
 
     /** The answer was dropped before its end. */
     fun abandoned() {
+        pageOpened = false
         if (_drafts.value.isEmpty()) return
         _drafts.value = emptyList()
         changed()
