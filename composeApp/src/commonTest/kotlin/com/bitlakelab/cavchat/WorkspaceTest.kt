@@ -84,6 +84,19 @@ class WorkspaceTest {
         assertTrue("index.html" in WorkspacePrompts.reminder("Make a web page")!!)
         assertNull(WorkspacePrompts.reminder("a PDF and an Excel"))
         assertNull(WorkspacePrompts.reminder("change the title"))
+        assertNull(WorkspacePrompts.reminder("¿Cómo abro un PDF?"))
+    }
+
+    @Test
+    fun aDocumentWrittenInTheOpenBecomesTheFileAsked() {
+        val slides = "# Bees\nIntro\n\n# Honey\n- Sweet"
+        assertEquals(slides, files(FileBlocks.adopt("Here it is:\n\n$slides", "pptx")!!).single().content)
+        assertEquals("Bees.pptx", files(FileBlocks.adopt("Sure:\n```markdown\n$slides\n```\nDone.", "pptx")!!).single().name)
+        val letter = "# Cover letter\n\nDear baker,\n\nI have baked bread every morning for ten years and would like to work with you."
+        assertEquals(letter, files(FileBlocks.adopt("$letter\n\n```docx\n```", "docx")!!).single().content)
+        assertNull(FileBlocks.adopt("I cannot do that.", "pptx"))
+        assertNull(FileBlocks.adopt(slides, "html"))
+        assertNull(FileBlocks.adopt("```pptx a.pptx\n$slides\n```", "pptx"))
     }
 
     @Test

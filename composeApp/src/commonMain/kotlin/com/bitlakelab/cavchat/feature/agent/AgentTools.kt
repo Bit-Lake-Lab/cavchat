@@ -63,9 +63,20 @@ class AgentToolbox(
         ),
     )
 
-    /** [others]: tools the chat gives besides these. */
-    fun systemPrompt(others: List<String> = emptyList()): String {
-        val list = skills.enabledSkills.joinToString("\n") { "- ${it.name}: ${it.description}" }
+    /**
+     * The skills to offer for [message]. When it is about files ([forFiles]), a skill of the app is
+     * offered only if the message names it: small models call one instead of writing the file.
+     */
+    fun offered(message: String, forFiles: Boolean): List<Skill> {
+        val here = skills.enabledSkills.filter(::runsHere)
+        if (!forFiles) return here
+        val words = message.lowercase().split(Regex("[^\\p{L}\\d]+")).toSet()
+        return here.filter { s -> !s.builtIn || s.name.split('-').any { it.length >= 3 && it in words } }
+    }
+
+    /** [offered]: the skills listed; [others]: tools the chat gives besides these. */
+    fun systemPrompt(offered: List<Skill> = skills.enabledSkills.filter(::runsHere), others: List<String> = emptyList()): String {
+        val list = offered.joinToString("\n") { "- ${it.name}: ${it.description}" }
         val tools = (specs.map { it.name } + others).let { it.dropLast(1).joinToString(", ") + " and " + it.last() }
         return """
             You are a helpful assistant on this device that can use skills.

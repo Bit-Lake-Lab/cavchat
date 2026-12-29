@@ -32,6 +32,7 @@ import com.bitlakelab.cavchat.feature.chat.nowMs
 import com.bitlakelab.cavchat.feature.chat.run
 import com.bitlakelab.cavchat.feature.chat.titleFrom
 import com.bitlakelab.cavchat.feature.workspace.ChatFiles
+import com.bitlakelab.cavchat.feature.workspace.FileBlocks
 import com.bitlakelab.cavchat.feature.workspace.WorkspacePrompts
 import com.bitlakelab.cavchat.models.ModelHost
 import com.bitlakelab.cavchat.models.ModelManager
@@ -332,16 +333,18 @@ open class ChatViewModel(
     protected open suspend fun respond(entry: CatalogEntry) {
         val repo = skills
         val tools = toolbox
-        val picked = _conversation.value.messages.lastOrNull { it.role == MessageRole.User }?.skill
-            ?.let { name -> repo?.find(name) }
+        val asked = _conversation.value.messages.lastOrNull { it.role == MessageRole.User }
+        val picked = asked?.skill?.let { name -> repo?.find(name) }
         val makesFiles = makesFiles(entry)
         val callsTools = entry.has(Capability.TOOLS)
-        val withSkills = repo != null && tools != null && callsTools && (repo.enabledSkills.any(tools::runsHere) || picked != null)
         val conversationId = _conversation.value.id
+        val aboutFiles = makesFiles && (files?.hasFiles(conversationId) == true || WorkspacePrompts.reminder(asked?.text.orEmpty()) != null)
+        val offered = if (callsTools) (tools?.offered(asked?.text.orEmpty(), aboutFiles).orEmpty() + listOfNotNull(picked)).distinctBy { it.name } else emptyList()
+        val withSkills = repo != null && tools != null && offered.isNotEmpty()
         repeat(MAX_TOOL_STEPS) {
             val fileTools = if (callsTools && makesFiles && files?.hasFiles(conversationId) == true) WorkspacePrompts.tools else emptyList()
             val system = listOfNotNull(
-                if (withSkills) tools!!.systemPrompt(fileTools.map { it.name }) else null,
+                if (withSkills) tools!!.systemPrompt(offered, fileTools.map { it.name }) else null,
                 WorkspacePrompts.system.takeIf { makesFiles },
                 WorkspacePrompts.TOOLS_NOTE.takeIf { fileTools.isNotEmpty() },
                 picked?.let { SkillPrompts.picked(it, tools = withSkills) },
@@ -467,8 +470,10 @@ open class ChatViewModel(
         val f = files ?: return m
         if (_conversation.value.id != conversationId) return m
         val failed = mutableListOf<String>()
-        val made = f.written(conversationId, m.text) { failed += it }
-        return m.copy(outputs = made, error = m.error ?: failed.takeIf { it.isNotEmpty() }?.joinToString("\n"))
+        val asked = _conversation.value.messages.lastOrNull { it.role == MessageRole.User }?.text.orEmpty()
+        val text = WorkspacePrompts.askedType(asked)?.takeIf { m.finishReason == "stop" }?.let { FileBlocks.adopt(m.text, it) } ?: m.text
+        val made = f.written(conversationId, text) { failed += it }
+        return m.copy(text = text, outputs = made, error = m.error ?: failed.takeIf { it.isNotEmpty() }?.joinToString("\n"))
     }
 
     /** Puts [m] in the conversation; with [inConversation], only while that conversation is still the one on screen. */

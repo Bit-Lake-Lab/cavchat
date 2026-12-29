@@ -20,7 +20,7 @@ object WorkspacePrompts {
         What to write in each type:
         - xlsx (Excel): the rows as CSV, with formulas. Not HTML, not code.
         - docx (Word) and pdf: the text, in Markdown.
-        - pptx (PowerPoint): Markdown; each slide starts with "# Title".
+        - pptx (PowerPoint): Markdown; each slide is "# Title" and then its bullet points.
         - html: a web page, app or game, complete in one file with its CSS and JavaScript inside. It has no internet: no CDN, web fonts or remote images.
         - Any other text file (csv, py, js, json, svg, md...): its content.
         Create a file only when the user wants one, in the type they ask for, and never say you cannot. Write all of it, with no "..." or placeholders, then one short sentence. Answer everything else normally, without code blocks.
@@ -39,23 +39,32 @@ object WorkspacePrompts {
 
     const val TOOLS_NOTE = "To change one of your files a little, use the tool edit_file; to create one, write it in a fenced block, not with a tool."
 
-    private class Asked(val words: Regex, val note: String)
+    private class Asked(val words: Regex, val extension: String, val note: String)
 
-    private fun asked(words: String, note: String) = Asked(Regex("\\b(?:$words)\\b", RegexOption.IGNORE_CASE), note)
+    private fun asked(words: String, extension: String, note: String) = Asked(Regex("\\b(?:$words)\\b", RegexOption.IGNORE_CASE), extension, note)
 
     private val types = listOf(
-        asked("excel|xlsx|spreadsheets?|hojas? de c[aá]lculo|planillas?|planilhas?|tableur", "Write it in one ```xlsx block, as CSV rows with formulas."),
-        asked("power ?point|pptx|slides?|diapositivas?|presentation|presentaci[oó]n|apresenta[cç][aã]o", "Write it in one ````pptx block, in Markdown, each slide starting with \"# Title\"."),
-        asked("word|docx", "Write it in one ````docx block, in Markdown."),
-        asked("pdf", "Write it in one ````pdf block, in Markdown."),
-        asked("web ?(?:page|site|app)s?|webs?|website|html|p[aá]ginas? web|landing|games?|juegos?", "Write it in one ```html index.html block, complete, with its CSS and JavaScript inside."),
+        asked("excel|xlsx|spreadsheets?|hojas? de c[aá]lculo|planillas?|planilhas?|tableur", "xlsx", "Write it in one ```xlsx block, as CSV rows with formulas."),
+        asked("power ?point|pptx|slides?|diapositivas?|presentation|presentaci[oó]n|apresenta[cç][aã]o", "pptx", "Write it in one ````pptx block, in Markdown: each slide is \"# Title\" and then 3 to 5 bullet points."),
+        asked("word|docx", "docx", "Write it in one ````docx block, in Markdown."),
+        asked("pdf", "pdf", "Write it in one ````pdf block, in Markdown."),
+        asked("web ?(?:page|site|app)s?|webs?|website|html|p[aá]ginas? web|landing|games?|juegos?", "html", "Write it in one ```html index.html block, complete, with its CSS and JavaScript inside."),
     )
 
     /**
      * What goes after [message] when it names a type of file: the smallest models forget [system]
      * by then, and say they cannot make one. Null when it names none, or more than one.
      */
-    fun reminder(message: String): String? = types.filter { it.words.containsMatchIn(message) }.singleOrNull()?.note
+    fun reminder(message: String): String? = asked(message)?.note
+
+    /** The extension of the one type of file [message] asks for, if it does. */
+    fun askedType(message: String): String? = asked(message)?.extension
+
+    private fun asked(message: String): Asked? =
+        if (question.containsMatchIn(message)) null else types.filter { it.words.containsMatchIn(message) }.singleOrNull()
+
+    /** A question about files ("how do I open a PDF?"), not one for them. */
+    private val question = Regex("^[\\s¿¡]*(?:how|what|why|which|when|who|where|c[oó]mo|qu[eé]|por qu[eé]|cu[aá]l(?:es)?|cu[aá]ndo|qui[eé]n|d[oó]nde|comment|pourquoi|quel(?:le)?|wie|was|warum|qual|porqu[eê]|come|perch[eé])(?![\\p{L}\\d])", RegexOption.IGNORE_CASE)
 
     private val words = Regex(
         "\\b(?:files?|archivos?|ficheros?|fichiers?|datei(?:en)?|arquivos?|documentos?|documents?|download|descarg\\w*|excel|spreadsheets?|hojas? de c[aá]lculo|planillas?|planilhas?|" +

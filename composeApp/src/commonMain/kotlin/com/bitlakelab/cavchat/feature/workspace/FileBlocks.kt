@@ -75,6 +75,30 @@ object FileBlocks {
         else -> "index.html".takeIf { isPage(type, content) }
     }
 
+    private val heading = Regex("(?m)^#{1,3} +\\S")
+    private val plainFence = Regex("(?s)^(.*?)(?:^|\\n)(`{3,})(?:markdown|md|text|txt)?[ \\t]*\\n(.*?)\\n\\2[ \\t]*(?:\\n(.*))?$")
+
+    private val emptyFence = Regex("(?m)^`{3,}[^`\\n]*\\n\\s*`{3,}[ \\t]*$")
+
+    /**
+     * [text] with the document it holds marked as a file of [extension], for the smallest models:
+     * asked for a presentation, they write its slides but not that they are a file. Null when it
+     * already has a file or does not read as a document: titles, or a title it starts with.
+     */
+    fun adopt(text: String, extension: String): String? {
+        if (extension !in setOf("docx", "pdf", "pptx") || split(text).any { it is AnswerPart.File && it.content.isNotBlank() }) return null
+        val t = text.replace(emptyFence, "").trim()
+        val fenced = plainFence.matchEntire(t)?.destructured?.takeIf { (_, _, content) -> isDocument(content.trim()) }
+        val start = heading.find(t)?.range?.first ?: return null
+        val (before, content, after) = fenced?.let { (b, _, c, a) -> Triple(b, c, a) }
+            ?: Triple(t.substring(0, start), t.substring(start), "").takeIf { isDocument(it.second) && (it.first.isBlank() || titles(t) >= 2) } ?: return null
+        val document = content.trim().replaceFirst("# Sheet: ", "# ")
+        return listOf(before.trim(), "````$extension\n$document\n````", after.trim()).filter { it.isNotEmpty() }.joinToString("\n\n")
+    }
+
+    private fun titles(s: String) = heading.findAll(s).take(2).count()
+    private fun isDocument(s: String) = titles(s) >= 2 || (heading.find(s)?.range?.first == 0 && s.length >= 80)
+
     private val sheetName = Regex("^\\s*# (?:Sheet|Hoja): ")
     private val firstTitle = Regex("^\\s*#+ +(?:(?:Sheet|Hoja): *)?([^\\n]+)\\n")
 
