@@ -1,1 +1,3 @@
-Al eliminar una cuenta que usa Iniciar sesión con Apple, CavChat ahora también se quita de tu cuenta de Apple: Apple te pide confirmarlo y después se revoca el acceso de CavChat con Iniciar sesión con Apple.
+Pide un archivo a cualquier modelo de chat: una página web, Excel, Word, PowerPoint, PDF o código. Se quedan en el chat con sus versiones, para guardarlos o compartirlos.
+Las páginas web funcionan dentro del chat, y sus errores pueden volver al modelo para que los corrija.
+Motor de modelos actualizado.

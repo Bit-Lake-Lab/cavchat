@@ -5,6 +5,7 @@ import com.bitlakelab.cavchat.feature.chat.ConversationStore
 import com.bitlakelab.cavchat.feature.chat.FileOutput
 import com.bitlakelab.cavchat.feature.chat.MessageRole
 import com.bitlakelab.cavchat.feature.chat.nowMs
+import com.bitlakelab.cavs.mesh.ToolSpec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -199,12 +200,16 @@ class ChatFiles(
 
     fun hasFiles(conversationId: String): Boolean = workspace(conversationId)?.list()?.isNotEmpty() == true
 
+    /** The tools for the files there are now; none without files. */
+    fun tools(conversationId: String): List<ToolSpec> =
+        workspace(conversationId)?.list()?.takeIf { it.isNotEmpty() }?.let { l -> WorkspacePrompts.tools(l.map { it.path }) }.orEmpty()
+
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     /** Runs a file tool, or null when [name] is not one. It also takes the tools models believe they have (write_file). */
     fun tool(conversationId: String, name: String, argumentsJson: String): FileToolResult? {
         val writes = name in WRITERS
-        if (!writes && WorkspacePrompts.tools.none { it.name == name }) return null
+        if (!writes && name !in WorkspacePrompts.toolNames) return null
         val w = workspace(conversationId) ?: return FileToolResult(error("the chat is closed"), name)
         val args = runCatching { json.parseToJsonElement(argumentsJson.ifBlank { "{}" }).jsonObject }.getOrElse {
             return FileToolResult(error("the arguments are not a JSON object"), name)

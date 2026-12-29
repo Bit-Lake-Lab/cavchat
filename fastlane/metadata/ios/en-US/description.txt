@@ -12,6 +12,7 @@ A CHAT THAT ADAPTS TO THE MODEL
 • Attach what the model takes: photos and images, videos, voice messages and audio files with the models that support them, and text files with any model.
 • Voice in and out: dictate with a speech model on the device or with your system's own recognition, and have answers read aloud.
 • Think: reasoning models get a Think switch, and their thinking stays folded with the answer, ready to open.
+• Get files back: ask any chat model for a web page, an Excel, Word or PowerPoint file, a PDF or code. Pages run in the chat, and every file can be saved or shared.
 • Skills: turn skills on or off, or add your own from a SKILL.md file, a folder, a zip or a link. Models that call tools use the enabled ones by themselves, and "/" picks one for the next message. Skills that look things up online use the network.
 • CPU or GPU: set Auto, CPU or GPU for each model. If the GPU can't load a model, CavChat moves it to the CPU.
 

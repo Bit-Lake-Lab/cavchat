@@ -1,6 +1,10 @@
 package com.bitlakelab.cavchat.feature.workspace
 
 import com.bitlakelab.cavs.mesh.ToolSpec
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /** What a model is told so it can make files. */
 object WorkspacePrompts {
@@ -26,16 +30,32 @@ object WorkspacePrompts {
         Create a file only when the user wants one, in the type they ask for, and never say you cannot. Write all of it, with no "..." or placeholders, then one short sentence. Answer everything else normally, without code blocks.
     """.trimIndent()
 
-    /** Reading and changing what is there; given only once the conversation has files. */
-    val tools = listOf(
-        ToolSpec("list_files", "Lists the files of this chat.", """{"type":"object","properties":{}}"""),
-        ToolSpec("read_file", "Reads a file of this chat.", """{"type":"object","properties":{"path":{"type":"string","description":"The file name."}},"required":["path"]}"""),
-        ToolSpec(
-            "edit_file",
-            "Changes a small piece of a file of this chat. For large changes write the whole file again in a fenced block instead.",
-            """{"type":"object","properties":{"path":{"type":"string","description":"The file name."},"old_text":{"type":"string","description":"The exact text to replace, found once in the file."},"new_text":{"type":"string","description":"The text to put in its place."}},"required":["path","old_text","new_text"]}""",
-        ),
-    )
+    val toolNames = setOf("list_files", "read_file", "edit_file")
+
+    /**
+     * Reading and changing [files], the paths there are; given only once the conversation has some.
+     * The paths are in the schema, and the calls are strict: a runtime with `structured-output` lets
+     * the models it can hold write no other. For the rest it is a hint.
+     */
+    fun tools(files: List<String>): List<ToolSpec> {
+        val path = buildJsonObject {
+            put("type", "string")
+            put("description", "The file name.")
+            if (files.size in 1..MAX_LISTED) putJsonArray("enum") { files.forEach { add(it) } }
+        }.toString()
+        return listOf(
+            ToolSpec("list_files", "Lists the files of this chat.", """{"type":"object","properties":{},"additionalProperties":false}""", strict = true),
+            ToolSpec("read_file", "Reads a file of this chat.", """{"type":"object","properties":{"path":$path},"required":["path"],"additionalProperties":false}""", strict = true),
+            ToolSpec(
+                "edit_file",
+                "Changes a small piece of a file of this chat. For large changes write the whole file again in a fenced block instead.",
+                """{"type":"object","properties":{"path":$path,"old_text":{"type":"string","description":"The exact text to replace, found once in the file."},"new_text":{"type":"string","description":"The text to put in its place."}},"required":["path","old_text","new_text"],"additionalProperties":false}""",
+                strict = true,
+            ),
+        )
+    }
+
+    private const val MAX_LISTED = 40
 
     const val TOOLS_NOTE = "To change one of your files a little, use the tool edit_file; to create one, write it in a fenced block, not with a tool."
 

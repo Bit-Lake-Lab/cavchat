@@ -113,6 +113,8 @@ class FilesChatTest {
         assertTrue(c.runtime().requests[0].tools.isEmpty(), "nothing to read or change yet")
         c.say("Title: Two")
         assertEquals(listOf("list_files", "read_file", "edit_file"), c.runtime().requests[1].tools.map { it.name })
+        assertTrue("\"enum\":[\"index.html\"]" in c.runtime().requests[1].tools[2].parametersJson, "only the files there are")
+        assertTrue(c.runtime().requests[1].tools.all { it.strict })
         assertEquals("<h1>Two</h1>", c.files.source("index.html"))
         val tool = c.vm.conversation.value.messages.single { it.role == MessageRole.Tool }
         assertEquals(listOf(FileOutput("index.html", 2)), tool.outputs)
