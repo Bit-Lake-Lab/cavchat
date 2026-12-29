@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.Composable
@@ -19,6 +20,7 @@ import androidx.core.content.FileProvider
 import com.bitlakelab.cavchat.feature.workspace.FileKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
@@ -65,7 +67,8 @@ actual fun rememberFileSaver(): (String, String) -> Unit {
         val path = pending
         pending = null
         if (uri != null && path != null) scope.launch(Dispatchers.IO) {
-            runCatching { context.contentResolver.openOutputStream(uri, "wt")?.use { out -> File(path).inputStream().use { it.copyTo(out) } } }
+            runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { out -> File(path).inputStream().use { it.copyTo(out) } } }
+                .onFailure { withContext(Dispatchers.Main) { Toast.makeText(context, "The file could not be saved.", Toast.LENGTH_LONG).show() } }
         }
     }
     return remember(launcher) {

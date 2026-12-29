@@ -47,6 +47,25 @@ class PreviewServerTest {
         assertTrue(get(url).headers().firstValue("content-security-policy").get().startsWith("default-src *"))
     }
 
+    /** Phones stop it whenever the app goes away: an error nobody catches there closes the app. */
+    @Test
+    fun stoppingItThrowsNowhere() = runBlocking {
+        write("```txt a.txt\na\n```")
+        val uncaught = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, t -> uncaught += t }
+        try {
+            repeat(40) {
+                assertEquals(200, get(files.preview("a.txt")).statusCode())
+                files.stopServer()
+            }
+            kotlinx.coroutines.delay(300)
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+        assertEquals(emptyList(), uncaught.toList())
+    }
+
     @Test
     fun nothingIsServedWithoutTheSecretOrToAnotherHost() = runBlocking {
         write("```txt a.txt\nsecret\n```")

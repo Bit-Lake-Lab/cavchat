@@ -18,6 +18,9 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
@@ -53,8 +56,10 @@ class PreviewServer private constructor(
 
     private fun start() {
         scope.launch {
-            while (true) {
-                val s = socket.accept()
+            while (isActive) {
+                // [stop] closes the socket under an accept that is waiting, and that throws on some platforms
+                val s = runCatching { socket.accept() }.getOrNull()
+                if (s == null) { ensureActive(); delay(200); continue }
                 launch { runCatching { withTimeoutOrNull(TIMEOUT_MS) { serve(s) } }; runCatching { s.close() } }
             }
         }
