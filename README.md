@@ -29,7 +29,7 @@ the current interface are the `00-ui-*` files in [docs/screenshots](docs/screens
 | Chat | streaming, stop, multi-turn sessions, history (search, pin, rename), regenerate, edit and resend, stats. The input bar shows what the model takes: images (or a photo), videos (sent as stills, with their sound for a model that hears), a voice message or an audio file, text files for any model, a Think toggle for a model that reasons, and dictation when something can listen; answers get read-aloud when a voice is available. Attachments a newly picked model does not take are greyed and not sent |
 | Models | one picker, opened from the chat's model name: search, filters by what a model does (text, images, video, audio, tools, reasoning, dictation, read aloud), favourites first, whether it fits this device, download with progress, cancel, update (with what it downloads), remove (warning when CavCode shares it), dictation and read-aloud voices; per-model settings |
 | Files | Any chat model can make files: web pages, Excel, Word, PowerPoint, PDF, CSV, code. Each is a card in the answer and opens in a panel (beside the chat where there is room): pages run in a preview served by the app on this device, with no internet unless allowed; errors in a page can go back to the model with "Ask to fix"; versions, download, share, all of them as a zip. Any code block or table can be saved too. Settings › Files turns it off. |
-| Skills | Settings › Skills: the built-in skills and added ones (a SKILL.md, a folder on a computer, a zip, a link), on or off, removed. A model that calls tools uses the enabled skills by itself (the tool loop); `/` in the chat, or the skills button, picks one for a message, with any model for a skill that is only instructions. Skills with scripts need a web view (Android, iOS) unless the app runs them itself |
+| Skills | Settings › Skills: the built-in skills and added ones (a SKILL.md, a folder on a computer, a zip, a link), on or off, removed. A model that calls tools uses the enabled skills by itself (the tool loop); `/` in the chat, or the skills button, picks one for a message, with any model for a skill that is only instructions. Skills with scripts run on Android and iOS, and on a computer when the app runs them itself |
 | Settings | account, appearance, the model new chats start with, skills, voice, storage (the models folder, shared with CavCode on a computer, and freeing the previous version's copies), about and the models' licences. The runtime is always CAVS Mesh: there is no engine to pick |
 | Voice | dictation into the chat and read-aloud of answers: the platform's engines (Android's recognizer and TextToSpeech, iOS's Speech framework and AVSpeechSynthesizer, macOS `say`) or the catalog's speech models |
 | CavCode | the account's computers running [CavCode](https://cavchat.bitlakelab.com) with remote on: their projects and sessions, followed live and steered from this device (prompts, permissions, questions, stop); end-to-end encrypted: [CavCode](#cavcode) |
@@ -128,6 +128,16 @@ the computer it runs on, so each installer is made on its own OS, with `-Pcavcha
 
 Package with a JDK 21 that is not Homebrew's (Compose refuses it for packaging; Temurin works).
 The installer carries that JDK's runtime, so use its latest update.
+
+Web pages (a chat's preview, skill cards, maps) show inside the app in the system's web engine:
+WKWebView on macOS, and WebKitGTK on Linux when `libwebkit2gtk-4.1-0` is installed. Without it, and on
+Windows for now, they open in the browser. The WebView2 engine for Windows is in the app, off until
+it has been tried on a Windows computer: `CAVCHAT_WINDOWS_WEBVIEW=1` turns it on. To try the engine of
+the computer you are at (a window opens and is clicked by itself):
+
+```sh
+CAVCHAT_WEBVIEW_TEST=1 ./gradlew :composeApp:desktopTest --tests '*LiveTest'
+```
 
 On macOS, notarization needs every executable in the app signed with the Developer ID, the hardened
 runtime and a secure timestamp. With `-Pcavchat.macos.signIdentity` (and `-Pcavchat.macos.keychain`)

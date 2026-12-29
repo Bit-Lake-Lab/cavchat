@@ -41,6 +41,7 @@ import com.bitlakelab.cavchat.Navigator
 import com.bitlakelab.cavchat.Route
 import com.bitlakelab.cavchat.feature.chat.ChatRequest
 import com.bitlakelab.cavchat.feature.chat.ConversationStore
+import com.bitlakelab.cavchat.platform.LocalWebPagesCovered
 import com.bitlakelab.cavchat.tasks.TaskId
 import com.bitlakelab.cavchat.ui.common.Shortcut
 import com.bitlakelab.cavchat.ui.common.ShortcutHandler
@@ -140,7 +141,9 @@ fun AppShell(nav: Navigator, content: @Composable () -> Unit) {
                             modifier = Modifier.width(304.dp),
                         ) { Sidebar(nav, shell, Modifier.fillMaxHeight()) }
                     },
-                ) { content() }
+                ) {
+                    CompositionLocalProvider(LocalWebPagesCovered provides (drawer.isOpen || drawer.isAnimationRunning)) { content() }
+                }
             }
         }
     }
