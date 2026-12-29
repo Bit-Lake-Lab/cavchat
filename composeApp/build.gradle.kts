@@ -223,6 +223,8 @@ kotlin {
             implementation(libs.kotlinx.coroutines.swing)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.cryptography.provider.jdk)
+            // calls the system's web engine (platform/webview) without native code of ours
+            implementation(libs.jna)
         }
         commonTest {
             // the CavCode remote-session crypto vectors, also run on an Android device (below)
@@ -501,6 +503,8 @@ val desktopAppResources = tasks.register<Sync>("desktopAppResources") {
     from(prepareMeshBinary.flatMap { it.output })
     from(prepareP2pDesktop.flatMap { it.output })
     from(prepareEsp32Desktop.flatMap { it.output })
+    // Microsoft's loader of the system's WebView2 runtime (SDK 1.0.4443.33, licenses/)
+    if (hostTarget.second == "windows-x64") from("windows/WebView2Loader.dll") { into(hostTarget.second) }
     into(layout.buildDirectory.dir("desktopAppResources"))
 }
 
