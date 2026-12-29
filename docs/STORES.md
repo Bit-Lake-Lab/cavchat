@@ -92,8 +92,7 @@ bundle exec fastlane ios submit         # the version being prepared to App Revi
    need the memory), so until then `fastlane ios build` stops at the provisioning profile. After saving,
    run `bundle exec fastlane ios build` again: it makes a new profile with the capability.
 3. **A3. Export compliance** ([below](#export-compliance)): decided, standard encryption algorithms and not
-   in France; from 0.1.1 it is answered for each build in App Store Connect, since Info.plist does not
-   declare it.
+   in France; Info.plist declares it for the builds after 0.1.5 (3).
 4. `bundle exec fastlane ios beta` (or `release`): the build to App Store Connect. Done on 2026-12-25:
    0.1.0 (1), processed; no TestFlight groups were set up.
 5. `bundle exec fastlane ios metadata`: texts, screenshots, age rating, review contact and notes, price
@@ -118,8 +117,7 @@ bundle exec fastlane ios submit         # the version being prepared to App Revi
    `fastlane/metadata/ios/<en-US,es-ES>/release_notes.txt`.
 3. `bundle exec fastlane android build` and `bundle exec fastlane ios build`, then, with the files they made,
    `bundle exec fastlane android production aab:<.aab>` and `bundle exec fastlane ios release ipa:<.ipa>`
-   (it makes the new version in App Store Connect), the build's export compliance answer
-   ([Export compliance](#export-compliance)), `bundle exec fastlane ios metadata` and
+   (it makes the new version in App Store Connect), `bundle exec fastlane ios metadata` and
    `bundle exec fastlane ios submit`.
 
 Not while the previous version waits for App Review: fastlane treats a version that is waiting for review
@@ -351,34 +349,20 @@ Apple. For France, Apple requires the French encryption declaration (ANSSI) to b
 offered there.
 
 Decided on 2026-12-25: the answer "standard encryption algorithms", and France left out of the countries
-(no ANSSI declaration filed). Build 0.1.0 (1) went to review carrying `ITSAppUsesNonExemptEncryption =
-false` (App Store Connect reads it from Info.plist on upload and does not let it be changed afterwards).
-From 0.1.1, `iosApp/iosApp/Info.plist` has no `ITSAppUsesNonExemptEncryption`, so the answer is given for
-each build:
+(no ANSSI declaration filed). For this answer Apple requires no documents and records the build as
+`usesNonExemptEncryption = false`, as it did for 0.1.1 (2) and 0.1.5 (3), which were answered by hand in App
+Store Connect.
 
-- A new build waits in App Store Connect with "Missing Compliance" and cannot be submitted (`fastlane ios
-  submit` stops with "Export compliance is required to submit") until it is answered: TestFlight › the
-  build › Manage › "Standard encryption algorithms instead of, or in addition to, using or accessing the
-  encryption within Apple's operating system" › not available on the App Store in France. Apple then asks
-  for no documents.
-- Through the App Store Connect API the same build attribute is `usesNonExemptEncryption`
-  (`PATCH /v1/builds/{id}`), still empty on a build uploaded without the Info.plist key.
+Since 2026-12-29 `iosApp/iosApp/Info.plist` gives the same answer, `ITSAppUsesNonExemptEncryption = false`, so
+the builds after 0.1.5 (3) do not wait with "Missing Compliance". App Store Connect reads the key on upload
+and does not let it be changed afterwards.
 
-Apple creates no encryption declaration, and so no `ITSEncryptionExportComplianceCode`, for this answer: a
-declaration exists only when documents are required. Both other routes were refused on 2026-12-25:
-
-- `POST /v1/appEncryptionDeclarations` with `containsProprietaryCryptography: false`,
-  `containsThirdPartyCryptography: true` and `availableOnFrenchStore: false`: 409, "Cannot create
-  appEncryptionDeclarations unless either containsProprietaryCryptography is True or
-  containsThirdPartyCryptography and availableOnFrenchStore are both True".
-- A build with `ITSAppUsesNonExemptEncryption = true` and no code: refused on upload with ITMS-90592,
-  "Invalid Export Compliance Code. The export compliance key value [] in the app's Info.plist doesn't match
-  the key value of the app's export compliance documentation".
-
-So the key stays out of Info.plist: `true` needs a code this answer never gets, and `false` is not the
-answer. If France is added one day, the ANSSI declaration is uploaded to App Store Connect as the app's
-encryption documentation; once Apple approves it, its code goes in Info.plist as
-`ITSEncryptionExportComplianceCode`, next to `ITSAppUsesNonExemptEncryption = true`.
+Revisit the key before the app is offered in France or gets encryption that is not a standard algorithm.
+For France, the ANSSI declaration is uploaded to App Store Connect as the app's encryption documentation; once
+Apple approves it, its code goes in Info.plist as `ITSEncryptionExportComplianceCode`, with
+`ITSAppUsesNonExemptEncryption = true`. Without that code `true` is refused on upload (ITMS-90592), and
+Apple creates no declaration, and so no code, for an app with standard encryption outside France
+(`POST /v1/appEncryptionDeclarations`: 409).
 
 Google Play asks nothing beyond accepting the US export laws declaration.
 
