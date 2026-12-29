@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.bitlakelab.cavchat.TestApp
+import com.bitlakelab.cavchat.TestPlatform
 import com.bitlakelab.cavchat.feature.chat.ChatFeatures
 import com.bitlakelab.cavchat.feature.chat.ConversationStore
 import com.bitlakelab.cavchat.feature.workspace.ChatFiles
@@ -102,7 +103,7 @@ class FilesPanelLiveTest {
         fun page(name: String) = """<!DOCTYPE html><html><body style="background:#0a7d4f;color:white"><h1>$name</h1><script>
             setInterval(() => { new Image().src = 'http://127.0.0.1:${server.address.port}/?' + new URLSearchParams({page: '$name', from: location.port, w: innerWidth, h: innerHeight, hidden: document.hidden, t: Date.now()}) }, 100)
             </script><p>The end of $name</p>"""
-        startKoin { modules(module { single<PlatformActions> { object : PlatformActions { override fun openUrl(url: String) = true } } }) }
+        startKoin { modules(module { single<Platform> { TestPlatform() }; single<PlatformActions> { object : PlatformActions { override fun openUrl(url: String) = true } } }) }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val app = runBlocking { TestApp(scope).start() }
         val store = ConversationStore(app.platform)

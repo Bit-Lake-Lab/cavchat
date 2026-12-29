@@ -130,10 +130,9 @@ Package with a JDK 21 that is not Homebrew's (Compose refuses it for packaging; 
 The installer carries that JDK's runtime, so use its latest update.
 
 Web pages (a chat's preview, skill cards, maps) show inside the app in the system's web engine:
-WKWebView on macOS, and WebKitGTK on Linux when `libwebkit2gtk-4.1-0` is installed. Without it, and on
-Windows for now, they open in the browser. The WebView2 engine for Windows is in the app, off until
-it has been tried on a Windows computer: `CAVCHAT_WINDOWS_WEBVIEW=1` turns it on. To try the engine of
-the computer you are at (a window opens and is clicked by itself):
+WKWebView on macOS, the WebView2 runtime on Windows (part of Windows 11), and WebKitGTK on Linux when
+`libwebkit2gtk-4.1-0` is installed. Without it they open in the browser. To try the engine of the
+computer you are at (a window opens and is clicked by itself):
 
 ```sh
 CAVCHAT_WEBVIEW_TEST=1 ./gradlew :composeApp:desktopTest --tests '*LiveTest'

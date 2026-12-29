@@ -247,7 +247,7 @@ engine through JNA, with no native code of ours to build or sign:
 | --- | --- | --- |
 | macOS | WKWebView | always |
 | Linux | WebKitGTK, in an X11 window inside the app's | `libwebkit2gtk-4.1` is installed |
-| Windows | WebView2, loaded by Microsoft's `WebView2Loader.dll` | `CAVCHAT_WINDOWS_WEBVIEW=1`, until it has been tried on Windows |
+| Windows | WebView2, loaded by Microsoft's `WebView2Loader.dll` | the WebView2 runtime is installed (part of Windows 11) |
 
 The engine is looked for the first time a page could show, never without a window (tests,
 `snapshot`). Each page is a native view in the app's window: `PageView` keeps it where Compose
@@ -259,8 +259,8 @@ places it, cut to its visible part, and removes it with its composable. What fol
   not cut a page.
 - While the page has the keyboard, the app's shortcuts do not work; a click outside gives it back.
 - Pages keep nothing on disk once the app quits, and a card scrolled away far enough loads again.
-- WebKitGTK does not tell the page from a frame in it before a request goes out, so on Linux
-  `stayOn` holds the page's frames too: one from another site stays empty.
+- On Linux and Windows `stayOn` holds the page's frames too, and one from another site stays empty:
+  before a request goes out, the engines do not say whether the page or a frame in it asks.
 
 `WebPageLiveTest` and `FilesPanelLiveTest` try all this on a real window (README, "Desktop releases").
 
