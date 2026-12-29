@@ -65,7 +65,7 @@ internal interface WebEngine {
 
 /** Finds the system's web engine, the first time something asks for it and the app has a window. */
 internal object SystemWebView {
-    private val found: WebEngine? by lazy { runCatching { probe(System.getProperty("os.name").orEmpty()) }.getOrNull() }
+    private val found: WebEngine? by lazy { runCatching { probe(System.getProperty("os.name").orEmpty()) }.onFailure { System.err.println("CavChat: no web view: $it") }.getOrNull() }
 
     /** The system's engine; null when it has none that works here. Loading it takes a moment, once. */
     val engine: WebEngine? get() = if (hasWindow()) found else null

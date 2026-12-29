@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.unit.dp
+import com.bitlakelab.cavchat.TestPlatform
 import com.sun.jna.Function
 import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
@@ -132,7 +133,7 @@ class WebPageLiveTest {
         val base = "http://127.0.0.1:${server.address.port}/"
         val shots = System.getenv("CAVCHAT_WEBVIEW_SHOTS")?.let(::File)?.apply { mkdirs() }
         startKoin {
-            modules(module { single<PlatformActions> { object : PlatformActions { override fun openUrl(url: String): Boolean { opened += url; return true } } } })
+            modules(module { single<Platform> { TestPlatform() }; single<PlatformActions> { object : PlatformActions { override fun openUrl(url: String): Boolean { opened += url; return true } } } })
         }
         lateinit var window: ComposeWindow
         SwingUtilities.invokeAndWait {
