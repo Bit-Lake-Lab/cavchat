@@ -63,6 +63,8 @@ data class AppSettings(
      * made the first time the user signs in ([com.bitlakelab.cavchat.platform.Platform.newInstallationId]), kept from then on.
      */
     val installationId: String = "",
+    /** The chat's models may make files (a web page, a spreadsheet…): they are told how. */
+    val createFiles: Boolean = true,
     /** Catalog ids the user starred in the model picker; they show first there. */
     val favoriteModels: List<String> = emptyList(),
     /** The chat model new chats start with; empty: the one picked last. */

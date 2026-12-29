@@ -1,6 +1,7 @@
 package com.bitlakelab.cavchat.platform
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -17,8 +18,13 @@ import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
 import platform.WebKit.WKContentWorld
+import platform.WebKit.WKNavigationAction
+import platform.WebKit.WKNavigationActionPolicy
+import platform.WebKit.WKNavigationDelegateProtocol
+import platform.WebKit.WKNavigationTypeLinkActivated
 import platform.WebKit.WKWebView
 import platform.WebKit.WKWebViewConfiguration
+import platform.darwin.NSObject
 
 /** A WKWebView per run; callAsyncJavaScript awaits the page's promise. */
 @OptIn(ExperimentalForeignApi::class)
@@ -52,12 +58,31 @@ class IosJsEngine : JsEngine {
 
 actual val inlineWebViews: Boolean = true
 
+/** Keeps a page on the addresses that start with [stayOn]. */
+private class StayOn(private val stayOn: String) : NSObject(), WKNavigationDelegateProtocol {
+    override fun webView(webView: WKWebView, decidePolicyForNavigationAction: WKNavigationAction, decisionHandler: (WKNavigationActionPolicy) -> Unit) {
+        val to = decidePolicyForNavigationAction.request.URL
+        val text = to?.absoluteString.orEmpty()
+        val frame = decidePolicyForNavigationAction.targetFrame
+        if (text.startsWith(stayOn) || (frame != null && !frame.mainFrame) || text == "about:blank") {
+            decisionHandler(WKNavigationActionPolicy.WKNavigationActionPolicyAllow)
+            return
+        }
+        decisionHandler(WKNavigationActionPolicy.WKNavigationActionPolicyCancel)
+        if (decidePolicyForNavigationAction.navigationType == WKNavigationTypeLinkActivated && (to?.scheme == "http" || to?.scheme == "https")) IosActions().openUrl(text)
+    }
+}
+
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun WebPage(url: String, modifier: Modifier, iframe: Boolean) {
+actual fun WebPage(url: String, modifier: Modifier, iframe: Boolean, stayOn: String?) {
+    // the web view holds its delegate weakly
+    val delegate = remember(stayOn) { stayOn?.let { StayOn(it) } }
+    val shown = remember { arrayOf(url) }
     UIKitView(
         factory = {
             WKWebView(frame = CGRectMake(0.0, 0.0, 300.0, 300.0), configuration = WKWebViewConfiguration()).apply {
+                navigationDelegate = delegate
                 val u = NSURL.URLWithString(url)
                 if (iframe) {
                     loadHTMLString(iframePage(url), baseURL = NSURL.URLWithString("https://localhost/"))
@@ -68,6 +93,13 @@ actual fun WebPage(url: String, modifier: Modifier, iframe: Boolean) {
             }
         },
         modifier = modifier,
+        update = { web ->
+            web.navigationDelegate = delegate
+            if (!iframe && shown[0] != url) {
+                shown[0] = url
+                NSURL.URLWithString(url)?.let { web.loadRequest(platform.Foundation.NSURLRequest.requestWithURL(it)) }
+            }
+        },
     )
 }
 

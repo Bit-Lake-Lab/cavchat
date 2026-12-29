@@ -21,6 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.SaveAlt
+import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +31,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -58,6 +63,18 @@ import com.bitlakelab.cavchat.ui.theme.CodeStyle
 
 private const val CARET = "▍"
 
+/** What the chat offers on a block: a file made from it. Null: nothing (a document's own text). */
+@Immutable
+class BlockActions(
+    /** A code block's language and text, opened as a file. */
+    val onCode: (String, String) -> Unit,
+    /** Whether [onCode] can run this one: the button says so. */
+    val runs: (String, String) -> Boolean,
+    val onTable: (MdTable) -> Unit,
+)
+
+val LocalBlockActions = compositionLocalOf<BlockActions?> { null }
+
 /**
  * A chat answer's Markdown, drawn with the app's type and colours. The text is parsed on each
  * change (one pass, cheap at a few updates a second) and each block is its own composable, so a
@@ -76,6 +93,12 @@ fun MarkdownView(
             key(i) { Block(b, style, streaming, caret = streaming && i == blocks.lastIndex, depth = 0) }
         }
     }
+}
+
+/** Blocks already parsed, drawn as [MarkdownView] draws them. */
+@Composable
+fun MarkdownBlocks(blocks: List<MdBlock>, style: TextStyle = MaterialTheme.typography.bodyLarge) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { blocks.forEach { Block(it, style, streaming = false, caret = false, depth = 0) } }
 }
 
 @Composable
@@ -119,7 +142,17 @@ private fun Block(b: MdBlock, style: TextStyle, streaming: Boolean, caret: Boole
                 }
             }
         }
-        is MdTable -> Table(b, style)
+        is MdTable -> {
+            val actions = LocalBlockActions.current
+            if (actions == null || streaming) Table(b, style) else Column {
+                Table(b, style)
+                TextButton(onClick = { actions.onTable(b) }, modifier = Modifier.height(32.dp).testTag("table-to-file")) {
+                    Icon(Icons.Outlined.TableChart, null, Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Make it an Excel file", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
     }
 }
 
@@ -173,6 +206,15 @@ private fun CodeBlock(b: MdCode, caret: Boolean) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(b.language.ifBlank { "code" }, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
+                val actions = LocalBlockActions.current
+                if (actions != null && b.closed && b.code.isNotBlank()) {
+                    val runs = remember(b) { actions.runs(b.language, b.code) }
+                    TextButton(onClick = { actions.onCode(b.language, b.code) }, modifier = Modifier.height(32.dp).testTag("code-to-file")) {
+                        Icon(if (runs) Icons.Outlined.PlayArrow else Icons.Outlined.SaveAlt, null, Modifier.size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (runs) "Preview" else "Save", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
                 TextButton(onClick = { copy(b.code); copied = true }, modifier = Modifier.height(32.dp)) {
                     Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, null, Modifier.size(15.dp))
                     Spacer(Modifier.width(6.dp))

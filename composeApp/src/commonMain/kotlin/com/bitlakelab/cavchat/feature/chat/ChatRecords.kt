@@ -61,6 +61,10 @@ data class VideoRecord(
 @Serializable
 data class FileRecord(val name: String, val path: String)
 
+/** A file an answer made or changed: its path in the conversation's workspace and the version it wrote. */
+@Serializable
+data class FileOutput(val path: String, val version: Int)
+
 @Serializable
 data class ChatMessageRecord(
     val id: String = newId(),
@@ -80,6 +84,7 @@ data class ChatMessageRecord(
     val toolCallId: String? = null,
     val toolName: String? = null,
     val card: ToolCard? = null,
+    val outputs: List<FileOutput> = emptyList(),
     val stats: MessageStats? = null,
     val error: String? = null,
     val finishReason: String? = null,
