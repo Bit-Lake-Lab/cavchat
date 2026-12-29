@@ -399,13 +399,11 @@ private fun ColumnScope.FileView(files: ChatFiles, path: String, busy: Boolean, 
             }
         }
     }
-    // the system draws its web view over the app's own menus: it steps aside while one is open
-    val covered = menu || versions || confirmDelete
     Box(Modifier.fillMaxWidth().weight(1f)) {
         when {
             file == null && draft == null -> Hint("This file is no longer here.")
             code -> CodeText(source)
-            runs -> PagePreview(files, path, reload, covered)
+            runs -> PagePreview(files, path, reload)
             kind == FileKind.Sheet || kind == FileKind.Table -> SheetView(source)
             kind == FileKind.Slides -> SlidesView(source)
             else -> DocumentView(path, source)
@@ -442,7 +440,7 @@ private fun ColumnScope.FileView(files: ChatFiles, path: String, busy: Boolean, 
 }
 
 @Composable
-private fun PagePreview(files: ChatFiles, path: String, reload: Int, covered: Boolean) {
+private fun PagePreview(files: ChatFiles, path: String, reload: Int) {
     val actions = org.koin.compose.koinInject<PlatformActions>()
     val scope = rememberCoroutineScope()
     var resumed by remember { mutableIntStateOf(0) }
@@ -462,7 +460,7 @@ private fun PagePreview(files: ChatFiles, path: String, reload: Int, covered: Bo
     when {
         u == null -> Unit
         u.isFailure -> Hint("The preview could not start: ${u.exceptionOrNull()?.message}")
-        !covered -> key(reload, u) { WebPage(u.getOrThrow(), Modifier.fillMaxSize().testTag("page-preview"), stayOn = files.previewOrigin) }
+        else -> key(reload, u) { WebPage(u.getOrThrow(), Modifier.fillMaxSize().testTag("page-preview"), stayOn = files.previewOrigin) }
     }
 }
 
