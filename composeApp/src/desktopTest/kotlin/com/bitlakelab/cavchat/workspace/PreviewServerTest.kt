@@ -38,7 +38,7 @@ class PreviewServerTest {
         assertTrue(url.startsWith("http://127.0.0.1:"))
         val r = get(url)
         assertEquals(200, r.statusCode())
-        assertTrue("hola ñ" in r.body() && r.body().startsWith("<!DOCTYPE html><html><head><script>"))
+        assertTrue("hola ñ" in r.body() && r.body().startsWith("<!DOCTYPE html><html><head><meta name=\"viewport\""))
         val policy = r.headers().firstValue("content-security-policy").get()
         assertTrue(policy.startsWith("default-src 'self'") && "http" !in policy)
         assertEquals("text/css; charset=utf-8", get(url.replace("index.html", "css/a.css")).headers().firstValue("content-type").get())

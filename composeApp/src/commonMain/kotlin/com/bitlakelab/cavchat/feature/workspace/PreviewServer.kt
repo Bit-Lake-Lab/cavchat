@@ -138,7 +138,9 @@ class PreviewServer private constructor(
         val at = Regex("<head[^>]*>", RegexOption.IGNORE_CASE).find(html) ?: Regex("<html[^>]*>", RegexOption.IGNORE_CASE).find(html)
             ?: Regex("^\\s*<!doctype[^>]*>", RegexOption.IGNORE_CASE).find(html)
         val i = at?.let { it.range.last + 1 } ?: 0
-        return html.substring(0, i) + script + html.substring(i)
+        // a page that does not say it shows tiny on a phone
+        val viewport = if (html.contains("viewport", ignoreCase = true)) "" else "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        return html.substring(0, i) + viewport + script + html.substring(i)
     }
 
     companion object {
