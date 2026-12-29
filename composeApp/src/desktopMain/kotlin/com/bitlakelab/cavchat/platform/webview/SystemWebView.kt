@@ -77,8 +77,7 @@ internal object SystemWebView {
     // A LinkageError (a library that does not load) counts as no engine: runCatching above takes it.
     private fun probe(os: String): WebEngine? = when {
         os.startsWith("Mac") -> MacWebEngine.load()
-        // off until the live tests have passed on a Windows computer: pages open in the browser
-        os.startsWith("Windows") -> if (System.getenv("CAVCHAT_WINDOWS_WEBVIEW") == "1") WindowsWebEngine.load() else null
+        os.startsWith("Windows") -> WindowsWebEngine.load()
         os.startsWith("Linux") -> LinuxWebEngine.load()
         else -> null
     }

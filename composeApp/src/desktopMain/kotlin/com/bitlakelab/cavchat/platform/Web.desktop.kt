@@ -25,8 +25,8 @@ import java.net.URI
 
 /**
  * True when the app has a window and the system's web engine works here: WKWebView on macOS,
- * WebKitGTK on Linux, the WebView2 runtime on Windows (only with CAVCHAT_WINDOWS_WEBVIEW=1 for
- * now). Without one, and in runs with no window (tests, `snapshot`), pages open in the browser.
+ * WebKitGTK on Linux, the WebView2 runtime on Windows. Without one, and in runs with no window
+ * (tests, `snapshot`), pages open in the browser.
  */
 actual val inlineWebViews: Boolean get() = SystemWebView.usable
 

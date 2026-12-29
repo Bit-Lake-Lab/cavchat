@@ -1,7 +1,9 @@
 package com.bitlakelab.cavchat.platform.webview
 
+import com.bitlakelab.cavchat.platform.PageNavigation
 import com.bitlakelab.cavchat.platform.Platform
 import com.bitlakelab.cavchat.platform.iframePage
+import com.bitlakelab.cavchat.platform.pageNavigation
 import com.sun.jna.Callback
 import com.sun.jna.Function
 import com.sun.jna.Memory
@@ -200,9 +202,29 @@ internal class WindowsWebEngine private constructor(private val loader: NativeLi
                 asked.call(NEW_WINDOW_PUT_HANDLED, 1)
                 if (asked.int(NEW_WINDOW_GET_USER_INITIATED) != 0) asked.text(NEW_WINDOW_GET_URI)?.let(request::openInBrowser)
             }, token)
+            if (request.stayOn != null) holdRequests(web, token)
             fit()
             if (request.framed) web.call(WEB_NAVIGATE_TO_STRING, WString(iframePage(request.url)))
             else web.call(WEB_NAVIGATE, WString(request.url))
+        }
+
+        /**
+         * Cancelling a navigation comes too late: its request is already out. A page (or a frame in
+         * one, which is asked about here the same way) from outside [PageRequest.stayOn] gets an
+         * empty answer of ours, and nothing is sent.
+         */
+        private fun holdRequests(web: Com, token: Pointer) {
+            web.call(WEB_ADD_RESOURCE_REQUESTED, handler("ab00b74c-15f1-4646-80e8-e76341d25d71") { _, args ->
+                val asked = Com(args ?: return@handler)
+                val asking = asked.get(RESOURCE_GET_REQUEST) ?: return@handler
+                val target = asking.text(REQUEST_GET_URI).orEmpty()
+                asking.release()
+                if (target == request.url || pageNavigation(target, request.stayOn) == PageNavigation.Follow) return@handler
+                val nothing = PointerByReference()
+                environment?.call(ENVIRONMENT_CREATE_RESPONSE, null, 204, WString("No Content"), WString(""), nothing)
+                nothing.value?.let(::Com)?.let { asked.call(RESOURCE_PUT_RESPONSE, it.pointer); it.release() }
+            }, token)
+            web.call(WEB_ADD_RESOURCE_FILTER, WString("*"), RESOURCE_DOCUMENT)
         }
 
         private fun handler(iid: String, invoke: (Pointer?, Pointer?) -> Unit): Pointer = ComHandler(iid, invoke).also { handlers += it }.pointer
@@ -245,6 +267,7 @@ internal class WindowsWebEngine private constructor(private val loader: NativeLi
         // places in the interfaces' tables (WebView2.h, SDK 1.0.4443.33)
         private const val ENVIRONMENT_10 = "ee0eb9df-6f12-46ce-b53f-3f47b9c928e0"
         private const val ENVIRONMENT_CREATE_CONTROLLER = 3
+        private const val ENVIRONMENT_CREATE_RESPONSE = 4
         private const val ENVIRONMENT_10_CREATE_OPTIONS = 20
         private const val ENVIRONMENT_10_CREATE_WITH_OPTIONS = 21
         private const val OPTIONS_PUT_IN_PRIVATE = 6
@@ -258,6 +281,12 @@ internal class WindowsWebEngine private constructor(private val loader: NativeLi
         private const val WEB_NAVIGATE_TO_STRING = 6
         private const val WEB_ADD_NAVIGATION_STARTING = 7
         private const val WEB_ADD_NEW_WINDOW = 44
+        private const val WEB_ADD_RESOURCE_REQUESTED = 55
+        private const val WEB_ADD_RESOURCE_FILTER = 57
+        private const val RESOURCE_DOCUMENT = 1
+        private const val RESOURCE_GET_REQUEST = 3
+        private const val RESOURCE_PUT_RESPONSE = 5
+        private const val REQUEST_GET_URI = 3
         private const val SETTINGS_PUT_WEB_MESSAGE = 6
         private const val SETTINGS_PUT_DEV_TOOLS = 12
         private const val SETTINGS_PUT_HOST_OBJECTS = 16
