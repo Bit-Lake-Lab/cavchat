@@ -34,7 +34,8 @@ object WorkspacePrompts {
 
     /**
      * Reading and changing [files], the paths there are; given only once the conversation has some.
-     * The paths are in the schema: a runtime that holds arguments to it leaves no other to write.
+     * The paths are in the schema, and the calls are strict: a runtime with `structured-output` lets
+     * the models it can hold write no other. For the rest it is a hint.
      */
     fun tools(files: List<String>): List<ToolSpec> {
         val path = buildJsonObject {
@@ -43,12 +44,13 @@ object WorkspacePrompts {
             if (files.size in 1..MAX_LISTED) putJsonArray("enum") { files.forEach { add(it) } }
         }.toString()
         return listOf(
-            ToolSpec("list_files", "Lists the files of this chat.", """{"type":"object","properties":{},"additionalProperties":false}"""),
-            ToolSpec("read_file", "Reads a file of this chat.", """{"type":"object","properties":{"path":$path},"required":["path"],"additionalProperties":false}"""),
+            ToolSpec("list_files", "Lists the files of this chat.", """{"type":"object","properties":{},"additionalProperties":false}""", strict = true),
+            ToolSpec("read_file", "Reads a file of this chat.", """{"type":"object","properties":{"path":$path},"required":["path"],"additionalProperties":false}""", strict = true),
             ToolSpec(
                 "edit_file",
                 "Changes a small piece of a file of this chat. For large changes write the whole file again in a fenced block instead.",
                 """{"type":"object","properties":{"path":$path,"old_text":{"type":"string","description":"The exact text to replace, found once in the file."},"new_text":{"type":"string","description":"The text to put in its place."}},"required":["path","old_text","new_text"],"additionalProperties":false}""",
+                strict = true,
             ),
         )
     }

@@ -12,6 +12,7 @@ UN CHAT QUE SE ADAPTA AL MODELO
 • Adjunta lo que el modelo admite: fotos e imágenes, vídeos, notas de voz y archivos de audio con los modelos que los admiten, y archivos de texto con cualquier modelo.
 • Voz de entrada y salida: dicta con un modelo de voz en el dispositivo o con el reconocimiento de tu sistema, y escucha las respuestas en voz alta.
 • Pensar: los modelos de razonamiento tienen un interruptor Pensar, y su razonamiento queda plegado junto a la respuesta, listo para abrirlo.
+• Recibe archivos: pide a cualquier modelo de chat una página web, un Excel, Word o PowerPoint, un PDF o código. Las páginas funcionan en el chat, y cada archivo se puede guardar o compartir.
 • Habilidades: activa o desactiva habilidades, o añade las tuyas desde un archivo SKILL.md, una carpeta, un zip o un enlace. Los modelos que llaman a herramientas usan las activadas por sí solos, y «/» elige una para el siguiente mensaje. Las habilidades que buscan en internet usan la red.
 • CPU o GPU: elige Automático, CPU o GPU para cada modelo. Si la GPU no puede cargar un modelo, CavChat lo pasa a la CPU.
 

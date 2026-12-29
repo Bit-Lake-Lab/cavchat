@@ -551,6 +551,8 @@ object ServeRequests {
                             put("name", t.name)
                             put("description", t.description)
                             put("parameters", runCatching { Json.parseToJsonElement(t.parametersJson) }.getOrElse { JsonObject(emptyMap()) })
+                            // runtimes before `structured-output` ignore it
+                            if (t.strict) put("strict", true)
                         }
                     }
                 }
