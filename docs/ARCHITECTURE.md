@@ -157,6 +157,36 @@ request with an image or a clip (`MESH-E-UNSUPPORTED`, or cavs-mesh 650b48c's
 `MESH-E-INVALID` "sequence, expected a string"), marks the model, shows the same banner and
 leaves the refused attachments out of the following requests.
 
+### Files
+
+A conversation has a folder of files its model writes (`feature/workspace`), kept in
+`<conversation>/workspace`: the text the model wrote, with its last 30 versions, and the file made
+from it. Deleting the conversation deletes them.
+
+- **How a model writes one.** A fenced block that starts with a type and a name
+  (`FileBlocks`), not a tool call: any model can, it shows while it is written, and nothing has to
+  be escaped in JSON. `xlsx` is CSV with `# Sheet: Name` lines and formulas; `docx`, `pdf` and `pptx`
+  are Markdown. Blocks that can only be a file get a name (a whole page, its style and script), and a
+  document a small model writes in the open becomes the file the user asked for (`adopt`).
+- **What it is told** (`WorkspacePrompts`): `system` only when a message may want a file or the chat
+  has some, and a one-line reminder after a message that names one type. While a message is about
+  files, the app's own skills are offered only when it names them (`AgentToolbox.offered`): small
+  models call one instead of writing the file. Models with `tools` also get `list_files`, `read_file`
+  and `edit_file` once there are files.
+- **Making the bytes.** `Xlsx`, `Docx`, `Pptx` and `Pdf` are plain Kotlin over `ZipWriter`, the same on
+  every platform. Formulas are worked out too (`Calculator`), so the values show before a program
+  recalculates. The PDF uses the standard fonts: only Western European letters.
+- **Preview.** `PreviewServer` answers on 127.0.0.1, a random port and a secret folder per
+  conversation, with a Content-Security-Policy that leaves the internet out until the user allows it.
+  A script it adds reloads the page when its files change and reports its errors.
+- **On screen** (`ui/chat/FilesUi.kt`): a card per file, and a panel beside the chat from 760 dp, over
+  it below.
+- **Limits**: 200 files, 4 million characters a file and 100 MB a conversation; models need 4096
+  tokens of context. A file cut before its end is not saved.
+
+Tests: `WorkspaceTest`, `FilesChatTest`, `workspace/*` (desktop). `CAVCHAT_OFFICE_SAMPLES=<folder>` makes
+`OfficeFilesTest` leave its Office and PDF files there, to open them in other programs.
+
 ### Skills
 
 Gallery's skills, copied unchanged into `composeResources/files/skills/` (each a `SKILL.md` with
