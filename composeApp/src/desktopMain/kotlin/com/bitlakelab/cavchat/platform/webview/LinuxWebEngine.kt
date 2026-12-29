@@ -18,7 +18,7 @@ import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
 /**
- * WebKitGTK (GTK 3, the 4.1 API or the older 4.0) in an X11 window put inside the app's, which is
+ * WebKitGTK (GTK 3, the 4.1 API) in an X11 window put inside the app's, which is
  * an X11 window too, also under Wayland. A GTK window without decorations cuts the page to its
  * visible part. GTK runs on a thread of its own.
  */
@@ -64,9 +64,8 @@ internal class LinuxWebEngine private constructor(private val webkit: NativeLibr
     /** One context for the app's pages: they share their storage while the app runs, and none of it is written to disk. */
     private val context: Pointer by lazy { webkit.getFunction("webkit_web_context_new_ephemeral").invokePointer(args()) }
 
-    private fun connect(widget: Pointer, signal: String, code: Callback) {
-        gobject.getFunction("g_signal_connect_data").invokeLong(args(widget, signal, code, null, null, 0))
-    }
+    private fun connect(widget: Pointer, signal: String, code: Callback): NativeLong =
+        NativeLong(gobject.getFunction("g_signal_connect_data").invokeLong(args(widget, signal, code, null, null, 0)))
 
     override fun open(window: Long, request: PageRequest): NativePage = Page(window, request)
 
@@ -78,6 +77,7 @@ internal class LinuxWebEngine private constructor(private val webkit: NativeLibr
         private var xid = 0L
         private var closed = false
         private var keyboardFrom = 0L
+        private var signals = emptyList<NativeLong>()
         private val next = AtomicReference<PagePlace?>()
         private val hidden = PagePlace(0, 0, 0, 0, 0, 0, 0, 0, 1.0)
 
@@ -93,7 +93,10 @@ internal class LinuxWebEngine private constructor(private val webkit: NativeLibr
                 closed = true
                 trapped {
                     giveKeyboardBack()
+                    // the web view may outlive its widget for a while: this page's code goes with the page
+                    web?.let { w -> signals.filter { gobject.getFunction("g_signal_handler_is_connected").invokeInt(args(w, it)) != 0 }.forEach { gobject.getFunction("g_signal_handler_disconnect").invokeVoid(args(w, it)) } }
                     clip?.let { gtk.getFunction("gtk_widget_destroy").invokeVoid(args(it)) }
+                    listOfNotNull(web, clip).forEach { gobject.getFunction("g_object_unref").invokeVoid(args(it)) }
                 }
                 clip = null; layout = null; web = null
                 done.countDown()
@@ -133,14 +136,14 @@ internal class LinuxWebEngine private constructor(private val webkit: NativeLibr
             webkit.getFunction("webkit_settings_set_javascript_can_open_windows_automatically").invokeVoid(args(settings, 0))
             gtk.getFunction("gtk_layout_put").invokeVoid(args(layout, web, 0, 0))
             gtk.getFunction("gtk_container_add").invokeVoid(args(clip, layout))
-            connect(web, "decide-policy", decide)
-            connect(web, "load-changed", loading)
-            connect(web, "button-press-event", pressed)
+            signals = listOf(connect(web, "decide-policy", decide), connect(web, "load-changed", loading), connect(web, "button-press-event", pressed))
             gtk.getFunction("gtk_widget_realize").invokeVoid(args(clip))
             val window = gtk.getFunction("gtk_widget_get_window").invokePointer(args(clip))
             xid = gdk.getFunction("gdk_x11_window_get_xid").invokeLong(args(window))
             display = gdk.getFunction("gdk_x11_get_default_xdisplay").invokePointer(args())
             x11.getFunction("XReparentWindow").invokeInt(args(display, NativeLong(xid), NativeLong(parent), 0, 0))
+            // GTK lets go of both when the app's window, and ours in it, close before the page does
+            listOf(clip, web).forEach { gobject.getFunction("g_object_ref").invokePointer(args(it)) }
             this.clip = clip; this.layout = layout; this.web = web
             return clip
         }
@@ -185,12 +188,11 @@ internal class LinuxWebEngine private constructor(private val webkit: NativeLibr
                     if (gesture) request.openInBrowser(target)
                     false
                 } else {
-                    // WebKitGTK does not say whether this is the page or a frame in it. A clicked link
-                    // is taken for the page's; what a script or a frame loads by itself is let
-                    // through here, and stopped in `loading` when it turns out to be the page.
+                    // WebKitGTK does not say whether this is the page or a frame in it, and stopping
+                    // the page once it has left is too late: the request is already out. So
+                    // [PageRequest.stayOn] holds the page's frames too.
                     val clicked = webkit.getFunction("webkit_navigation_action_get_navigation_type").invokeInt(args(action)) == LINK_CLICKED
-                    leaving = !clicked && !stays(target)
-                    (isWebAddress(target) && !clicked) || request.follows(target, clicked, address(web))
+                    request.follows(target, clicked, address(web))
                 }
                 if (follow) return@guarded 0
                 webkit.getFunction("webkit_policy_decision_ignore").invokeVoid(args(decision))
@@ -198,21 +200,15 @@ internal class LinuxWebEngine private constructor(private val webkit: NativeLibr
             }
         }
 
-        /** The last navigation let through goes where the page may not. */
-        private var leaving = false
-
         private fun stays(target: String): Boolean =
             target == request.url || pageNavigation(target, request.stayOn, from = target) == PageNavigation.Follow
 
         /** Only hears of the page, never of a frame; its address is the new one once the load is committed. */
         private val loading = LoadChanged { web, event, _ ->
             guarded(Unit) {
-                if (event < LOAD_COMMITTED && leaving) {
-                    leaving = false
-                    webkit.getFunction("webkit_web_view_stop_loading").invokeVoid(args(web))
-                } else if (event == LOAD_COMMITTED) {
+                if (event == LOAD_COMMITTED) {
                     val at = address(web).orEmpty()
-                    // it left behind a frame's navigation: back to the page
+                    // it left some way that was not asked about: back to the page
                     if (!stays(at) && !(request.framed && at == FRAMED_BASE)) load(web)
                 }
             }
@@ -236,9 +232,7 @@ internal class LinuxWebEngine private constructor(private val webkit: NativeLibr
         /** Null without WebKitGTK or an X server. */
         fun load(): LinuxWebEngine? {
             if (System.getenv("DISPLAY").isNullOrBlank()) return null
-            val webkit = listOf("libwebkit2gtk-4.1.so.0", "libwebkit2gtk-4.0.so.37")
-                .firstNotNullOfOrNull { runCatching { NativeLibrary.getInstance(it) }.getOrNull() } ?: return null
-            return LinuxWebEngine(webkit)
+            return LinuxWebEngine(NativeLibrary.getInstance("libwebkit2gtk-4.1.so.0"))
         }
 
         private const val GTK_WINDOW_POPUP = 1

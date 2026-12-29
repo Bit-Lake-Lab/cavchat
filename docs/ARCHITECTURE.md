@@ -229,10 +229,40 @@ the enabled skills; when the answer has tool calls, each runs and its result goe
   tracker). Names match with `-`, `_` or spaces.
 
 Tool results show as cards: title, text, image, the skill's page inline in a web view
-(Android, iOS; pages that only work framed, like Google Maps' embed, go in an iframe), and an
-Open button for links. The desktop app has no web view, so the two
-skills that only exist as scripts (qr-code, text-spinner) answer that they cannot run there,
-and pages open in the browser.
+(pages that only work framed, like Google Maps' embed, go in an iframe), and an Open button for
+links. The desktop app runs no skill scripts, so the two skills that only exist as scripts
+(qr-code, text-spinner) answer that they cannot run there.
+
+### Web pages in the app
+
+`platform/Web.kt`: `WebPage(url, stayOn)` shows a page, and `inlineWebViews` says whether this
+device can; where it cannot, pages open in the browser. `pageNavigation` decides where a page may
+go: with `stayOn` it stays under that address, links the user clicks elsewhere and new windows open
+in the browser, and nothing goes from a web page to a file. The page gets no bridge to the app.
+
+Android and iOS use their own web views. The desktop app (`platform/webview`) uses the system's
+engine through JNA, with no native code of ours to build or sign:
+
+| | Engine | On when |
+| --- | --- | --- |
+| macOS | WKWebView | always |
+| Linux | WebKitGTK, in an X11 window inside the app's | `libwebkit2gtk-4.1` is installed |
+| Windows | WebView2, loaded by Microsoft's `WebView2Loader.dll` | `CAVCHAT_WINDOWS_WEBVIEW=1`, until it has been tried on Windows |
+
+The engine is looked for the first time a page could show, never without a window (tests,
+`snapshot`). Each page is a native view in the app's window: `PageView` keeps it where Compose
+places it, cut to its visible part, and removes it with its composable. What follows from that:
+
+- The app cannot draw over a page. It hides (its page keeps running) while a dialog is open or a
+  popup reaches it, which `Overlays` finds in the window's semantics. Anything else drawn over
+  pages says so with `LocalWebPagesCovered`, as the narrow window's drawer does. Rounded corners do
+  not cut a page.
+- While the page has the keyboard, the app's shortcuts do not work; a click outside gives it back.
+- Pages keep nothing on disk once the app quits, and a card scrolled away far enough loads again.
+- WebKitGTK does not tell the page from a frame in it before a request goes out, so on Linux
+  `stayOn` holds the page's frames too: one from another site stays empty.
+
+`WebPageLiveTest` and `FilesPanelLiveTest` try all this on a real window (README, "Desktop releases").
 
 Not ported: Gallery's featured-skills list (a network catalog) and MCP. Gallery 1.0.25 has no
 MCP client to match, and the runtime's tool calls are plain OpenAI tool calls, so an MCP

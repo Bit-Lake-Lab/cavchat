@@ -33,6 +33,7 @@ import java.awt.Dimension
 import java.awt.Robot
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
+import java.awt.image.BufferedImage
 import java.io.File
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -48,8 +49,9 @@ import kotlin.test.assertTrue
 
 /**
  * [WebPage] on this computer's own web engine, in a window that opens on the screen: a page from a
- * server of the test's, which tells the server what it sees. Run with CAVCHAT_WEBVIEW_TEST=1;
- * CAVCHAT_WEBVIEW_SHOTS names a folder for pictures of the window (Windows and Linux), and
+ * server of the test's, which tells the server what it sees. Run with CAVCHAT_WEBVIEW_TEST=1 (and
+ * CAVCHAT_WINDOWS_WEBVIEW=1 on Windows);
+ * CAVCHAT_WEBVIEW_SHOTS names a folder for pictures of the window, and
  * CAVCHAT_WEBVIEW_INPUT=0 leaves out the clicks and the typing (a locked screen takes none).
  */
 class WebPageLiveTest {
@@ -241,8 +243,11 @@ class WebPageLiveTest {
             page = false
             waitFor("a page that leaves the screen stops") { !alive() }
             page = true
-            // the list keeps the line it showed at its top: the page is above it
-            SwingUtilities.invokeAndWait { runBlocking { list.scrollToItem(0) } }
+            // The list keeps the line at its top, with the page above it, until the page has its height.
+            waitFor("the list shows the page's place") {
+                SwingUtilities.invokeAndWait { runBlocking { list.scrollToItem(0) } }
+                list.layoutInfo.visibleItemsInfo.any { it.index == 0 && it.size > 0 }
+            }
             waitFor("and loads again when it comes back") { alive() }
         } finally {
             SwingUtilities.invokeAndWait { window.dispose() }
@@ -257,7 +262,7 @@ class WebPageLiveTest {
 }
 
 /** Clicks and types on [window]: through the system on Windows and Linux; as events of its own on macOS, which asks for a permission otherwise. */
-private class Screen(private val window: ComposeWindow) {
+internal class Screen(private val window: ComposeWindow) {
     private val mac = System.getProperty("os.name").startsWith("Mac")
     private val robot = if (mac) null else Robot().apply { autoDelay = 40 }
     private val scale get() = window.graphicsConfiguration.defaultTransform.scaleX
@@ -265,7 +270,17 @@ private class Screen(private val window: ComposeWindow) {
 
     fun pixels(points: Int): Int = (points * scale).toInt()
 
-    fun picture() = robot?.createScreenCapture(window.bounds)
+    /** Null on macOS when the terminal may not record the screen. */
+    fun picture(): BufferedImage? {
+        if (robot != null) return robot.createScreenCapture(window.bounds)
+        val file = File.createTempFile("window", ".png")
+        return try {
+            ProcessBuilder("screencapture", "-x", "-o", "-l", number().toString(), file.path).start().waitFor()
+            runCatching { ImageIO.read(file) }.getOrNull()
+        } finally {
+            file.delete()
+        }
+    }
 
     /** Makes the app the active one: a window behind others takes its first click as "come forward". */
     private fun activate() {
