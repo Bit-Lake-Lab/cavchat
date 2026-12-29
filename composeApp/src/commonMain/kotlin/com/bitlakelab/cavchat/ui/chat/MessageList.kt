@@ -359,7 +359,7 @@ private fun AssistantMessage(
             }
         }
         // a tool that works on a file says so in its result, with the file
-        val calls = m.toolCalls.filterNot { c -> actions.files != null && WorkspacePrompts.tools.any { it.name == c.name } }
+        val calls = m.toolCalls.filterNot { c -> actions.files != null && c.name in WorkspacePrompts.toolNames }
         if (calls.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 calls.forEach { ToolCallChip(it) }

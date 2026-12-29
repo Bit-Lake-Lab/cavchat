@@ -342,7 +342,7 @@ open class ChatViewModel(
         val offered = if (callsTools) (tools?.offered(asked?.text.orEmpty(), aboutFiles).orEmpty() + listOfNotNull(picked)).distinctBy { it.name } else emptyList()
         val withSkills = repo != null && tools != null && offered.isNotEmpty()
         repeat(MAX_TOOL_STEPS) {
-            val fileTools = if (callsTools && makesFiles && files?.hasFiles(conversationId) == true) WorkspacePrompts.tools else emptyList()
+            val fileTools = if (callsTools && makesFiles) files?.tools(conversationId).orEmpty() else emptyList()
             val system = listOfNotNull(
                 if (withSkills) tools!!.systemPrompt(offered, fileTools.map { it.name }) else null,
                 WorkspacePrompts.system.takeIf { makesFiles },
