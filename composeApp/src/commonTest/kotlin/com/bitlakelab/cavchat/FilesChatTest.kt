@@ -77,6 +77,34 @@ class FilesChatTest {
     private val page = "Here:\n\n```html index.html\n<h1>One</h1>\n```\n\nA page."
 
     @Test
+    fun aPageOpensByItselfHoweverFastItComes() = runTest {
+        val page = "<!DOCTYPE html>\n<html><body><h1>Clicks</h1></body></html>"
+        val hold = CompletableDeferred<Unit>()
+        val c = chat(
+            "chat",
+            Answer("```html index.html\n$page\n```"),
+            Answer("```html\n$page\n```"),
+            Answer("```html index.html\n$page\n```", hold = hold),
+        )
+        c.files.beside = true
+        // nothing draws here: what opens it is the answer
+        c.say("Make a web page that counts clicks")
+        assertEquals("index.html", c.files.panel.value?.path)
+        // the file's name is only known at the end
+        c.files.close()
+        c.say("Make a web page that counts clicks")
+        assertTrue(c.files.panel.value?.path?.endsWith(".html") == true, "${c.files.panel.value}")
+        // closed while it is written, it stays closed
+        c.files.close()
+        c.vm.send("Make a web page that counts clicks")
+        c.files.panel.first { it != null }
+        c.files.close()
+        hold.complete(Unit)
+        c.vm.busy.first { !it }
+        assertNull(c.files.panel.value)
+    }
+
+    @Test
     fun aModelWithoutToolsMakesAFileWhenAsked() = runTest {
         val c = chat("chat", Answer("Hello."), Answer(page), Answer(page.replace("One", "Two")))
         c.say("Say hello")
