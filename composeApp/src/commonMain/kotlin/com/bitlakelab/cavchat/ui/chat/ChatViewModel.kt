@@ -22,6 +22,8 @@ import com.bitlakelab.cavchat.feature.agent.AgentToolbox
 import com.bitlakelab.cavchat.feature.agent.Skill
 import com.bitlakelab.cavchat.feature.agent.SkillPrompts
 import com.bitlakelab.cavchat.feature.agent.SkillRepository
+import com.bitlakelab.cavchat.feature.agent.ToolResult
+import com.bitlakelab.cavchat.feature.chat.ToolCard
 import com.bitlakelab.cavchat.feature.chat.MessageRole
 import com.bitlakelab.cavchat.feature.chat.RunUpdate
 import com.bitlakelab.cavchat.feature.chat.doneWith
@@ -29,6 +31,8 @@ import com.bitlakelab.cavchat.feature.chat.newId
 import com.bitlakelab.cavchat.feature.chat.nowMs
 import com.bitlakelab.cavchat.feature.chat.run
 import com.bitlakelab.cavchat.feature.chat.titleFrom
+import com.bitlakelab.cavchat.feature.workspace.ChatFiles
+import com.bitlakelab.cavchat.feature.workspace.WorkspacePrompts
 import com.bitlakelab.cavchat.models.ModelHost
 import com.bitlakelab.cavchat.models.ModelManager
 import com.bitlakelab.cavchat.settings.Accelerator
@@ -79,6 +83,8 @@ open class ChatViewModel(
     /** The skills: models that call tools use the enabled ones; any model takes one picked with /. */
     val skills: SkillRepository? = null,
     private val toolbox: AgentToolbox? = null,
+    /** The files the models make in this chat; null: they make none. */
+    val files: ChatFiles? = null,
 ) : ViewModel(), LiveConversation {
     /** A model the launch named, else the default model, else the one picked last. */
     val host = ModelHost(
@@ -126,6 +132,7 @@ open class ChatViewModel(
         skills?.let { r -> viewModelScope.launch { runCatching { r.load() } } }
         refreshHistory()
         store.sessions.attach(this)
+        files?.let { f -> viewModelScope.launch { conversation.collect { f.show(it.taskId, it.id) } } }
         // the chat history asks this screen to open a conversation or start a new one
         viewModelScope.launch {
             store.sessions.requests.collect { pending ->
@@ -303,28 +310,56 @@ open class ChatViewModel(
         }
     }
 
+    /** Whether [entry] is told how to make files in this conversation (see [WorkspacePrompts.mayWantFile]). */
+    private fun makesFiles(entry: CatalogEntry): Boolean {
+        val f = files ?: return false
+        if (!settings.settings.value.createFiles || context(entry) < MIN_FILES_CONTEXT) return false
+        val c = _conversation.value
+        return f.hasFiles(c.id) || c.messages.any { it.role == MessageRole.User && WorkspacePrompts.mayWantFile(it.text) }
+    }
+
+    private fun context(entry: CatalogEntry): Int {
+        val most = files?.maxContext ?: ModelManager.MAX_CONTEXT
+        return (entry.defaults.maxContext ?: ModelManager.MAX_CONTEXT).coerceAtMost(most)
+    }
+
     /**
      * Produces the answer(s) to the conversation as it stands. A model that calls tools gets the
-     * enabled skills and runs the tool loop (load_skill, run_js, run_intent) for up to
-     * [MAX_TOOL_STEPS] steps; a skill picked with / comes with its instructions, for any model.
+     * enabled skills (load_skill, run_js, run_intent) and, once the chat has files, the tools to
+     * read and change them, and runs the tool loop for up to [MAX_TOOL_STEPS] steps; a skill
+     * picked with / comes with its instructions, for any model.
      */
     protected open suspend fun respond(entry: CatalogEntry) {
         val repo = skills
         val tools = toolbox
         val picked = _conversation.value.messages.lastOrNull { it.role == MessageRole.User }?.skill
             ?.let { name -> repo?.find(name) }
-        val withTools = repo != null && tools != null && entry.has(com.bitlakelab.cavchat.catalog.Capability.TOOLS) &&
-            (repo.enabledSkills.any(tools::runsHere) || picked != null)
-        if (!withTools) {
-            stream(entry, extraSystem = picked?.let { SkillPrompts.picked(it, tools = false) })
-            return
-        }
-        val system = listOfNotNull(tools!!.systemPrompt(), picked?.let { SkillPrompts.picked(it, tools = true) }).joinToString("\n\n")
+        val makesFiles = makesFiles(entry)
+        val callsTools = entry.has(Capability.TOOLS)
+        val withSkills = repo != null && tools != null && callsTools && (repo.enabledSkills.any(tools::runsHere) || picked != null)
+        val conversationId = _conversation.value.id
         repeat(MAX_TOOL_STEPS) {
-            val answer = stream(entry, tools = tools.specs, extraSystem = system) ?: return
+            val fileTools = if (callsTools && makesFiles && files?.hasFiles(conversationId) == true) WorkspacePrompts.tools else emptyList()
+            val system = listOfNotNull(
+                if (withSkills) tools!!.systemPrompt(fileTools.map { it.name }) else null,
+                WorkspacePrompts.system.takeIf { makesFiles },
+                WorkspacePrompts.TOOLS_NOTE.takeIf { fileTools.isNotEmpty() },
+                picked?.let { SkillPrompts.picked(it, tools = withSkills) },
+            ).joinToString("\n\n")
+            val answer = stream(entry, tools = (if (withSkills) tools!!.specs else emptyList()) + fileTools, extraSystem = system, makesFiles = makesFiles) ?: return
             if (answer.toolCalls.isEmpty()) return
             for (call in answer.toolCalls) {
-                val r = tools.call(call.name, call.argumentsJson)
+                val f = if (makesFiles) files?.tool(conversationId, call.name, call.argumentsJson) else null
+                if (f != null) {
+                    add(
+                        ChatMessageRecord(
+                            role = MessageRole.Tool, text = f.text, toolCallId = call.id, toolName = call.name,
+                            card = ToolCard(title = f.title), outputs = listOfNotNull(f.output),
+                        ),
+                    )
+                    continue
+                }
+                val r = tools?.call(call.name, call.argumentsJson) ?: ToolResult("""{"error":"no such tool"}""")
                 add(ChatMessageRecord(role = MessageRole.Tool, text = r.text, toolCallId = call.id, toolName = call.name, card = r.card))
             }
         }
@@ -345,14 +380,20 @@ open class ChatViewModel(
         onCpuIfGpuFails: Boolean = true,
         /** When the runtime will not load the model until it is converted again, convert it and answer again, once. */
         reconvertIfAsked: Boolean = true,
+        /** The files in the answer are saved, and there is room for a long one. */
+        makesFiles: Boolean = false,
     ): ChatMessageRecord? {
-        val config = settings.modelConfig(entry)
+        val config = settings.modelConfig(entry).let { c ->
+            // a page does not fit the default answer; a limit the user set stays
+            if (makesFiles && c.maxTokens == SettingsRepository.defaultConfig(entry).maxTokens) c.copy(maxTokens = maxOf(c.maxTokens, minOf(FILE_TOKENS, context(entry) / 2))) else c
+        }
         val system = listOf(config.systemPrompt.ifBlank { feature.defaultSystemPrompt }, extraSystem.orEmpty())
             .filter { it.isNotBlank() }.joinToString("\n\n")
         val c = _conversation.value
-        val history = if (lastTurnOnly) listOfNotNull(c.messages.lastOrNull { it.role == MessageRole.User }) else c.messages
+        val history = if (lastTurnOnly) listOfNotNull(c.messages.lastOrNull { it.role == MessageRole.User })
+            else ChatFiles.compact(c.messages, maxChars = context(entry) * 3 / 2)
         val messages = ChatRequests.messages(
-            history, system, store::read,
+            if (makesFiles) reminded(history) else history, system, store::read,
             images = support.supports(entry, Capability.IMAGE), audio = support.supports(entry, Capability.AUDIO),
         )
         val request = ChatRequests.request(
@@ -368,19 +409,23 @@ open class ChatViewModel(
                     is RunUpdate.Text -> current.copy(text = u.soFar)
                     is RunUpdate.Done -> current.doneWith(u)
                 }
+                if (makesFiles && u is RunUpdate.Text) files?.writing(c.id, u.soFar)
+                if (makesFiles && u is RunUpdate.Done) current = withFiles(current, c.id)
                 upsert(current, c.id)
             }
             return current
         } catch (e: CancellationException) {
+            if (makesFiles) current = withFiles(current, c.id)
             upsert(current.copy(finishReason = "cancelled"), c.id)
             throw e
         } catch (t: Throwable) {
+            files?.abandoned()
             if (reconvertIfAsked && manager.mustReconvert(entry, t)) {
                 // converted again from what is on the device (the screen shows its progress), then the answer again
                 _conversation.update { cv -> if (cv.id != c.id) cv else cv.copy(messages = cv.messages.filterNot { it.id == answer.id }) }
                 host.prepare()
                 val ready = host.readiness.first { it is ModelHost.Readiness.Ready || it is ModelHost.Readiness.Failed }
-                if (ready is ModelHost.Readiness.Ready) return stream(entry, tools, extraSystem, lastTurnOnly, onCpuIfGpuFails, reconvertIfAsked = false)
+                if (ready is ModelHost.Readiness.Ready) return stream(entry, tools, extraSystem, lastTurnOnly, onCpuIfGpuFails, reconvertIfAsked = false, makesFiles = makesFiles)
                 upsert(current.copy(error = (ready as ModelHost.Readiness.Failed).message), c.id)
                 return null
             }
@@ -389,7 +434,7 @@ open class ChatViewModel(
                 _conversation.update { cv -> if (cv.id != c.id) cv else cv.copy(messages = cv.messages.filterNot { it.id == answer.id }) }
                 host.prepare()
                 val ready = host.readiness.first { it is ModelHost.Readiness.Ready || it is ModelHost.Readiness.Failed }
-                if (ready is ModelHost.Readiness.Ready) return stream(entry, tools, extraSystem, lastTurnOnly, onCpuIfGpuFails = false, reconvertIfAsked = reconvertIfAsked)
+                if (ready is ModelHost.Readiness.Ready) return stream(entry, tools, extraSystem, lastTurnOnly, onCpuIfGpuFails = false, reconvertIfAsked = reconvertIfAsked, makesFiles = makesFiles)
                 upsert(current.copy(error = ModelManager.describe(t) + " — and on the CPU: " + (ready as ModelHost.Readiness.Failed).message), c.id)
                 return null
             }
@@ -407,6 +452,23 @@ open class ChatViewModel(
             }
             return null
         }
+    }
+
+    /** [history] with the last message saying how its file is written, when it asks for one ([WorkspacePrompts.reminder]). */
+    private fun reminded(history: List<ChatMessageRecord>): List<ChatMessageRecord> {
+        val i = history.lastIndex
+        val m = history.lastOrNull()?.takeIf { it.role == MessageRole.User } ?: return history
+        val note = WorkspacePrompts.reminder(m.text) ?: return history
+        return history.toMutableList().also { it[i] = m.copy(text = m.text + "\n\n($note)") }
+    }
+
+    /** [m] with the files its text holds saved; none when its conversation is no longer the one on screen. */
+    private fun withFiles(m: ChatMessageRecord, conversationId: String): ChatMessageRecord {
+        val f = files ?: return m
+        if (_conversation.value.id != conversationId) return m
+        val failed = mutableListOf<String>()
+        val made = f.written(conversationId, m.text) { failed += it }
+        return m.copy(outputs = made, error = m.error ?: failed.takeIf { it.isNotEmpty() }?.joinToString("\n"))
     }
 
     /** Puts [m] in the conversation; with [inConversation], only while that conversation is still the one on screen. */
@@ -476,6 +538,7 @@ open class ChatViewModel(
     }
 
     override fun onCleared() {
+        files?.stopServer()
         store.sessions.detach(this)
         super.onCleared()
     }
@@ -502,6 +565,12 @@ open class ChatViewModel(
 
     companion object {
         const val MAX_TOOL_STEPS = 6
+
+        /** The most tokens an answer with files may take, unless the user set another limit. */
+        const val FILE_TOKENS = 8192
+
+        /** Under this context a page and its instructions do not fit. */
+        const val MIN_FILES_CONTEXT = 4096
 
         /** How long `--cavchat-update=1` waits for the runtime to say the model has an update. */
         const val LAUNCH_UPDATE_WAIT_MS = 30_000L

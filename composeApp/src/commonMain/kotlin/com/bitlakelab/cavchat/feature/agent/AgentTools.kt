@@ -63,14 +63,16 @@ class AgentToolbox(
         ),
     )
 
-    fun systemPrompt(): String {
+    /** [others]: tools the chat gives besides these. */
+    fun systemPrompt(others: List<String> = emptyList()): String {
         val list = skills.enabledSkills.joinToString("\n") { "- ${it.name}: ${it.description}" }
+        val tools = (specs.map { it.name } + others).let { it.dropLast(1).joinToString(", ") + " and " + it.last() }
         return """
             You are a helpful assistant on this device that can use skills.
             Skills:
             $list
 
-            Skills are not tools: your only tools are load_skill, run_js and run_intent. When a request matches a skill, call load_skill with the skill's name first, then follow its instructions, which may ask you to call run_js (with the skill's name and its data) or run_intent. Answer directly when no skill fits. After a tool answers, reply to the user in plain language and keep it short.
+            Skills are not tools: your only tools are $tools. When a request matches a skill, call load_skill with the skill's name first, then follow its instructions, which may ask you to call run_js (with the skill's name and its data) or run_intent. Answer directly when no skill fits. After a tool answers, reply to the user in plain language and keep it short.
         """.trimIndent()
     }
 

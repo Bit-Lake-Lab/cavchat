@@ -27,6 +27,8 @@ object ChatFeatures {
             "Explain how a rainbow forms, in three sentences.",
             "Write a haiku about the sea at night.",
             "Give me five ideas for a weekend trip without a car.",
+            "Make a web page with a pomodoro timer.",
+            "Make an Excel file for a monthly budget, with totals.",
         ),
     )
 }

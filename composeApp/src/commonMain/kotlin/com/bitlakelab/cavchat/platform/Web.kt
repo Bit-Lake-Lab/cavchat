@@ -23,9 +23,13 @@ object NoJsEngine : JsEngine {
 /** Whether [WebPage] can show pages inline here. */
 expect val inlineWebViews: Boolean
 
-/** A web page inside the app (a skill's view, a map); where there is no web view, nothing. */
+/**
+ * A web page inside the app (a skill's view, a map, a page the model made); where there is no web
+ * view, nothing. With [stayOn], the page cannot leave the addresses that start with it: a link the
+ * user follows elsewhere opens in the browser.
+ */
 @Composable
-expect fun WebPage(url: String, modifier: Modifier = Modifier, iframe: Boolean = false)
+expect fun WebPage(url: String, modifier: Modifier = Modifier, iframe: Boolean = false, stayOn: String? = null)
 
 /** A page holding [url] in a full-size iframe, for pages that only render framed. */
 fun iframePage(url: String): String {

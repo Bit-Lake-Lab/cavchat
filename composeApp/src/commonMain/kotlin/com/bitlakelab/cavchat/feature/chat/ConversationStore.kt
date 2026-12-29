@@ -73,6 +73,9 @@ class ConversationStore(platform: Platform) {
         return path
     }
 
+    /** The folder of the conversation's files ([com.bitlakelab.cavchat.feature.workspace.Workspace]), deleted with it. */
+    fun workspaceDir(taskId: String, conversationId: String): String = Files.join(dir(taskId, conversationId), "workspace")
+
     fun read(path: String): ByteArray? = Files.readBytes(path)
 }
 

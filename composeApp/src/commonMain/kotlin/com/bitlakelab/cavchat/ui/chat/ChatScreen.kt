@@ -115,6 +115,7 @@ fun ChatScreen(
                 feature.title, onBack = onBack,
                 titleContent = { ModelPickerButton(vm.host) { picker = true } },
                 actions = {
+                    vm.files?.let { FilesButton(it) }
                     IconButton(onClick = vm::newChat, modifier = Modifier.testTag("chat-new")) { Icon(Icons.Outlined.AddComment, "New chat") }
                     ChatMenu(
                         hasModel = selected != null, hasMessages = conversation.messages.isNotEmpty(),
@@ -125,7 +126,9 @@ fun ChatScreen(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            ChatBody(vm, selected, conversation.messages, busy, readiness, onOpenModels = { picker = true }, onManageSkills = onManageSkills)
+            WithFilesPanel(vm, busy) {
+                ChatBody(vm, selected, conversation.messages, busy, readiness, onOpenModels = { picker = true }, onManageSkills = onManageSkills)
+            }
         }
     }
     if (picker) ModelPickerDialog(vm.host, onPick = vm::pickModel, onDismiss = { picker = false })
@@ -293,6 +296,7 @@ private fun ChatBody(
                         onSwitchToCpu = if (ready && entry != null && vm.picksDevice && entry.id !in gpuFailed && vm.config(entry).accelerator != Accelerator.Cpu) vm::switchToCpuAndRetry else null,
                         modelName = entry?.displayName,
                         onReport = reportAnswer,
+                        files = vm.files?.let { rememberFileActions(it) },
                     ),
                 )
                 !ready -> ModelGateStatus(vm.host, onOpenModels)

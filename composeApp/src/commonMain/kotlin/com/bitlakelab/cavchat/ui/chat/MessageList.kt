@@ -73,6 +73,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -106,6 +107,8 @@ import com.bitlakelab.cavchat.ui.common.EnterSendTextField
 import com.bitlakelab.cavchat.ui.common.LongTextMore
 import com.bitlakelab.cavchat.ui.common.rememberShownText
 import com.bitlakelab.cavchat.ui.common.touchFirst
+import com.bitlakelab.cavchat.feature.workspace.WorkspacePrompts
+import com.bitlakelab.cavchat.ui.markdown.LocalBlockActions
 import com.bitlakelab.cavchat.ui.markdown.MarkdownView
 import com.bitlakelab.cavchat.ui.theme.CodeStyle
 import kotlinx.coroutines.launch
@@ -127,6 +130,8 @@ class MessageActions(
     val modelName: String? = null,
     /** "Report this answer": opens the report form with the answer's text, for the user to send or not. */
     val onReport: ((String) -> Unit)? = null,
+    /** The files of the answers; null where there are none. */
+    val files: FileActions? = null,
 )
 
 /**
@@ -168,7 +173,8 @@ fun MessageList(
                                 m, streaming = busy && m.id == last?.id, isLastAnswer = m.id == lastAnswerId && !busy,
                                 actions, touch, extra,
                             )
-                            MessageRole.Tool -> ToolMessage(m, readMedia)
+                            MessageRole.Tool ->
+                                if (actions.files != null && m.outputs.isNotEmpty()) FileToolMessage(m, actions.files) else ToolMessage(m, readMedia)
                             MessageRole.Info -> InfoMessage(m.text)
                         }
                     }
@@ -342,15 +348,21 @@ private fun AssistantMessage(
         m.reasoning?.takeIf { it.isNotBlank() }?.let { ThinkingSection(m.id, it) }
         when {
             m.text.isEmpty() && streaming && m.toolCalls.isEmpty() -> TypingDots()
+            m.text.isNotEmpty() && actions.files != null && (m.outputs.isNotEmpty() || (streaming && actions.files.writing)) ->
+                AnswerWithFiles(m, streaming, actions.files)
             m.text.isNotEmpty() -> {
                 val shown = rememberShownText(m.text)
-                SelectionContainer { MarkdownView(shown, Modifier.fillMaxWidth(), streaming = streaming && shown.length == m.text.length) }
+                CompositionLocalProvider(LocalBlockActions provides actions.files?.blocks.takeIf { !streaming }) {
+                    SelectionContainer { MarkdownView(shown, Modifier.fillMaxWidth(), streaming = streaming && shown.length == m.text.length) }
+                }
                 LongTextMore(m.text)
             }
         }
-        if (m.toolCalls.isNotEmpty()) {
+        // a tool that works on a file says so in its result, with the file
+        val calls = m.toolCalls.filterNot { c -> actions.files != null && WorkspacePrompts.tools.any { it.name == c.name } }
+        if (calls.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                m.toolCalls.forEach { ToolCallChip(it) }
+                calls.forEach { ToolCallChip(it) }
             }
         }
         m.error?.let { e ->

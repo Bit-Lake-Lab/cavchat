@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
@@ -70,7 +71,7 @@ actual val inlineWebViews: Boolean = true
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-actual fun WebPage(url: String, modifier: Modifier, iframe: Boolean) {
+actual fun WebPage(url: String, modifier: Modifier, iframe: Boolean, stayOn: String?) {
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
@@ -78,11 +79,21 @@ actual fun WebPage(url: String, modifier: Modifier, iframe: Boolean) {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 @Suppress("DEPRECATION")
-                settings.allowFileAccess = true
-                webViewClient = WebViewClient()
+                settings.allowFileAccess = stayOn == null
+                webViewClient = if (stayOn == null) WebViewClient() else object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                        val to = request.url.toString()
+                        if (to.startsWith(stayOn)) return false
+                        if (request.hasGesture() && request.url.scheme in setOf("http", "https")) AndroidActions(view.context).openUrl(to)
+                        return true
+                    }
+                }
                 if (iframe) loadDataWithBaseURL("https://localhost/", iframePage(url), "text/html", "utf-8", null) else loadUrl(url)
+                tag = url
             }
         },
+        update = { web -> if (!iframe && web.tag != url) { web.tag = url; web.loadUrl(url) } },
+        onRelease = { it.destroy() },
     )
 }
 

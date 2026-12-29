@@ -238,7 +238,13 @@ val appModule = module {
     }
     viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get(), get(), getOrNull()) }
     viewModel { com.bitlakelab.cavchat.ui.settings.SkillsViewModel(get(), get()) }
-    viewModel { p -> ChatViewModel(p.get(), p.getOrNull(), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { p -> 
+        ChatViewModel(
+            p.get(), p.getOrNull(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            // the desktop's runtime gives a model more context than phones have memory for
+            com.bitlakelab.cavchat.feature.workspace.ChatFiles(get(), if (get<Platform>().os == com.bitlakelab.cavchat.platform.Os.Desktop) 32_768 else ModelManager.MAX_CONTEXT),
+        )
+    }
 }
 
 /** The device's language as a BCP 47 tag ("es-ES"), as the system reports it now. */

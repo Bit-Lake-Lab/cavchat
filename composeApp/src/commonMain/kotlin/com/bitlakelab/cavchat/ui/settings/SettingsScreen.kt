@@ -92,6 +92,14 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit, onOpenSkills: () -
             SkillsRow(vm, onOpenSkills)
 
             Divider()
+            SectionHeader("Files")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Let models create files", modifier = Modifier.weight(1f))
+                Switch(checked = s.createFiles, onCheckedChange = { v -> vm.update { it.copy(createFiles = v) } }, modifier = Modifier.testTag("settings-create-files"))
+            }
+            Note("Web pages, spreadsheets, documents and code, kept with the chat on this device. Pages run beside the chat, without internet unless you allow it.")
+
+            Divider()
             SectionHeader("Voice")
             SpeechSettings(vm, s)
             Row(verticalAlignment = Alignment.CenterVertically) {
