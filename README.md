@@ -146,8 +146,7 @@ microphone). The binaries the app checks against their pins before it runs them 
 cavchat-p2p, cav-esp32) are signed before they are pinned, since signing changes their bytes: the
 darwin-arm64 entries of `mesh.json`, `p2p.json` and `esp32.json` name `darwin-arm64-devid/`, a
 signed copy of the dist's `darwin-arm64/` binary, which stays as published (CavCode pins those
-bytes). CAVS Mesh 0.14.0 is pinned as published, unsigned: before the next macOS release, sign its
-copy as below and pin that, or notarization refuses the app. The build's signing does not sign them again, and the build fails if packaging changes a
+bytes). The build's signing does not sign them again, and the build fails if packaging changes a
 pinned binary. When an engine is bumped, sign its copy and pin the copy's file, sha256 and size:
 
 ```sh
