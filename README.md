@@ -236,8 +236,8 @@ adb -s <device> shell "am start -a android.intent.action.VIEW -d 'cavchat://open
 ### SDK modes
 
 `gradle.properties` `cavchat.sdk` says where the cavs-kmp SDK comes from (override with `-Pcavchat.sdk=…`).
-The default is `maven`: `com.bitlakelab:cav-runtime:0.2.3` (CAVS Mesh
-0.11.0, c316309: models from the backend's catalog, downloaded from their publishers and converted
+The default is `maven`: `com.bitlakelab:cav-runtime:0.2.4` (CAVS Mesh
+0.13.0, c7aa4f3: models from the backend's catalog, downloaded from their publishers and converted
 on the device, an installed model loaded at its version until the app asks for an update, an
 update fetching only what the device lacks (the catalog's index) and saying how much beforehand
 (`update_bytes`), one install of a model at a time, the runtime's features and what a catalog
@@ -287,9 +287,9 @@ is downloaded or removed for both, and each app shows the other's downloads as t
 - The packaged app carries the binary for its OS, pinned in `composeApp/mesh.json`; the build
   (`prepareMeshBinary`) takes it from `-Pcavchat.mesh.dist` (default
   `/Volumes/Data/cavcode-dist/mesh`, `<commit>/<file>` as pinned), checks its sha256 and puts it
-  in the app's resources (pinned now: CAVS Mesh 0.11.0, `c316309`, importer 2, features `sources`,
+  in the app's resources (pinned now: CAVS Mesh 0.13.0, `c7aa4f3`, importer 2, features `sources`,
   `range-install`, `ollama-tensors`, `ollama-quant`, `repetition-penalty`, `reasoning-budget`, `delta-v2`,
-  `structured-output`). `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a
+  `structured-output`, `parallel-answers`). `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a
   binary (and `CAVCHAT_MESH_API` to its API level).
 - Tools › ESP32 carries `cav-esp32`, the firmware it installs and the ESP32 models, pinned in
   `composeApp/esp32.json`; the build (`prepareEsp32Desktop`) takes them from
