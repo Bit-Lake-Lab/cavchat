@@ -1,0 +1,3 @@
+Updated model engine.
+Adding a model that is converted on your device takes less time.
+A download that fails can be started again right away.

@@ -1,0 +1,3 @@
+Motor de modelos actualizado.
+Añadir un modelo que se convierte en tu dispositivo tarda menos.
+Una descarga que falla se puede volver a empezar al momento.
