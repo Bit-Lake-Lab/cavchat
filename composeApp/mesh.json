@@ -16,9 +16,9 @@
   ],
   "targets": {
     "darwin-arm64": {
-      "file": "darwin-arm64/cavs-mesh",
-      "sha256": "418ce2d14d0a8b07612da4fa5a55166570795549bacef5b9d4336a367c185507",
-      "size": 69736208
+      "file": "darwin-arm64-devid/cavs-mesh",
+      "sha256": "7443f224271aad976dd07cea8ac1808e0fdc3e5399087a7fe9bce2f758a23036",
+      "size": 69349072
     },
     "darwin-x64": {
       "file": "darwin-x64/cavs-mesh",
