@@ -40,6 +40,16 @@ interface MeshClient : AutoCloseable {
      */
     suspend fun hubCatalog(): String? = null
 
+    /**
+     * Reads what a link holds and says whether this runtime runs it, downloading nothing
+     * ([RuntimeInfo.links]). A link that cannot be read is an error ([LinkErrors]).
+     */
+    suspend fun resolveLink(ask: LinkAsk): LinkReport =
+        throw com.bitlakelab.cavs.mesh.CavsMeshException(InstallErrors.UNSUPPORTED, "this model runtime does not install from links")
+
+    /** The entry of installed [model] when it came from a link, as the runtime last listed it; null when it did not say so. */
+    fun linkedEntry(model: String): com.bitlakelab.cavchat.catalog.CatalogEntry? = null
+
     /** What this runtime can do ([RuntimeInfo]); nothing beyond the basics when it does not say. */
     suspend fun runtimeInfo(): RuntimeInfo = RuntimeInfo()
 
@@ -86,9 +96,13 @@ data class RuntimeInfo(val features: Set<String> = emptySet(), val importer: Int
     /** Catalog v5: models downloaded from their publishers and converted on the device. */
     val sources: Boolean get() = SOURCES in features
 
+    /** Models installed from a link the user pastes. */
+    val links: Boolean get() = LINKS in features
+
     companion object {
         const val SOURCES = "sources"
         const val RANGE_INSTALL = "range-install"
+        const val LINKS = "links"
     }
 }
 
@@ -102,6 +116,9 @@ object EnsureArgs {
      * converted copy is older than its catalog entry's `importer_min` (the runtime's `reconvert`).
      */
     const val RECONVERT = "cavchat.reconvert"
+
+    /** Install the model from this link ([LinkAsk.json] as text) rather than from the catalog. */
+    const val LINK = "cavchat.link"
 }
 
 /** What [SdkMeshClient] uses of the SDK's `CavsMesh` (an interface, so tests can stand in for it). */
@@ -247,7 +264,7 @@ class SdkMeshClient(
         }
         val keepsVersion = asked || again == 0L
         emitAll(
-            mesh.ensure(ref(model), options.copy(engineArgs = options.engineArgs - EnsureArgs.UPDATE - EnsureArgs.RECONVERT, update = update))
+            mesh.ensure(ref(model), options.copy(engineArgs = options.engineArgs - EnsureArgs.UPDATE - EnsureArgs.RECONVERT - EnsureArgs.LINK, update = update))
                 .reported(model, local, update, keepsVersion),
         )
     }

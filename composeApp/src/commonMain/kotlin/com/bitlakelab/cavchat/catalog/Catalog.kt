@@ -114,6 +114,11 @@ data class CatalogEntry(
      * it can only be removed.
      */
     val leftover: Boolean = false,
+    /**
+     * Added from a link the user pasted, not from a catalog: what the runtime is asked for to
+     * install it. Made by the app ([com.bitlakelab.cavchat.engine.LinkReport]).
+     */
+    val link: LinkSource? = null,
 ) {
     fun supports(task: String): Boolean = task in tasks
     /** Whether the model has [capability]; also accepts the names Gallery's allowlist uses. */
@@ -143,6 +148,7 @@ data class CatalogEntry(
 
     /** The publisher the bytes come from first, as people know it ("Ollama"); null for our hub. */
     val sourceName: String? get() = sources.firstNotNullOfOrNull(ModelSource::displayName)
+        ?: link?.url?.substringAfter("://", "")?.substringBefore('/')?.takeIf { it.isNotEmpty() }
 
     /** The version the runtime installs it at, as the runtime names versions (`v2`); null when unknown. */
     val wantedVersion: String?
@@ -162,6 +168,10 @@ data class CatalogEntry(
         val SERVED_STATUSES = READY_STATUSES + setOf("runtime-pending", "stored")
     }
 }
+
+/** Where a model added from a link comes from: the link, its file when one was chosen, the repository and its page. */
+@Serializable
+data class LinkSource(val url: String, val file: String? = null, val repo: String? = null, val page: String? = null)
 
 @Serializable
 data class ModelDefaults(
@@ -209,11 +219,13 @@ object ModelSource {
     const val OLLAMA = "ollama"
     const val HUGGING_FACE = "hf"
     const val CAVSDB = "cavsdb"
+    const val GITHUB = "github"
 
     /** The publisher a kind names, as people know it; null for our own hub. */
     fun displayName(kind: String): String? = when (kind) {
         OLLAMA -> "Ollama"
         HUGGING_FACE -> "Hugging Face"
+        GITHUB -> "GitHub"
         else -> null
     }
 }

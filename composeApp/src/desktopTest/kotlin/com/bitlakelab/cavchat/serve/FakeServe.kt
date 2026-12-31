@@ -42,6 +42,9 @@ class FakeServe(
     /** Licence texts by model id (`GET /v1/models/{id}/license`, a serve with model sources). */
     @Volatile var licenses: Map<String, String> = emptyMap()
 
+    /** What `POST /v1/models/resolve` answers. */
+    @Volatile var resolved: Pair<Int, String> = 404 to """{"error":{"message":"no route","code":"not_found"}}"""
+
     private val eventQueues = CopyOnWriteArrayList<LinkedBlockingQueue<String>>()
     @Volatile var eventSnapshot: List<Pair<String, String>> = listOf(
         "installed" to """{"models":[]}""",
@@ -100,6 +103,7 @@ class FakeServe(
                 licenses[id]?.let { text(ex, 200, it) }
                     ?: text(ex, 404, """{"error":{"message":"no licence","type":"invalid_request_error","code":"not_found"}}""")
             }
+            path == "/v1/models/resolve" -> text(ex, resolved.first, resolved.second)
             path == "/v1/models/pull" -> sse(ex) { send ->
                 pullEvents.forEach { (n, d) -> if (pullStepMs > 0) Thread.sleep(pullStepMs); send("event: $n\ndata: $d\n\n") }
             }
