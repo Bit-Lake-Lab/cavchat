@@ -14,6 +14,8 @@ import com.bitlakelab.cavchat.engine.EnsureArgs
 import com.bitlakelab.cavchat.engine.InstallErrors
 import com.bitlakelab.cavchat.engine.InstallFailure
 import com.bitlakelab.cavchat.engine.InstallPhase
+import com.bitlakelab.cavchat.engine.LinkAsk
+import com.bitlakelab.cavchat.engine.LinkReport
 import com.bitlakelab.cavchat.engine.RuntimeEvent
 import com.bitlakelab.cavchat.engine.RuntimeInfo
 import com.bitlakelab.cavchat.engine.meshCode
@@ -230,6 +232,7 @@ class ModelManager(
             is RuntimeEvent.Installed -> {
                 _connected.value = true
                 apply(ev.models)
+                forgetLinks()
             }
             is RuntimeEvent.Pull -> {
                 val e = entryFor(ev.model) ?: return
@@ -282,9 +285,10 @@ class ModelManager(
             throw e
         } catch (_: Throwable) {
             // the runtime cannot say now: keep what it said last, if it said anything
-            lastInstalled?.values?.toList() ?: emptyList()
+            return apply(lastInstalled?.values?.toList() ?: emptyList())
         }
         apply(installed)
+        forgetLinks()
     }
 
     /**
@@ -292,6 +296,7 @@ class ModelManager(
      * names first becomes an entry of its own ([Leftovers]), to be removed.
      */
     private fun apply(installed: List<InstalledModel>) {
+        catalog.linkedOnDevice(installed.mapNotNull { engines.client.linkedEntry(it.model) })
         catalog.leftOnDevice(Leftovers.of(catalog.catalog.value, installed, engines.client::installedName))
         val byName = installed.associateBy { CatalogRepository.modelName(it.model) }
         lastInstalled = byName
@@ -308,6 +313,27 @@ class ModelManager(
                 }
             }
         }
+    }
+
+    /**
+     * Forgets the models added from a link that are neither on the device nor on their way: one
+     * removed (here or in CavCode), or whose install was cancelled. A failed one stays while the
+     * app is open, to be tried again.
+     */
+    private fun forgetLinks() {
+        val pending = settings.settings.value.pendingInstalls
+        catalog.keepLinked { id -> statusOf(id) != ModelStatus.NotInstalled || id in pending || jobs[id]?.isActive == true }
+    }
+
+    /** Reads what a link holds, downloading nothing ([LinkReport]). */
+    suspend fun resolveLink(ask: LinkAsk): LinkReport = engines.client.resolveLink(ask)
+
+    /** Lists the model of a link and installs it, as the ones of the catalog. */
+    fun addFromLink(entry: CatalogEntry) {
+        // pending first: what is neither installed nor pending is forgotten
+        setPending(entry.id, true)
+        catalog.addLinked(entry)
+        download(entry)
     }
 
     fun fit(entry: CatalogEntry): DeviceFit.Result = DeviceFit.check(entry, platform.totalRamBytes)
@@ -340,6 +366,7 @@ class ModelManager(
             },
             threads = settings.settings.value.threads.takeIf { it > 0 },
             context = entry.defaults.maxContext?.coerceAtMost(MAX_CONTEXT),
+            engineArgs = entry.link?.let { mapOf(EnsureArgs.LINK to LinkAsk(it.url, it.file).json().toString()) }.orEmpty(),
         )
     }
 
@@ -366,6 +393,7 @@ class ModelManager(
                 set(entry.id, failed(InstallErrors.describe(t, entry), code))
             } finally {
                 jobs.remove(entry.id)
+                if (entry.link != null) forgetLinks()
             }
         }
     }

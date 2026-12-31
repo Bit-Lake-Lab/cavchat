@@ -121,6 +121,28 @@ class CatalogRepository(
         recompute()
     }
 
+    private val linkedHere = MutableStateFlow<List<CatalogEntry>>(emptyList())
+
+    /** The installed models the runtime says came from a link, whichever app added them. */
+    fun linkedOnDevice(entries: List<CatalogEntry>) {
+        if (linkedHere.value == entries) return
+        linkedHere.value = entries
+        recompute()
+    }
+
+    /** Lists a model added from a link here, before it is installed. */
+    fun addLinked(entry: CatalogEntry) {
+        settings.update { s -> s.copy(linkedModels = s.linkedModels.filter { it.id != entry.id } + entry) }
+        recompute()
+    }
+
+    /** Forgets the models added from a link here that [keep] does not hold: removed, or never installed. */
+    fun keepLinked(keep: (String) -> Boolean) {
+        if (settings.settings.value.linkedModels.all { keep(it.id) }) return
+        settings.update { s -> s.copy(linkedModels = s.linkedModels.filter { keep(it.id) }) }
+        recompute()
+    }
+
     init {
         scope.launch { settings.settings.collect { recompute() } }
     }
@@ -128,7 +150,12 @@ class CatalogRepository(
     private fun recompute() {
         val c = base.value
         val imported = settings.settings.value.importedModels.filter { i -> c.models.none { it.id == i.id } }.map { it.normalized() }
-        val listed = c.models + imported
+        val named = c.models + imported
+        // what the runtime lists of an installed model, with what only the link's check said (its licence)
+        val mine = settings.settings.value.linkedModels.associateBy { it.id }
+        val linked = linkedHere.value.map { l -> mine[l.id]?.let { l.copy(license = it.license) } ?: l }
+        val pending = mine.values.filter { m -> linked.none { it.id == m.id } }
+        val listed = named + (linked + pending).filter { l -> named.none { it.id == l.id } }
         _catalog.value = c.copy(models = listed + leftovers.value.filter { l -> listed.none { it.id == l.id } })
     }
 

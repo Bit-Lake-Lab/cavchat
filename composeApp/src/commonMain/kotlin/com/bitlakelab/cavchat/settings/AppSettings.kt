@@ -49,6 +49,8 @@ data class AppSettings(
     val acceptedLicenses: Set<String> = emptySet(),
     val modelConfigs: Map<String, ModelConfig> = emptyMap(),
     val importedModels: List<CatalogEntry> = emptyList(),
+    /** The models added from a link here, while they are installed or being installed. */
+    val linkedModels: List<CatalogEntry> = emptyList(),
     /** Speech: "system" uses the platform's engines; otherwise a catalog model id. */
     val asrEngine: String = "system",
     val ttsEngine: String = "system",

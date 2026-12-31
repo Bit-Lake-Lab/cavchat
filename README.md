@@ -146,7 +146,8 @@ microphone). The binaries the app checks against their pins before it runs them 
 cavchat-p2p, cav-esp32) are signed before they are pinned, since signing changes their bytes: the
 darwin-arm64 entries of `mesh.json`, `p2p.json` and `esp32.json` name `darwin-arm64-devid/`, a
 signed copy of the dist's `darwin-arm64/` binary, which stays as published (CavCode pins those
-bytes). The build's signing does not sign them again, and the build fails if packaging changes a
+bytes). CAVS Mesh 0.14.0 is pinned as published, unsigned: before the next macOS release, sign its
+copy as below and pin that, or notarization refuses the app. The build's signing does not sign them again, and the build fails if packaging changes a
 pinned binary. When an engine is bumped, sign its copy and pin the copy's file, sha256 and size:
 
 ```sh
@@ -287,10 +288,17 @@ is downloaded or removed for both, and each app shows the other's downloads as t
 - The packaged app carries the binary for its OS, pinned in `composeApp/mesh.json`; the build
   (`prepareMeshBinary`) takes it from `-Pcavchat.mesh.dist` (default
   `/Volumes/Data/cavcode-dist/mesh`, `<commit>/<file>` as pinned), checks its sha256 and puts it
-  in the app's resources (pinned now: CAVS Mesh 0.13.0, `c7aa4f3`, importer 2, features `sources`,
+  in the app's resources (pinned now: CAVS Mesh 0.14.0, `9429acd`, importer 2, features `sources`,
   `range-install`, `ollama-tensors`, `ollama-quant`, `repetition-penalty`, `reasoning-budget`, `delta-v2`,
-  `structured-output`, `parallel-answers`). `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a
+  `structured-output`, `parallel-answers`, `links`). `gradle run` has no resources: set `CAVCHAT_MESH_BIN` to a
   binary (and `CAVCHAT_MESH_API` to its API level).
+- **Models from a link**: Models › Add from a link takes a model's page on GitHub, Hugging Face or
+  Ollama, or the address of a file. serve checks it first (`POST /v1/models/resolve`, downloading
+  nothing): a model it cannot run is refused with the reason, a link with several models asks
+  which one, and only Install downloads and converts it. From then on it is a model like the
+  others, in CavCode too. It shows when the runtime's features include `links` (0.14.0); the
+  phones' SDK does not have it yet. `ServeLinksTest` checks a real link with `CAVCHAT_MESH_BIN` and
+  `CAVCHAT_TEST_LINK=<url>`.
 - Tools › ESP32 carries `cav-esp32`, the firmware it installs and the ESP32 models, pinned in
   `composeApp/esp32.json`; the build (`prepareEsp32Desktop`) takes them from
   `-Pcavchat.esp32.dist` (default `/Volumes/Data/cavcode-dist/esp32`, `<commit>/<file>`) and

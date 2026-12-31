@@ -57,6 +57,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import com.bitlakelab.cavchat.catalog.CatalogEntry
+import com.bitlakelab.cavchat.engine.LinkAsk
+import com.bitlakelab.cavchat.engine.LinkReport
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -178,6 +181,17 @@ class ServeMeshClient(
         withVersion.toString()
     }
 
+    /** `POST /v1/models/resolve`: it reads the page and the files' headers over the network, so it may take a while. */
+    override suspend fun resolveLink(ask: LinkAsk): LinkReport = call { e ->
+        val r = http.post("${e.url}/v1/models/resolve") {
+            auth(e)
+            timeout { requestTimeoutMillis = 120_000; socketTimeoutMillis = 120_000 }
+            contentType(ContentType.Application.Json)
+            setBody(ask.json().toString())
+        }.ok()
+        LinkReport.parse(r.bodyAsText())
+    }
+
     override suspend fun catalog(): List<RemoteModel> {
         val o = Json.parseToJsonElement(hubCatalog()) as JsonObject
         return (o["models"] as? JsonArray).orEmpty().mapNotNull { m ->
@@ -204,7 +218,7 @@ class ServeMeshClient(
 
     private suspend fun installedOn(e: ServeEndpoint): List<InstalledModel> {
         val listed = (json(e, "/v1/models")["data"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-        names = listed.mapNotNull { o -> o.str("id")?.let { id -> o.str("name")?.let { id to it } } }.toMap()
+        remember(listed)
         return listed.mapNotNull(::installedOf)
     }
 
@@ -212,7 +226,17 @@ class ServeMeshClient(
     @Volatile
     private var names: Map<String, String> = emptyMap()
 
+    /** The installed models that came from a link, by id, as serve listed them last. */
+    @Volatile
+    private var linked: Map<String, CatalogEntry> = emptyMap()
+
+    private fun remember(listed: List<JsonObject>) {
+        names = listed.mapNotNull { o -> o.str("id")?.let { id -> o.str("name")?.let { id to it } } }.toMap()
+        linked = listed.mapNotNull(LinkReport::installedEntry).associateBy { it.id }
+    }
+
     override fun installedName(model: String): String? = names[model]
+    override fun linkedEntry(model: String): CatalogEntry? = linked[model]
 
     private fun installedOf(o: JsonObject): InstalledModel? {
         val id = o.str("id") ?: return null
@@ -235,6 +259,7 @@ class ServeMeshClient(
                 return@channelFlow
             }
         }
+        val link = options.engineArgs[EnsureArgs.LINK]?.let(::parse)
         var ended = false
         var version: String? = null
         var bytes = 0L
@@ -242,7 +267,7 @@ class ServeMeshClient(
             http.preparePost("${e.url}/v1/models/pull") {
                 auth(e); long()
                 contentType(ContentType.Application.Json)
-                setBody(buildJsonObject { put("model", model); if (reconvert) put("reconvert", true) }.toString())
+                setBody(buildJsonObject { link?.forEach { (k, v) -> put(k, v) }; put("model", model); if (reconvert) put("reconvert", true) }.toString())
             }.execute { r ->
                 r.ok()
                 readSse(r.bodyAsChannel()) { ev ->
@@ -416,7 +441,10 @@ class ServeMeshClient(
     internal fun event(ev: SseEvent): RuntimeEvent? {
         val o = parse(ev.data)
         return when (ev.event) {
-            "installed" -> RuntimeEvent.Installed((o["models"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::installedOf) })
+            "installed" -> (o["models"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.let { listed ->
+                remember(listed)
+                RuntimeEvent.Installed(listed.mapNotNull(::installedOf))
+            }
             "pull" -> RuntimeEvent.Pull(o.str("model") ?: return null, phase(o.str("phase")), o.long("bytes_done") ?: 0L, o.long("bytes_total") ?: 0L)
             "pull_done" -> RuntimeEvent.PullDone(o.str("model") ?: return null, o.str("version"))
             "pull_error" -> installFailure(o).let { f ->

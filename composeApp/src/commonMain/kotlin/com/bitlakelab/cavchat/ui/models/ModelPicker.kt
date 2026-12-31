@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Star
@@ -150,6 +151,7 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
     var filters by remember { mutableStateOf(emptySet<ModelTrait>()) }
     var removing by remember { mutableStateOf<CatalogEntry?>(null) }
     var licenseFor by remember { mutableStateOf<CatalogEntry?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     val runtime by manager.runtime.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val startDownload by rememberUpdatedState(rememberDownloadFlow(downloadStarter(manager)))
@@ -234,6 +236,13 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        if (runtime.links) {
+                            TextButton(onClick = { adding = true }, modifier = Modifier.testTag("add-model")) {
+                                Icon(Icons.Outlined.Link, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Add from a link")
+                            }
+                        }
                         IconButton(onClick = onDismiss, modifier = Modifier.testTag("model-picker-close")) { Icon(Icons.Outlined.Close, "Close") }
                     }
                     engine.failure?.let { why ->
@@ -311,6 +320,8 @@ fun ModelPickerDialog(host: ModelHost, onPick: (String) -> Unit, onDismiss: () -
             }
         }
     }
+
+    if (adding) AddModelDialog(manager, onUse = actions::use, onDismiss = { adding = false })
 
     licenseFor?.let { e -> LicenseDialog(e, manager::licenseText) { licenseFor = null } }
 

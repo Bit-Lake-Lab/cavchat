@@ -146,12 +146,12 @@ object InstallErrors {
                 "Could not reach $from. Check the connection and try again: the download goes on from where it stopped.",
                 Action.Retry,
             )
-            SOURCE_GONE -> Problem(
+            SOURCE_GONE -> if (entry?.link != null) Problem("${from.replaceFirstChar { it.uppercase() }} no longer has this model.", Action.None) else Problem(
                 "${from.replaceFirstChar { it.uppercase() }} no longer has this version of the model. It comes back once the catalog points at a new one.",
                 Action.None,
             )
             DIGEST, "integrity_error" -> Problem(
-                "The download did not match the catalog, so it was deleted. Try again.",
+                "The download did not match ${if (entry?.link != null) "what its publisher names" else "the catalog"}, so it was deleted. Try again.",
                 Action.Retry,
             )
             CONVERT_MISMATCH -> Problem(
