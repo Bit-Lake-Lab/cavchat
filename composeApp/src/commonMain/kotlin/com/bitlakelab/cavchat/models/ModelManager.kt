@@ -20,6 +20,7 @@ import com.bitlakelab.cavchat.engine.RuntimeEvent
 import com.bitlakelab.cavchat.engine.RuntimeInfo
 import com.bitlakelab.cavchat.engine.meshCode
 import com.bitlakelab.cavs.mesh.InstalledModel
+import com.bitlakelab.cavchat.platform.Os
 import com.bitlakelab.cavchat.platform.Platform
 import com.bitlakelab.cavchat.settings.Accelerator
 import com.bitlakelab.cavchat.settings.SettingsRepository
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -46,6 +48,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 sealed interface ModelStatus {
     data object NotInstalled : ModelStatus
@@ -255,7 +259,8 @@ class ModelManager(
                 if (jobs[e.id]?.isActive == true) return
                 if (statusOf(e.id) is ModelStatus.Downloading) {
                     val code = InstallErrors.codeOf(ev.code, ev.message)
-                    set(e.id, if (ev.code == "cancelled") ModelStatus.NotInstalled else failed(
+                    // a load that was stopped: the model is still installed, as the refresh below says
+                    if (ev.code != "cancelled" || lastInstalled?.containsKey(CatalogRepository.modelName(e.model)) != true) set(e.id, if (ev.code == "cancelled") ModelStatus.NotInstalled else failed(
                         InstallErrors.describe(code, ev.message, e, ev.bytesNeeded, ev.bytesFree, ev.reason), code,
                     ))
                 }
@@ -362,6 +367,10 @@ class ModelManager(
                 config.accelerator == Accelerator.Cpu -> Device.Cpu
                 entry.id in _gpuFailed.value -> Device.Cpu
                 config.accelerator == Accelerator.Gpu -> Device.Gpu
+                // On auto the runtime loads the whole model on the GPU to see which one it is, and
+                // drops it for the CPU on every phone's (only Metal and discrete GPUs outrun it):
+                // the weights twice in memory, which a large model does not survive.
+                platform.os == Os.Android -> Device.Cpu
                 else -> Device.Auto
             },
             threads = settings.settings.value.threads.takeIf { it > 0 },
@@ -464,12 +473,27 @@ class ModelManager(
      */
     fun prepare(entry: CatalogEntry, options: EnsureOptions = ensureOptions(entry)): Flow<EnsureEvent> = flow {
         val options = reconverting(entry, withinRuntime(entry, options))
-        flight(entry.id).withLock {
-            // an ensure starts by resolving, and says `load` before it loads
-            var phase = InstallPhase.RESOLVE
+        makeRoom(entry)
+        asking.update { it + (entry.id to (it[entry.id] ?: 0) + 1) }
+        try {
+            flight(entry.id).withLock { emitAll(ensureOnce(entry, options)) }
+        } finally {
+            asking.update { it + (entry.id to (it[entry.id] ?: 1) - 1) }
+        }
+    }
+
+    /** The [ensure] of [prepare], with what it does when it fails or is stopped. */
+    private fun ensureOnce(entry: CatalogEntry, options: EnsureOptions): Flow<EnsureEvent> = flow {
+        val wasLoaded = isLoaded(entry.id)
+        // an ensure starts by resolving, and says `load` before it loads
+        var phase = InstallPhase.RESOLVE
+        try {
             emitAll(
                 ensure(entry, options)
-                    .onEach { if (it is EnsureEvent.Progress) phase = InstallPhase.normalize(it.phase) }
+                    .onEach {
+                        if (it is EnsureEvent.Progress) phase = InstallPhase.normalize(it.phase)
+                        if (phase == InstallPhase.LOAD) loads.update { l -> l + entry.id }
+                    }
                     .catch { t ->
                         if (EnsureArgs.RECONVERT !in options.engineArgs && mustReconvert(entry, t)) {
                             emitAll(ensure(entry, options.copy(engineArgs = options.engineArgs + (EnsureArgs.RECONVERT to "1"))))
@@ -480,7 +504,38 @@ class ModelManager(
                         emitAll(ensure(entry, options.copy(device = Device.Cpu)))
                     },
             )
+        } catch (c: CancellationException) {
+            // The runtime ends a load it began: what was stopped does not stay in memory, unless
+            // someone else waits for the model (this caller is the one still counted).
+            if (ensureLoads && phase == InstallPhase.LOAD && !wasLoaded && (asking.value[entry.id] ?: 0) <= 1) {
+                withContext(NonCancellable) { unload(entry) }
+            }
+            throw c
+        } finally {
+            loads.update { it - entry.id }
         }
+    }
+
+    /** Whether making an installed model ready loads it into memory (the runtime embedded in the app). */
+    val ensureLoads: Boolean get() = engines.client.ensureLoads
+
+    private fun isLoaded(id: String) = (statusOf(id) as? ModelStatus.Installed)?.loaded == true
+
+    /** Whether this app is installing (or updating) the model [id] now. */
+    fun installing(id: String): Boolean = jobs[id]?.isActive == true
+
+    /** The models the runtime is loading, and how many callers are making each one ready. */
+    private val loads = MutableStateFlow<Set<String>>(emptySet())
+    private val asking = MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    /**
+     * Before the chat model [entry] loads into the app's own memory: the others leave it, one
+     * whose load is ending included. Two large models at once do not fit a phone.
+     */
+    private suspend fun makeRoom(entry: CatalogEntry) {
+        if (!ensureLoads || !isInstalled(entry.id) || !entry.has(Capability.TEXT)) return
+        loads.first { (it - entry.id).isEmpty() }
+        catalog.catalog.value.models.filter { it.id != entry.id && it.has(Capability.TEXT) && isLoaded(it.id) }.forEach { unload(it) }
     }
 
     /**

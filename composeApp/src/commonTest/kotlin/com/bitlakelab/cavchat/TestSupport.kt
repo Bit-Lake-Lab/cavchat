@@ -10,8 +10,8 @@ import kotlin.random.Random
 class TestPlatform(
     override val totalRamBytes: Long = 8L * 1024 * 1024 * 1024,
     override val defaultSourceUrl: String = "http://127.0.0.1:8787",
+    override val os: Os = Os.Desktop,
 ) : Platform {
-    override val os = Os.Desktop
     override val description = "test"
     override val isEmulator = false
     override val dataDir: String = Files.join(

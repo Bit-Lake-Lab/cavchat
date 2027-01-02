@@ -31,6 +31,13 @@ interface MeshClient : AutoCloseable {
      */
     val picksDevice: Boolean get() = true
 
+    /**
+     * Whether [ensure] on an installed model loads it into memory, as the runtime embedded in the
+     * app does: then the app asks for it only when the model is about to be used. The runtime the
+     * computer's apps share loads a model with its first message instead.
+     */
+    val ensureLoads: Boolean get() = true
+
     suspend fun catalog(): List<RemoteModel>
 
     /**

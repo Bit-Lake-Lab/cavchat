@@ -110,6 +110,9 @@ fun ModelGateStatus(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Modi
     }
     when (val r = readiness) {
         is ModelHost.Readiness.Ready -> {}
+        ModelHost.Readiness.Idle -> Centered(modifier) {
+            Button(onClick = host::load) { Text("Load ${entry?.displayName ?: "the model"}") }
+        }
         ModelHost.Readiness.NoModel -> Centered(modifier) {
             Icon(Icons.Outlined.Inventory2, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
             Text("No chat model in the catalog yet.", textAlign = TextAlign.Center)
@@ -182,7 +185,6 @@ fun ModelGateStatus(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Modi
             val s = status[entry?.id ?: ""]
             if (s is ModelStatus.Downloading) {
                 DownloadProgress(s, Modifier.widthIn(max = 360.dp), entry = entry)
-                TextButton(onClick = { entry?.let(manager::cancel) }) { Text("Cancel") }
             } else {
                 CircularProgressIndicator()
                 Text(
@@ -191,6 +193,7 @@ fun ModelGateStatus(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Modi
                 )
                 if (r.total > 0) LinearProgressIndicator(progress = { (r.done.toFloat() / r.total).coerceIn(0f, 1f) }, modifier = Modifier.widthIn(max = 300.dp))
             }
+            TextButton(onClick = host::cancel, modifier = Modifier.testTag("gate-cancel")) { Text("Cancel") }
         }
         is ModelHost.Readiness.Failed -> Centered(modifier) {
             Text("Could not start ${entry?.displayName ?: "the model"}", style = MaterialTheme.typography.titleMedium)
@@ -233,7 +236,7 @@ private fun Centered(modifier: Modifier, content: @Composable () -> Unit) {
  * the history): what is missing and the one action that fixes it.
  */
 @Composable
-fun ModelStatusStrip(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun ModelStatusStrip(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Modifier = Modifier, onCancel: (() -> Unit)? = null) {
     val manager = koinInject<ModelManager>()
     val readiness by host.readiness.collectAsStateWithLifecycle()
     val selected by host.selected.collectAsStateWithLifecycle()
@@ -241,7 +244,7 @@ fun ModelStatusStrip(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Mod
     val download = rememberDownloadFlow(remember(manager) { downloadStarter(manager) })
     val entry = selected
     val r = readiness
-    if (r is ModelHost.Readiness.Ready) return
+    if (r is ModelHost.Readiness.Ready || r is ModelHost.Readiness.Idle) return
     Box(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(16.dp),
@@ -259,7 +262,7 @@ fun ModelStatusStrip(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Mod
                             ModelHost.Readiness.NeedsReconvert -> "Convert $name again to continue this chat: it downloads its files again."
                             is ModelHost.Readiness.Preparing -> if (dl != null) "${phaseLabel(dl.phase)} $name…" else "Loading $name…"
                             is ModelHost.Readiness.Failed -> "Could not start $name: ${r.message}"
-                            is ModelHost.Readiness.Ready -> ""
+                            ModelHost.Readiness.Idle, is ModelHost.Readiness.Ready -> ""
                         },
                         style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -276,13 +279,13 @@ fun ModelStatusStrip(host: ModelHost, onOpenModels: (() -> Unit)?, modifier: Mod
                                 Text(reconvertAction(manager.reconvertBytes(entry)))
                             }
                         }
-                        is ModelHost.Readiness.Preparing -> if (dl != null) TextButton(onClick = { entry?.let(manager::cancel) }) { Text("Cancel") }
+                        is ModelHost.Readiness.Preparing -> TextButton(onClick = onCancel ?: host::cancel, modifier = Modifier.testTag("gate-cancel")) { Text("Cancel") }
                         is ModelHost.Readiness.Failed -> if (entry != null && manager.asksToReconvert(entry)) {
                             TextButton(onClick = { manager.reconvert(entry) }, modifier = Modifier.testTag("gate-reconvert")) { Text(reconvertAction(manager.reconvertBytes(entry))) }
                         } else {
                             TextButton(onClick = host::prepare) { Text("Retry") }
                         }
-                        is ModelHost.Readiness.Ready -> {}
+                        ModelHost.Readiness.Idle, is ModelHost.Readiness.Ready -> {}
                     }
                 }
                 if (r is ModelHost.Readiness.Preparing) {

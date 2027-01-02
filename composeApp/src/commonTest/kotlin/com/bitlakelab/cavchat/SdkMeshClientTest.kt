@@ -188,6 +188,8 @@ class SdkMeshClientTest {
         sdk.ready.clear()
         val again = TestApp(backgroundScope, catalogJson = catalog, runtime = { SdkMeshClient(sdk) { REFS } }).start()
         val host2 = ModelHost(listOf("llm_chat"), entry.id, again.models, again.catalog, again.settings, backgroundScope)
+        host2.readiness.first { it is ModelHost.Readiness.Idle }
+        host2.load()
         host2.readiness.first { it is ModelHost.Readiness.Ready }
         assertTrue(again.engines.client.chat(entry.model, ChatRequest(listOf(ChatMessage.user("hello")))).text.isNotEmpty())
     }
@@ -253,8 +255,10 @@ class SdkMeshClientTest {
         app.models.status.first { (it["qwen3-0.6b"] as? com.bitlakelab.cavchat.models.ModelStatus.Installed)?.version == "v1" }
         app.models.updates.first { "qwen3-0.6b" in it }
 
-        // the chat opening it loads version 1: no update asked, nothing downloaded
+        // the chat using it loads version 1: no update asked, nothing downloaded
         val host = ModelHost(listOf("llm_chat"), qwen.id, app.models, app.catalog, app.settings, backgroundScope)
+        host.readiness.first { it is ModelHost.Readiness.Idle }
+        host.load()
         host.readiness.first { it is ModelHost.Readiness.Ready }
         assertEquals(listOf("qwen3-0.6b" to false), sdk.ensured)
         assertEquals(1L, sdk.catalogVersions["qwen3-0.6b"])

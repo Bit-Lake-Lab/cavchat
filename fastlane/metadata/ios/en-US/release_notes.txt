@@ -1,3 +1,3 @@
-Updated model engine.
-Adding a model that is converted on your device takes less time.
-A download that fails can be started again right away.
+The app opens without loading a model: it loads when you write or send a message.
+With several models installed, you choose which one answers.
+Cancel now stops a model that is loading, and your message comes back to edit.
