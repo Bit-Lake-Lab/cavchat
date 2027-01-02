@@ -1,0 +1,4 @@
+La app se abre sin cargar ningún modelo: se carga cuando escribes o envías un mensaje.
+Con varios modelos instalados, eliges cuál responde.
+Cancelar detiene un modelo que se está cargando y tu mensaje vuelve para editarlo.
+Los modelos grandes usan menos memoria al arrancar en Android, lo que podía cerrar la app.

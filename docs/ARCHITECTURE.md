@@ -25,7 +25,7 @@
   the published cavs-kmp 0.1.29 is the default. Model references are bare names (`gemma-3-1b-it`):
   the source has no `latest` tag. Models are always ensured with the `native` engine (with
   `llama-server` on PATH, auto would pick llama.cpp, which does not run Gemma 4 with its towers).
-  A catalog that changes an entry's model reference (a new version) makes the open screens load
+  A catalog that changes an entry's model reference (a new version) makes the open screens use
   that one.
 - **The desktop shares its models with CavCode.** `engine/serve` (desktopMain) finds the
   computer's `cavs-mesh serve` through `<runtime folder>/serve.json` or starts the binary the app
@@ -123,6 +123,15 @@ Audio Scribe, Agent Skills, Mobile Actions, Tiny Garden) stay in their folders u
   `resetSession`.
 - **History.** `ConversationStore` keeps each conversation as
   `<data>/conversations/<task>/<id>/conversation.json`, with its images and audio in `media/`.
+- **Models load on use** (`ModelHost`). On phones, where the runtime lives in the app
+  (`MeshClient.ensureLoads`), opening the app loads nothing: an installed model is `Idle` until
+  something is written, sent or picked. With several installed and none picked (in the picker, as the
+  default model or by the chat opened), sending asks which one answers (`ChooseModelDialog`). Cancel
+  stops a load (the runtime ends the one it began, and the model then leaves memory), gives the
+  message back to the composer, and only sending or picking loads again. A chat model loads after the
+  others have left memory. The desktop's shared serve loads with the first message, as before.
+- **Android computes on the CPU** unless a model's settings say GPU: on `auto`, runtimes up to
+  0.14.0 put the whole model on the phone's GPU only to drop it for the CPU, twice the memory.
 - **Per-model settings.** The configuration dialog (max tokens, top-K, top-P, temperature,
   accelerator, thinking when the model has the `thinking` capability, system prompt) writes
   `ModelConfig` per model id into the settings; changing the accelerator reloads the model.

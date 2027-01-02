@@ -105,6 +105,8 @@ private class ReconvertRuntime(
     private val always: Boolean = false,
     private val quantizing: Boolean = false,
 ) : MeshClient by FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1) {
+    /** As `cavs-mesh serve`: the first message loads the model, and is what is refused. */
+    override val ensureLoads = false
     private val demo = FakeMeshClient(null, tokenDelayMs = 1, stepDelayMs = 1)
     val info = RuntimeInfo(setOf("sources", "range-install", "ollama-tensors", "ollama-quant"), importer = 2)
     val ensured = mutableListOf<Pair<String, EnsureOptions>>()

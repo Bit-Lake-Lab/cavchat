@@ -105,6 +105,7 @@ class ServeMeshClient(
 
     /** Serve picks the device for every app that uses it. */
     override val picksDevice = false
+    override val ensureLoads = false
 
     /** The models in memory, as serve said last. */
     @Volatile

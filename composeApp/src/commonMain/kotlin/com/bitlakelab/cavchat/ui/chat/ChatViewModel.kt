@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** An attachment waiting in the composer. */
@@ -97,7 +98,55 @@ open class ChatViewModel(
     /** The user picked [id] in the model picker: this chat uses it, and the next chats start with it. */
     fun pickModel(id: String) {
         host.select(id)
+        modelChosen = true
         settings.update { it.copy(lastModel = id) }
+        // the selection reaches the host a moment later
+        viewModelScope.launch { if (host.selected.first { it == null || it.id == id } != null) host.load() }
+    }
+
+    /**
+     * Whether the chat's model is someone's choice (picked here, the chat opened with it, the
+     * launch's or the default of Settings) rather than the one used last.
+     */
+    private var modelChosen = initialModelId != null || settings.settings.value.defaultModel.isNotBlank()
+
+    /** A message not sent: what was written, back to the composer. */
+    class Draft(val text: String, val attachments: List<PendingAttachment>)
+
+    private val _choosing = MutableStateFlow<Draft?>(null)
+    /** The message waiting for the user to choose which of the installed models answers it. */
+    val choosing: StateFlow<Draft?> = _choosing.asStateFlow()
+
+    private val _returned = MutableStateFlow<Draft?>(null)
+    /** A message whose model did not load (stopped, or it failed): the composer takes it back. */
+    val returned: StateFlow<Draft?> = _returned.asStateFlow()
+
+    fun takeReturned(): Draft? = _returned.value.also { _returned.value = null }
+
+    /** The user chose [id] for the message waiting ([choosing]): it loads and answers. */
+    fun chooseModel(id: String) {
+        val d = _choosing.value ?: return
+        _choosing.value = null
+        pickModel(id)
+        viewModelScope.launch {
+            host.selected.first { it?.id == id }
+            send(d.text, d.attachments)
+        }
+    }
+
+    /** The model that answered last, in any chat; empty when none did. */
+    val lastUsedModel: String get() = settings.settings.value.lastModel
+
+    fun cancelChoosing() {
+        _returned.value = _choosing.value
+        _choosing.value = null
+    }
+
+    private fun mustChoose(): Boolean = !modelChosen && host.readiness.value is ModelHost.Readiness.Idle && host.installed.size > 1
+
+    /** Something is being written: the model loads meanwhile, unless there are several to choose from. */
+    fun writing() {
+        if (!mustChoose()) host.loadAhead()
     }
 
     private val _conversation = MutableStateFlow(Conversation(taskId = feature.taskId))
@@ -164,7 +213,8 @@ open class ChatViewModel(
                         manager.updates.first { e.id !in it }
                     }
                 }
-                host.readiness.first { it is ModelHost.Readiness.Ready }
+                host.readiness.first { it is ModelHost.Readiness.Ready || it is ModelHost.Readiness.Idle }
+                modelChosen = true
                 send(prompt, launch.attachments())
             }
         }
@@ -178,13 +228,23 @@ open class ChatViewModel(
         // A different device means loading the model again.
         if (old.accelerator != config.accelerator) {
             manager.forgetGpuFailure(entry)
-            viewModelScope.launch { manager.unload(entry); host.prepare() }
+            val inUse = host.readiness.value.let { it is ModelHost.Readiness.Ready || it is ModelHost.Readiness.Preparing || it is ModelHost.Readiness.Failed }
+            viewModelScope.launch { manager.unload(entry); if (inUse) host.prepare() }
         }
     }
 
+    /**
+     * Sends a message and answers it, loading the model first when it is not in memory. With
+     * several models installed and none chosen, the user chooses one first ([choosing]).
+     */
     fun send(text: String, attachments: List<PendingAttachment> = emptyList()) {
         val entry = host.selected.value ?: return
         if (_busy.value || (text.isBlank() && attachments.isEmpty())) return
+        if (mustChoose()) {
+            _choosing.value = Draft(text, attachments)
+            return
+        }
+        val before = _conversation.value
         var c = _conversation.value
         val msgId = newId()
         val images = attachments.filter { it.kind == PendingAttachment.Kind.Image }.mapIndexed { i, a ->
@@ -208,6 +268,7 @@ open class ChatViewModel(
             id = msgId, role = MessageRole.User, text = text.trim(), images = images, audio = audio, videos = videos, files = files,
             skill = _skill.value?.takeIf { canUse(it, entry) }?.name,
         )
+        val skill = _skill.value
         _skill.value = null
         c = c.copy(
             modelId = entry.id,
@@ -219,19 +280,40 @@ open class ChatViewModel(
         persist()
         job = viewModelScope.launch {
             _busy.value = true
+            var loaded = false
             try {
-                respond(entry)
+                loaded = host.ready()
+                if (loaded) {
+                    settings.update { if (it.lastModel == entry.id) it else it.copy(lastModel = entry.id) }
+                    respond(entry)
+                }
             } finally {
+                // no model to answer it: the message goes back to the composer (a chat that is
+                // closing keeps it, as written)
+                if (!loaded && viewModelScope.isActive) takeBack(msgId, before, Draft(text, attachments), skill)
                 _busy.value = false
                 persist()
             }
         }
     }
 
+    /** Takes the message [id], which no model read, out of its conversation and returns it as [draft]. */
+    private fun takeBack(id: String, before: Conversation, draft: Draft, skill: Skill?) {
+        if (_conversation.value.id != before.id) return
+        _conversation.update { c -> c.copy(messages = c.messages.filterNot { it.id == id }, title = before.title, modelId = before.modelId) }
+        if (before.messages.none { it.role == MessageRole.User }) {
+            store.delete(before.taskId, before.id)
+            refreshHistory()
+        }
+        _skill.value = skill
+        _returned.value = draft
+    }
+
     /** Answers the last user message again: what came after it is dropped and the model runs anew. */
     fun regenerate() {
         val entry = host.selected.value ?: return
         if (_busy.value) return
+        if (host.readiness.value !is ModelHost.Readiness.Ready) return onceReady(::regenerate)
         val c = _conversation.value
         val lastUser = c.messages.indexOfLast { it.role == MessageRole.User }
         if (lastUser < 0) return
@@ -246,6 +328,7 @@ open class ChatViewModel(
     fun editAndResend(messageId: String, text: String) {
         val entry = host.selected.value ?: return
         if (_busy.value || text.isBlank()) return
+        if (host.readiness.value !is ModelHost.Readiness.Ready) return onceReady { editAndResend(messageId, text) }
         val c = _conversation.value
         val i = c.messages.indexOfFirst { it.id == messageId && it.role == MessageRole.User }
         if (i < 0) return
@@ -259,6 +342,15 @@ open class ChatViewModel(
         )
         persist()
         restartTurn(entry)
+    }
+
+    /** Runs [then] once the model is loaded; the conversation stays as it is when it does not load. */
+    private fun onceReady(then: () -> Unit) {
+        job = viewModelScope.launch {
+            _busy.value = true
+            val ready = try { host.ready() } finally { _busy.value = false }
+            if (ready) then()
+        }
     }
 
     /** After a failure on the GPU: loads the model on the CPU and answers again. */
@@ -487,7 +579,9 @@ open class ChatViewModel(
 
     protected fun add(m: ChatMessageRecord) = upsert(m)
 
+    /** Stops the answer, or the load of the model that was to give it. */
     fun stop() {
+        if (_busy.value && host.readiness.value is ModelHost.Readiness.Preparing) host.cancel()
         job?.cancel()
     }
 
@@ -506,7 +600,7 @@ open class ChatViewModel(
         persist()
         store.load(taskId, id)?.let { c ->
             _conversation.value = c
-            c.modelId?.let { m -> if (host.models.value.any { it.id == m }) host.select(m) }
+            c.modelId?.let { m -> if (host.models.value.any { it.id == m }) { host.select(m); modelChosen = true } }
         }
     }
 

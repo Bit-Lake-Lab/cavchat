@@ -131,6 +131,10 @@ fun ChatScreen(
             }
         }
     }
+    val choosing by vm.choosing.collectAsStateWithLifecycle()
+    if (choosing != null) {
+        com.bitlakelab.cavchat.ui.models.ChooseModelDialog(vm.host, vm.lastUsedModel, onChoose = vm::chooseModel, onDismiss = vm::cancelChoosing)
+    }
     if (picker) ModelPickerDialog(vm.host, onPick = vm::pickModel, onDismiss = { picker = false })
     val e = selected
     if (showConfig && e != null) {
@@ -213,8 +217,16 @@ private fun ChatBody(
     val attachments = remember { mutableStateListOf<PendingAttachment>() }
     val unsupported by vm.support.unsupported.collectAsStateWithLifecycle()
     val gpuFailed by vm.gpuFailed.collectAsStateWithLifecycle()
+    val manager = org.koin.compose.koinInject<com.bitlakelab.cavchat.models.ModelManager>()
+    val status by manager.status.collectAsStateWithLifecycle()
     fun can(capability: String) = entry != null && entry.has(capability) && capability !in unsupported[entry.id].orEmpty()
     val ready = readiness is ModelHost.Readiness.Ready && entry != null
+    // an installed model takes a message before it is in memory: the message loads it
+    val usable = ready || (
+        entry != null && status[entry.id] is com.bitlakelab.cavchat.models.ModelStatus.Installed &&
+            (readiness is ModelHost.Readiness.Idle || readiness is ModelHost.Readiness.Preparing || readiness is ModelHost.Readiness.Failed)
+        )
+    val idle = usable && readiness is ModelHost.Readiness.Idle
     val images = can(Capability.IMAGE)
     val audio = can(Capability.AUDIO)
     fun supported(a: PendingAttachment) = Attachments.supported(a, images, audio)
@@ -224,14 +236,20 @@ private fun ChatBody(
     fun send(t: String) {
         vm.send(t, attachments.filter(::supported)); text = ""; attachments.clear()
     }
-    fun append(t: String) { text = if (text.isBlank()) t else "$text $t" }
+    fun append(t: String) { text = if (text.isBlank()) t else "$text $t"; vm.writing() }
+    // a message whose model did not load comes back, before what was written meanwhile
+    val returned by vm.returned.collectAsStateWithLifecycle()
+    LaunchedEffect(returned) {
+        vm.takeReturned()?.let { d ->
+            text = listOf(d.text, text).filter { it.isNotBlank() }.joinToString("\n")
+            attachments.addAll(0, d.attachments)
+        }
+    }
     val voice = org.koin.compose.koinInject<com.bitlakelab.cavchat.feature.voice.VoiceService>()
     val voiceError by voice.error.collectAsStateWithLifecycle()
     val settingsRepo = org.koin.compose.koinInject<com.bitlakelab.cavchat.settings.SettingsRepository>()
     val settings by settingsRepo.settings.collectAsStateWithLifecycle()
     val readAloud = settings.readAloud
-    val manager = org.koin.compose.koinInject<com.bitlakelab.cavchat.models.ModelManager>()
-    val status by manager.status.collectAsStateWithLifecycle()
     // read aloud: the platform's voice or a voice model on this device
     val canSpeak = remember(settings.ttsEngine, status) {
         if (settings.ttsEngine == com.bitlakelab.cavchat.feature.voice.VoiceService.SYSTEM) voice.systemTtsAvailable
@@ -291,22 +309,22 @@ private fun ChatBody(
                     messages, busy, vm::readMedia,
                     actions = MessageActions(
                         onSpeak = if (canSpeak) { t: String -> voice.read(t) } else null,
-                        onRegenerate = if (ready) vm::regenerate else null,
-                        onEdit = if (ready) vm::editAndResend else null,
+                        onRegenerate = if (ready || idle) vm::regenerate else null,
+                        onEdit = if (ready || idle) vm::editAndResend else null,
                         onSwitchToCpu = if (ready && entry != null && vm.picksDevice && entry.id !in gpuFailed && vm.config(entry).accelerator != Accelerator.Cpu) vm::switchToCpuAndRetry else null,
                         modelName = entry?.displayName,
                         onReport = reportAnswer,
                         files = vm.files?.let { rememberFileActions(it) },
                     ),
                 )
-                !ready -> ModelGateStatus(vm.host, onOpenModels)
+                !ready && !idle -> ModelGateStatus(vm.host, onOpenModels)
                 else -> EmptyChat(
                     feature.emptyTitle, feature.emptyBody, feature.starters,
-                    model = entry?.let { e -> modelLine(e, readiness as? ModelHost.Readiness.Ready) },
+                    model = entry?.let { e -> if (idle) "${e.displayName} · loads when you write" else modelLine(e, readiness as? ModelHost.Readiness.Ready) },
                 ) { s -> send(s) }
             }
         }
-        if (!ready && messages.isNotEmpty()) ModelStatusStrip(vm.host, onOpenModels)
+        if (!ready && messages.isNotEmpty()) ModelStatusStrip(vm.host, onOpenModels, onCancel = { if (busy) vm.stop() else vm.host.cancel() })
         // the GPU failed under the model: it answers on the CPU until the app restarts
         if (ready && entry != null) gpuFailed[entry.id]?.let { why -> CpuNotice(entry.displayName, why) }
         voiceError?.let { e ->
@@ -323,7 +341,7 @@ private fun ChatBody(
         }
         val config = entry?.let { e -> settings.modelConfigs[e.id] ?: vm.config(e) }
         Composer(
-            text = text, onText = { text = it }, attachments = attachments,
+            text = text, onText = { text = it; if (it.isNotBlank()) vm.writing() }, attachments = attachments,
             onAttach = { a ->
                 // the models take one clip a turn
                 if (a.kind == PendingAttachment.Kind.Audio) attachments.removeAll { it.kind == PendingAttachment.Kind.Audio }
@@ -331,7 +349,7 @@ private fun ChatBody(
                 attachments.add(a)
             },
             onRemove = { attachments.remove(it) },
-            busy = busy, enabled = ready,
+            busy = busy, enabled = usable,
             onSend = { if (slashMatches.isNotEmpty()) pickSkill(slashMatches.first()) else send(text) },
             onStop = vm::stop,
             // what the model takes, shown as soon as it is picked; usable once it is ready
@@ -341,7 +359,7 @@ private fun ChatBody(
             isSupported = ::supported,
             working = working,
             placeholder = when (readiness) {
-                is ModelHost.Readiness.Ready -> feature.placeholder
+                ModelHost.Readiness.Idle, is ModelHost.Readiness.Ready -> feature.placeholder
                 ModelHost.Readiness.NeedsDownload -> "Download the model to start"
                 ModelHost.Readiness.NeedsReconvert -> "Convert the model again to start"
                 is ModelHost.Readiness.Preparing -> "Getting the model ready…"
@@ -351,16 +369,16 @@ private fun ChatBody(
             footnote = if (messages.isNotEmpty()) "Runs on this device. Answers can be wrong." else null,
             extraActions = {
                 if (entry != null && vm.skills != null && entry.has(Capability.TOOLS)) {
-                    SkillsButton(usableSkills, enabled = ready && !busy, onPick = ::pickSkill, onManage = onManageSkills)
+                    SkillsButton(usableSkills, enabled = usable && !busy, onPick = ::pickSkill, onManage = onManageSkills)
                 }
                 if (entry != null && config != null && entry.has(Capability.REASONING)) {
                     ThinkToggle(on = config.thinking, enabled = !busy) { vm.setConfig(entry, config.copy(thinking = it)) }
                 }
             },
             header = picked?.let { s -> { PickedSkillChip(s) { vm.pickSkill(null) } } },
-            above = if (ready && slashMatches.isNotEmpty()) { { SkillSuggestions(slashMatches, ::pickSkill) } } else null,
+            above = if (usable && slashMatches.isNotEmpty()) { { SkillSuggestions(slashMatches, ::pickSkill) } } else null,
             trailingActions = {
-                if (ready) com.bitlakelab.cavchat.ui.voice.DictateButton(enabled = !busy) { t -> append(t) }
+                if (usable) com.bitlakelab.cavchat.ui.voice.DictateButton(enabled = !busy) { t -> append(t) }
             },
         )
     }
